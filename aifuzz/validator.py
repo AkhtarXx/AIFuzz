@@ -26,11 +26,11 @@ MANIFEST_TOP_KEYS = {"name", "description", "language", "sources", "fuzz", "buil
                      "engines", "sanitizers", "tags"}
 FUZZ_KEYS = {"max_len", "timeout_sec", "dict", "seeds", "seed_gen", "expected_crash",
              "rss_limit_mb", "malloc_limit_mb", "custom_mutator", "allocator_may_return_null",
-             "target_functions"}
+             "target_functions", "require_checked_returns", "require_input_derived"}
 BUILD_KEYS = {"cflags", "ldflags"}
-LANGUAGES = {"c", "cpp"}
+LANGUAGES = {"c", "cpp", "python"}
 KNOWN_ENGINES = {"libfuzzer", "aflplusplus", "honggfuzz"}
-KNOWN_SANITIZERS = {"address", "undefined"}
+KNOWN_SANITIZERS = {"address", "undefined", "python"}
 
 STAT_RES = [
     re.compile(r"#\d+\s+\w+\s+cov:\s*(\d+)\s+ft:\s*(\d+)"),
@@ -190,11 +190,15 @@ def validate_manifest(m):
         errors.append("name must not contain path separators or ..")
     if not isinstance(m.get("description"), str) or not m.get("description", "").strip():
         errors.append("description must be a non-empty string")
-    if m.get("language") not in LANGUAGES:
+    lang = m.get("language")
+    if lang not in LANGUAGES:
         errors.append("language must be one of: %s" % ", ".join(sorted(LANGUAGES)))
     srcs = m.get("sources")
     if not isinstance(srcs, list) or not srcs or not all(isinstance(s, str) and s.strip() for s in srcs):
         errors.append("sources must be a non-empty list of file names")
+    elif lang == "python":
+        if len(srcs) != 1 or not srcs[0].endswith(".py"):
+            errors.append("python targets require exactly one .py source (the Atheris harness)")
     engines = m.get("engines")
     if not isinstance(engines, list) or not engines:
         errors.append("engines must be a non-empty list")
@@ -247,9 +251,47 @@ def validate_manifest(m):
         if (not isinstance(tf, list) or len(tf) > 100
                 or not all(isinstance(x, str) and x.strip() for x in tf)):
             errors.append("fuzz.target_functions must be a list of non-empty strings (max 100)")
+    if "require_checked_returns" in fuzz:
+        rcr = fuzz["require_checked_returns"]
+        if (not isinstance(rcr, list)
+                or not all(isinstance(x, str) and x.strip() for x in rcr)):
+            errors.append("fuzz.require_checked_returns must be a list of non-empty strings")
+        else:
+            tf = fuzz.get("target_functions") if isinstance(fuzz.get("target_functions"), list) else []
+            if rcr and not tf:
+                errors.append("fuzz.require_checked_returns requires fuzz.target_functions")
+            unknown = [x for x in rcr if tf and x not in tf]
+            if unknown:
+                errors.append("fuzz.require_checked_returns entries must be declared in "
+                              "target_functions: %s" % ", ".join(unknown))
+    if "require_input_derived" in fuzz and not isinstance(fuzz["require_input_derived"], bool):
+        errors.append("fuzz.require_input_derived must be a boolean")
+    if lang == "python":
+        eng = m.get("engines")
+        if isinstance(eng, list) and any(e != "libfuzzer" for e in eng if isinstance(e, str)):
+            errors.append("python targets support only the libfuzzer engine (Atheris)")
+        san = m.get("sanitizers")
+        if isinstance(san, list) and san != ["python"]:
+            errors.append("python targets require sanitizers: [python]")
+        b = m.get("build", {}) if isinstance(m.get("build"), dict) else {}
+        if b.get("cflags") or b.get("ldflags"):
+            errors.append("python targets must not set build.cflags/build.ldflags")
+        if fuzz.get("custom_mutator"):
+            errors.append("custom_mutator is not supported for python targets")
+        if fuzz.get("target_functions"):
+            errors.append("target_functions/coverage gates are C/C++ only; not supported for python targets")
+        if fuzz.get("require_checked_returns") or fuzz.get("require_input_derived"):
+            errors.append("semantic C-AST gates are not supported for python targets")
+    elif lang in ("c", "cpp"):
+        san = m.get("sanitizers")
+        if isinstance(san, list) and "python" in san:
+            errors.append("sanitizer 'python' is only valid for language: python")
     if fuzz.get("expected_crash") is True:
         sanitizers = m.get("sanitizers")
-        if isinstance(sanitizers, list) and "address" not in sanitizers:
+        if lang == "python":
+            if isinstance(sanitizers, list) and sanitizers != ["python"]:
+                errors.append("expected_crash python targets require sanitizers: [python]")
+        elif isinstance(sanitizers, list) and "address" not in sanitizers:
             errors.append("expected_crash targets must include the address sanitizer (crash-hunt gate runs only under ASan)")
     for key in ("dict", "seeds", "seed_gen"):
         if fuzz.get(key) is not None and not isinstance(fuzz.get(key), str):
@@ -290,6 +332,8 @@ def load_manifest(target_dir):
     fuzz.setdefault("custom_mutator", False)
     fuzz.setdefault("allocator_may_return_null", False)
     fuzz.setdefault("target_functions", [])
+    fuzz.setdefault("require_checked_returns", [])
+    fuzz.setdefault("require_input_derived", False)
     m["fuzz"] = fuzz
     build = dict(m.get("build") or {})
     build.setdefault("cflags", [])
@@ -353,7 +397,7 @@ def sanitizer_flags(sanitizer):
         return ["-fsanitize=address"]
     if sanitizer == "undefined":
         return ["-fsanitize=undefined", "-fno-sanitize-recover=all"]
-    return []
+    return []  # "python" (Atheris exception oracle) and unknown -> no C flags
 
 
 def ensure_seeds(target_dir, manifest, work):
@@ -414,6 +458,20 @@ def expand_flags(flags):
 def build_target(target_dir, manifest, engine, sanitizer, build_dir, engines):
     build_dir.mkdir(parents=True, exist_ok=True)
     lang = manifest["language"]
+    if lang == "python":
+        if engine != "libfuzzer":
+            return None, "python targets support only the libfuzzer engine (Atheris)"
+        r = run_gate([sys.executable, "-c", "import atheris"], timeout=60)
+        if r.returncode != 0:
+            return None, "atheris is required for python targets: pip install atheris"
+        import shlex
+        src = target_dir / manifest["sources"][0]
+        binary = build_dir / "fuzz_target"
+        binary.write_text("#!/bin/sh\nexec %s %s \"$@\"\n"
+                          % (shlex.quote(sys.executable), shlex.quote(str(src))),
+                          encoding="utf-8")
+        binary.chmod(0o755)
+        return binary, None
     common = ["-g", "-O1", "-fno-omit-frame-pointer", "-I" + str(INCLUDE_DIR)]
     common += expand_flags(list(manifest.get("build", {}).get("cflags", [])))
     ldflags = expand_flags(list(manifest.get("build", {}).get("ldflags", [])))
@@ -489,9 +547,16 @@ def parse_libfuzzer_stats(out):
     return cov, ft, execs
 
 
+STAT_UNITS_RE = re.compile(r"stat::number_of_executed_units:\s*(\d+)")
+
+
 def achieved_runs(out):
     best = 0
     for m in RUNS_RE.finditer(out):
+        v = int(m.group(1))
+        if v > best:
+            best = v
+    for m in STAT_UNITS_RE.finditer(out):
         v = int(m.group(1))
         if v > best:
             best = v
@@ -524,6 +589,8 @@ def classify_run(rc, out):
         return "wall-timeout"
     if any(m in out for m in OOM_MARKERS) or rc == 71:
         return "oom"
+    if "Uncaught Python exception:" in out or "ERROR: libFuzzer: fuzz target exited" in out:
+        return "python-exception"
     if "ERROR: AddressSanitizer:" in out:
         return "asan-crash"
     if "ERROR: LeakSanitizer" in out or "ERROR: libFuzzer: leak" in out:
@@ -548,6 +615,7 @@ def libfuzzer_run(binary, corpus_dir, fuzz, scratch_dir, seed, runs, box, saniti
            "-timeout=%d" % t, "-rss_limit_mb=%d" % fuzz["rss_limit_mb"],
            "-malloc_limit_mb=%d" % fuzz["malloc_limit_mb"],
            "-max_len=%d" % fuzz["max_len"], "-max_total_time=%d" % box,
+           "-print_final_stats=1",
            "-artifact_prefix=" + str(stray) + os.sep,
            str(scratch), str(corpus_dir)]
     r = run_gate(cmd, env=sanitizer_env(sanitizer, fuzz),
@@ -559,7 +627,7 @@ def libfuzzer_run(binary, corpus_dir, fuzz, scratch_dir, seed, runs, box, saniti
 
 
 def crash_tolerated(issue, expect_crash):
-    return expect_crash and issue in ("asan-crash", "signal")
+    return expect_crash and issue in ("asan-crash", "signal", "python-exception")
 
 
 def libfuzzer_smoke(binary, corpus_dir, fuzz, scratch_dir, runs, box, expect_crash=False,
@@ -598,11 +666,16 @@ def libfuzzer_stability(binary, corpus_dir, fuzz, work, runs, box, expect_crash=
             "early_crash": crash_tolerated(a["issue"] or b["issue"], expect_crash)}
 
 
+PY_TRACEBACK_RE = re.compile(r'File "([^"]+)", line (\d+), in (\w+)')
+
+
 def classify_crash_output(text):
     if "AIFUZZ-TIMEOUT" in text:
         cls = "wall-timeout"
     elif any(m in text for m in OOM_MARKERS):
         cls = "oom"
+    elif "Uncaught Python exception:" in text or "ERROR: libFuzzer: fuzz target exited" in text:
+        cls = "python-exception"
     elif "ERROR: AddressSanitizer:" in text:
         m = re.search(r"ERROR: AddressSanitizer:\s*(\S+)", text)
         cls = "asan-" + (m.group(1) if m else "unknown")
@@ -623,6 +696,12 @@ def classify_crash_output(text):
         m = re.search(r"SUMMARY: UndefinedBehaviorSanitizer:\s*([^\n]+)", text)
         if m:
             frames = [m.group(1).strip()] + frames
+    if cls == "python-exception":
+        py = PY_TRACEBACK_RE.findall(text)
+        if py:
+            # Traceback prints outermost first; reverse so the fault site is top.
+            frames = ["%s %s:%s" % (fn, path, line)
+                      for path, line, fn in reversed(py)]
     return cls, [f.strip() for f in frames[:5]]
 
 
@@ -631,11 +710,28 @@ def stack_hash(cls, frames):
     return hashlib.sha1(key.encode("utf-8", "replace")).hexdigest()[:16]
 
 
+def maybe_sandbox_cmd(cmd):
+    """Optionally wrap a read-only replay command with the process sandbox.
+
+    Enabled by AIFUZZ_SANDBOX=1 (fallback to unsandboxed if unavailable) or
+    AIFUZZ_SANDBOX=require (fail closed when no sandbox works).
+    """
+    mode = os.environ.get("AIFUZZ_SANDBOX", "").strip().lower()
+    if mode in ("1", "true", "yes", "require"):
+        from . import sandbox as sandbox_mod
+        wrapped, _info = sandbox_mod.wrap_command(cmd, network=False,
+                                                  require=(mode == "require"))
+        return wrapped
+    return cmd
+
+
 def replay_once(binary, artifact, timeout_sec, env=None):
-    r = run_gate([str(binary), str(artifact)], timeout=2 * timeout_sec + 60, env=env)
+    r = run_gate(maybe_sandbox_cmd([str(binary), str(artifact)]),
+                 timeout=2 * timeout_sec + 60, env=env)
     out = r.stdout + r.stderr
-    crashed = r.returncode != 0 or "ERROR:" in out or "runtime error:" in out
     cls, frames = classify_crash_output(out)
+    crash_like = cls.startswith("asan-") or cls in ("ubsan", "signal", "python-exception")
+    crashed = bool(r.returncode != 0 and crash_like)
     return crashed, cls, frames
 
 
@@ -774,7 +870,87 @@ def honggfuzz_campaign(binary, corpus_dir, dict_path, seconds, work_dir, fuzz, s
     return crash_files, round(elapsed, 1), r
 
 
+PY_LINT_RULES = [
+    ("error", re.compile(r"\bsys\.exit\s*\("), "sys.exit() breaks the fuzz loop"),
+    ("error", re.compile(r"\bos\._exit\s*\("), "os._exit() breaks the fuzz loop"),
+    ("error", re.compile(r"(?<![\w.])(?:exit|quit)\s*\("), "exit()/quit() breaks the fuzz loop"),
+    ("error", re.compile(r"\btime\.time\s*\("), "time.time() breaks determinism"),
+    ("error", re.compile(r"\btime\.sleep\s*\("), "time.sleep() breaks fuzzing"),
+    ("error", re.compile(r"\brandom\.(?!Random\s*\(\s*0\s*\))"), "random module breaks determinism"),
+    ("error", re.compile(r"\bos\.urandom\s*\("), "os.urandom() breaks determinism"),
+    ("error", re.compile(r"\bsubprocess\."), "subprocess is forbidden in targets"),
+    ("error", re.compile(r"\bsocket\."), "network I/O is forbidden in targets"),
+    ("warn", re.compile(r"(?<![\w.])open\s*\("), "file I/O slows fuzzing"),
+    ("warn", re.compile(r"(?<![\w.])print\s*\("), "print slows fuzzing"),
+    ("warn", re.compile(r"\bthreading\."), "threads must be joined before return"),
+]
+
+
+def _blank_python_comments_strings(text):
+    """Blank Python comments and string contents while preserving offsets/newlines."""
+    import io
+    import tokenize
+    chars = list(text)
+    try:
+        for tok in tokenize.generate_tokens(io.StringIO(text).readline):
+            if tok.type not in (tokenize.COMMENT, tokenize.STRING):
+                continue
+            (sr, sc), (er, ec) = tok.start, tok.end
+            lines = text.splitlines(keepends=True)
+            if sr == er:
+                offsets = [(sr, sc), (sr, ec)]
+            else:
+                offsets = [(sr, sc), (er, ec)]
+            # compute absolute offsets
+            starts = [0]
+            for ln in lines:
+                starts.append(starts[-1] + len(ln))
+            a = starts[sr - 1] + sc
+            b = starts[er - 1] + ec
+            for i in range(max(0, a), min(len(chars), b)):
+                if chars[i] != "\n":
+                    chars[i] = " "
+    except Exception:
+        # Fallback: strip # comments only
+        out = []
+        for line in text.splitlines(keepends=True):
+            idx = line.find("#")
+            if idx >= 0:
+                out.append(line[:idx] + " " * (len(line) - idx - 1) + ("\n" if line.endswith("\n") else ""))
+            else:
+                out.append(line)
+        return "".join(out)
+    return "".join(chars)
+
+
+def lint_python_target(target_dir, manifest):
+    findings = []
+    all_code = []
+    for src in manifest["sources"]:
+        text = (target_dir / src).read_text(encoding="utf-8", errors="replace")
+        stripped = _blank_python_comments_strings(text)
+        all_code.append(stripped)
+        for sev, rx, msg in PY_LINT_RULES:
+            for i, line in enumerate(stripped.splitlines(), 1):
+                if rx.search(line):
+                    findings.append({"severity": sev, "file": src, "line": i, "message": msg})
+    code = "\n".join(all_code)
+    src0 = manifest["sources"][0]
+    if not re.search(r"\batheris\.Setup\s*\(", code):
+        findings.append({"severity": "error", "file": src0, "line": 0,
+                         "message": "missing atheris.Setup(sys.argv, TestOneInput) entry point"})
+    if not re.search(r"\batheris\.Fuzz\s*\(", code):
+        findings.append({"severity": "error", "file": src0, "line": 0,
+                         "message": "missing atheris.Fuzz() call"})
+    if not re.search(r"^\s*def\s+\w+\s*\(", code, re.M):
+        findings.append({"severity": "error", "file": src0, "line": 0,
+                         "message": "missing fuzz target function definition"})
+    return findings
+
+
 def lint_target(target_dir, manifest):
+    if manifest.get("language") == "python":
+        return lint_python_target(target_dir, manifest)
     findings = []
     abi_seen = False
     for src in manifest["sources"]:
@@ -817,6 +993,8 @@ def custom_mutator_check(binary, corpus_dir, fuzz, work, sanitizer):
 
 
 def build_coverage_binary(target_dir, manifest, build_dir, engines):
+    if manifest.get("language") == "python":
+        return None, "coverage measurement is not supported for python targets (clang/llvm-cov)"
     if not engines.get("libfuzzer"):
         return None, "libFuzzer toolchain unavailable"
     fresh_dir(build_dir)
@@ -1114,7 +1292,8 @@ def validate_target(target_dir, manifest, opts, engines):
                 results.append(entry)
                 continue
             entry["binary"] = str(binary)
-            expect_crash = fuzz["expected_crash"] and sanitizer == "address"
+            expect_crash = bool(fuzz["expected_crash"]) and (
+                sanitizer == "address" or manifest.get("language") == "python")
 
             if engine == "libfuzzer":
                 smoke = libfuzzer_smoke(binary, corpus_dir, fuzz, work / "smoke1",
@@ -1245,6 +1424,28 @@ def validate_target(target_dir, manifest, opts, engines):
     else:
         status = "pass"
     coverage = coverage_measure(target_dir, manifest, corpus_dir, work, engines)
+    if (fuzz.get("target_functions") and manifest.get("language") in ("c", "cpp")
+            and coverage and "skipped" not in coverage):
+        from . import semantic as semantic_mod
+        sem = semantic_mod.analyze_harness_usage(target_dir, manifest)
+        coverage["semantic"] = sem
+        if sem.get("available"):
+            req_ret = set(fuzz.get("require_checked_returns") or [])
+            req_in = bool(fuzz.get("require_input_derived"))
+            sem_reasons = []
+            for iss in sem.get("issues", []):
+                kind, fn = iss.get("kind"), iss.get("function")
+                if kind == "not_called":
+                    sem_reasons.append(iss.get("detail"))
+                elif kind == "return_ignored" and fn in req_ret:
+                    sem_reasons.append(iss.get("detail"))
+                elif kind == "no_input_derived_call" and req_in:
+                    sem_reasons.append(iss.get("detail"))
+            if sem_reasons:
+                gate = coverage.get("gate") or {"ok": True, "reasons": []}
+                gate["ok"] = False
+                gate["reasons"] = list(gate.get("reasons", [])) + sem_reasons
+                coverage["gate"] = gate
     target_reason = None
     gate = (coverage or {}).get("gate") or {}
     if status == "pass" and gate.get("ok") is False:

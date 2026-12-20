@@ -38,7 +38,9 @@ def _scope(**kw):
 
 def test_static_analyze_reachable_and_dead(tmp_path):
     (tmp_path / "a.c").write_text(SRC, encoding="utf-8")
-    info = sr.analyze(tmp_path, MIN_MANIFEST, _scope())
+    # Force the heuristic engine so this unit test is deterministic on hosts with clang
+    # (clang AST engine behavior is covered by tests/test_static_ast.py).
+    info = sr.analyze(tmp_path, MIN_MANIFEST, _scope(static={"engine": "heuristic"}))
     assert info["available"] is True and info["method"] == "heuristic-callgraph"
     assert {"LLVMFuzzerTestOneInput", "helper", "leaf"} <= info["reachable"]
     assert "dead_code" in info["unreachable"]

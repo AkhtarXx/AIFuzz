@@ -1,5 +1,14 @@
 # Research Synthesis — What the Evidence Changed in AIFuzz
 
+> A fourth fact-check note, `04_gap_closing_factcheck.md`, audits the final
+> gap-closing pass (CASR clustering algorithm, clang AST JSON caveats, SARIF 2.1.0 /
+> GitHub requirements, bwrap vs unshare/Docker hardening, semantic-oracle evidence,
+> AIxCC/ARVO fix verification, Fuzz Introspector / fuzz-reachability formats). Its
+> corrections are applied in the code and docs (weighted-LCS + complete linkage,
+> external `fun:`/`src:` + `reachability.json` v2 parsing, header-hash AST cache keys,
+> all-patched-files-in-scope L5 + seed guard, 4-coordinate SARIF regions, honest
+> sandbox/Colab claims).
+
 Three fact-checked research notes (all sources accessed 2026-12-20) fed the v0.2
 "agent harness" pass:
 

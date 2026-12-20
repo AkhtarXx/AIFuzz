@@ -2,7 +2,7 @@
   "schema": "aifuzz.scopemap.v1",
   "aifuzz_version": "0.2.0",
   "target": "libpng_decode",
-  "generated": "2026-12-20T08:19:17.606277+00:00",
+  "generated": "2026-12-20T09:26:27.684423+00:00",
   "coverage_source": "seeds",
   "description": "libpng16 simplified-API decode pipeline. In scope: the decoder/transform core that consumes attacker-controlled PNG bytes (including x86_64 SIMD filter fast paths that are compiled into this build). Out of scope: tests, contributed code, non-x86 architecture SIMD paths, the write API (not exercised by this decode harness) and pure setter/getter APIs.",
   "summary": {
@@ -12,15 +12,15 @@
     "in_scope_reached": 81,
     "in_scope_unreached": 152,
     "in_scope_pct": 34.8,
-    "in_scope_static_unreachable": 26,
-    "in_scope_reachable_uncovered": 98,
-    "in_scope_uncovered_unknown": 28,
+    "in_scope_static_unreachable": 36,
+    "in_scope_reachable_uncovered": 116,
+    "in_scope_uncovered_unknown": 0,
     "out_of_scope_reached": 16
   },
   "look_here": [
     {
       "name": "png_read_filter_row_paeth_1byte_pixel",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngrutil.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngrutil.c",
       "count": 0,
       "regions": 30,
       "reached": false,
@@ -40,7 +40,7 @@
     },
     {
       "name": "png_read_filter_row_paeth_multibyte_pixel",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngrutil.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngrutil.c",
       "count": 0,
       "regions": 34,
       "reached": false,
@@ -60,7 +60,7 @@
     },
     {
       "name": "png_read_filter_row",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngrutil.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngrutil.c",
       "count": 0,
       "regions": 16,
       "reached": false,
@@ -80,7 +80,7 @@
     },
     {
       "name": "png_read_filter_row_avg",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngrutil.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngrutil.c",
       "count": 0,
       "regions": 13,
       "reached": false,
@@ -100,7 +100,7 @@
     },
     {
       "name": "png_read_filter_row_sub",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngrutil.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngrutil.c",
       "count": 0,
       "regions": 9,
       "reached": false,
@@ -120,7 +120,7 @@
     },
     {
       "name": "png_read_filter_row_up",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngrutil.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngrutil.c",
       "count": 0,
       "regions": 6,
       "reached": false,
@@ -140,7 +140,7 @@
     },
     {
       "name": "png_decompress_chunk",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngrutil.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngrutil.c",
       "count": 0,
       "regions": 105,
       "reached": false,
@@ -159,7 +159,7 @@
     },
     {
       "name": "png_inflate_read",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngrutil.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngrutil.c",
       "count": 0,
       "regions": 49,
       "reached": false,
@@ -178,7 +178,7 @@
     },
     {
       "name": "decode_gamma",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngread.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngread.c",
       "count": 0,
       "regions": 38,
       "reached": false,
@@ -196,7 +196,7 @@
     },
     {
       "name": "png_cache_unknown_chunk",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngrutil.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngrutil.c",
       "count": 0,
       "regions": 40,
       "reached": false,
@@ -214,7 +214,7 @@
     },
     {
       "name": "png_do_read_interlace",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngrutil.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngrutil.c",
       "count": 0,
       "regions": 143,
       "reached": false,
@@ -232,7 +232,7 @@
     },
     {
       "name": "png_do_read_intrapixel",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngread.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngread.c",
       "count": 0,
       "regions": 78,
       "reached": false,
@@ -250,7 +250,7 @@
     },
     {
       "name": "png_do_read_invert_alpha",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngrtran.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngrtran.c",
       "count": 0,
       "regions": 61,
       "reached": false,
@@ -268,7 +268,7 @@
     },
     {
       "name": "png_do_read_swap_alpha",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngrtran.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngrtran.c",
       "count": 0,
       "regions": 60,
       "reached": false,
@@ -286,7 +286,7 @@
     },
     {
       "name": "png_do_unpack",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngrtran.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngrtran.c",
       "count": 0,
       "regions": 58,
       "reached": false,
@@ -304,7 +304,7 @@
     },
     {
       "name": "png_handle_bKGD",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngrutil.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngrutil.c",
       "count": 0,
       "regions": 130,
       "reached": false,
@@ -322,7 +322,7 @@
     },
     {
       "name": "png_handle_cHRM",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngrutil.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngrutil.c",
       "count": 0,
       "regions": 34,
       "reached": false,
@@ -340,7 +340,7 @@
     },
     {
       "name": "png_handle_eXIf",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngrutil.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngrutil.c",
       "count": 0,
       "regions": 32,
       "reached": false,
@@ -358,7 +358,7 @@
     },
     {
       "name": "png_handle_gAMA",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngrutil.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngrutil.c",
       "count": 0,
       "regions": 35,
       "reached": false,
@@ -376,7 +376,7 @@
     },
     {
       "name": "png_handle_hIST",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngrutil.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngrutil.c",
       "count": 0,
       "regions": 34,
       "reached": false,
@@ -394,7 +394,7 @@
     },
     {
       "name": "png_handle_iCCP",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngrutil.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngrutil.c",
       "count": 0,
       "regions": 175,
       "reached": false,
@@ -412,7 +412,7 @@
     },
     {
       "name": "png_handle_iTXt",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngrutil.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngrutil.c",
       "count": 0,
       "regions": 140,
       "reached": false,
@@ -430,7 +430,7 @@
     },
     {
       "name": "png_handle_mDCV",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngrutil.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngrutil.c",
       "count": 0,
       "regions": 59,
       "reached": false,
@@ -448,7 +448,7 @@
     },
     {
       "name": "png_handle_oFFs",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngrutil.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngrutil.c",
       "count": 0,
       "regions": 44,
       "reached": false,
@@ -466,7 +466,7 @@
     },
     {
       "name": "png_handle_pCAL",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngrutil.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngrutil.c",
       "count": 0,
       "regions": 149,
       "reached": false,
@@ -486,7 +486,7 @@
   "unreachable": [
     {
       "name": "png_read_rows",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngread.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngread.c",
       "count": 0,
       "regions": 41,
       "reached": false,
@@ -504,7 +504,7 @@
     },
     {
       "name": "png_image_begin_read_from_file",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngread.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngread.c",
       "count": 0,
       "regions": 36,
       "reached": false,
@@ -521,7 +521,7 @@
     },
     {
       "name": "png_read_end",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngread.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngread.c",
       "count": 0,
       "regions": 183,
       "reached": false,
@@ -538,7 +538,7 @@
     },
     {
       "name": "png_read_image",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngread.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngread.c",
       "count": 0,
       "regions": 40,
       "reached": false,
@@ -555,7 +555,7 @@
     },
     {
       "name": "png_read_png",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngread.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngread.c",
       "count": 0,
       "regions": 142,
       "reached": false,
@@ -572,7 +572,7 @@
     },
     {
       "name": "png_image_begin_read_from_stdio",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngread.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngread.c",
       "count": 0,
       "regions": 27,
       "reached": false,
@@ -589,7 +589,7 @@
     },
     {
       "name": "convert_gamma_value",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngrtran.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngrtran.c",
       "count": 0,
       "regions": 26,
       "reached": false,
@@ -605,25 +605,8 @@
       ]
     },
     {
-      "name": "png_handle_IEND",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngrutil.c",
-      "count": 0,
-      "regions": 18,
-      "reached": false,
-      "in_scope": true,
-      "explicit": true,
-      "priority": "high",
-      "reason": "chunk readers and row/filter helpers - primary attacker-controlled parsing code",
-      "static_reachable": false,
-      "status": "unreachable",
-      "focus_score": 41.6,
-      "focus_reasons": [
-        "keyword:handle"
-      ]
-    },
-    {
       "name": "png_start_read_image",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngread.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngread.c",
       "count": 0,
       "regions": 15,
       "reached": false,
@@ -640,7 +623,7 @@
     },
     {
       "name": "png_convert_to_rfc1123_buffer",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/png.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/png.c",
       "count": 0,
       "regions": 78,
       "reached": false,
@@ -657,7 +640,7 @@
     },
     {
       "name": "png_convert_to_rfc1123",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/png.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/png.c",
       "count": 0,
       "regions": 14,
       "reached": false,
@@ -674,7 +657,7 @@
     },
     {
       "name": "png_ascii_from_fixed",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/png.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/png.c",
       "count": 0,
       "regions": 51,
       "reached": false,
@@ -689,7 +672,7 @@
     },
     {
       "name": "png_ascii_from_fp",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/png.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/png.c",
       "count": 0,
       "regions": 190,
       "reached": false,
@@ -704,7 +687,7 @@
     },
     {
       "name": "png_build_grayscale_palette",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/png.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/png.c",
       "count": 0,
       "regions": 32,
       "reached": false,
@@ -719,7 +702,7 @@
     },
     {
       "name": "png_xy_from_XYZ",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/png.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/png.c",
       "count": 0,
       "regions": 96,
       "reached": false,
@@ -734,7 +717,7 @@
     },
     {
       "name": "png_pow10",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/png.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/png.c",
       "count": 0,
       "regions": 27,
       "reached": false,
@@ -748,8 +731,85 @@
       "focus_reasons": []
     },
     {
+      "name": "png_fp_add",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/png.c",
+      "count": 0,
+      "regions": 23,
+      "reached": false,
+      "in_scope": true,
+      "explicit": true,
+      "priority": "medium",
+      "reason": "core chunk parsing, CRC, error handling, struct checks",
+      "static_reachable": false,
+      "status": "unreachable",
+      "focus_score": 24.6,
+      "focus_reasons": []
+    },
+    {
+      "name": "png_check_keyword",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngset.c",
+      "count": 0,
+      "regions": 75,
+      "reached": false,
+      "in_scope": true,
+      "explicit": true,
+      "priority": "low",
+      "reason": "setter APIs (configuration from caller, limited attacker input)",
+      "static_reachable": false,
+      "status": "unreachable",
+      "focus_score": 24.0,
+      "focus_reasons": [
+        "keyword:check"
+      ]
+    },
+    {
+      "name": "png_malloc_default",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngmem.c",
+      "count": 0,
+      "regions": 15,
+      "reached": false,
+      "in_scope": true,
+      "explicit": true,
+      "priority": "medium",
+      "reason": "allocation wrappers and limits",
+      "static_reachable": false,
+      "status": "unreachable",
+      "focus_score": 23.0,
+      "focus_reasons": []
+    },
+    {
+      "name": "png_fixed",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/png.c",
+      "count": 0,
+      "regions": 11,
+      "reached": false,
+      "in_scope": true,
+      "explicit": true,
+      "priority": "medium",
+      "reason": "core chunk parsing, CRC, error handling, struct checks",
+      "static_reachable": false,
+      "status": "unreachable",
+      "focus_score": 22.2,
+      "focus_reasons": []
+    },
+    {
+      "name": "png_fixed_ITU",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/png.c",
+      "count": 0,
+      "regions": 11,
+      "reached": false,
+      "in_scope": true,
+      "explicit": true,
+      "priority": "medium",
+      "reason": "core chunk parsing, CRC, error handling, struct checks",
+      "static_reachable": false,
+      "status": "unreachable",
+      "focus_score": 22.2,
+      "focus_reasons": []
+    },
+    {
       "name": "png_safe_add",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/png.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/png.c",
       "count": 0,
       "regions": 5,
       "reached": false,
@@ -764,7 +824,7 @@
     },
     {
       "name": "png_save_int_32",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/png.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/png.c",
       "count": 0,
       "regions": 1,
       "reached": false,
@@ -780,8 +840,25 @@
       ]
     },
     {
+      "name": "png_formatted_warning",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngerror.c",
+      "count": 0,
+      "regions": 44,
+      "reached": false,
+      "in_scope": true,
+      "explicit": true,
+      "priority": "medium",
+      "reason": "error/warning paths and longjmp handling",
+      "static_reachable": false,
+      "status": "unreachable",
+      "focus_score": 14.0,
+      "focus_reasons": [
+        "exclude:warn"
+      ]
+    },
+    {
       "name": "png_benign_error",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngerror.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngerror.c",
       "count": 0,
       "regions": 29,
       "reached": false,
@@ -798,7 +875,7 @@
     },
     {
       "name": "png_data_freer",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/png.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/png.c",
       "count": 0,
       "regions": 28,
       "reached": false,
@@ -812,91 +889,12 @@
       "focus_reasons": [
         "exclude:free"
       ]
-    },
-    {
-      "name": "png_permit_mng_features",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngset.c",
-      "count": 0,
-      "regions": 13,
-      "reached": false,
-      "in_scope": true,
-      "explicit": true,
-      "priority": "low",
-      "reason": "setter APIs (configuration from caller, limited attacker input)",
-      "static_reachable": false,
-      "status": "unreachable",
-      "focus_score": 12.6,
-      "focus_reasons": []
-    },
-    {
-      "name": "ppi_from_ppm",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngget.c",
-      "count": 0,
-      "regions": 13,
-      "reached": false,
-      "in_scope": true,
-      "explicit": true,
-      "priority": "low",
-      "reason": "getter APIs (no parsing)",
-      "static_reachable": false,
-      "status": "unreachable",
-      "focus_score": 12.6,
-      "focus_reasons": []
-    },
-    {
-      "name": "png_fixed_inches_from_microns",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngget.c",
-      "count": 0,
-      "regions": 9,
-      "reached": false,
-      "in_scope": true,
-      "explicit": true,
-      "priority": "low",
-      "reason": "getter APIs (no parsing)",
-      "static_reachable": false,
-      "status": "unreachable",
-      "focus_score": 11.8,
-      "focus_reasons": []
-    },
-    {
-      "name": "png_reset_zstream",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/png.c",
-      "count": 0,
-      "regions": 7,
-      "reached": false,
-      "in_scope": true,
-      "explicit": true,
-      "priority": "medium",
-      "reason": "core chunk parsing, CRC, error handling, struct checks",
-      "static_reachable": false,
-      "status": "unreachable",
-      "focus_score": 9.4,
-      "focus_reasons": [
-        "exclude:set_"
-      ]
-    },
-    {
-      "name": "png_access_version_number",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/png.c",
-      "count": 0,
-      "regions": 4,
-      "reached": false,
-      "in_scope": true,
-      "explicit": true,
-      "priority": "medium",
-      "reason": "core chunk parsing, CRC, error handling, struct checks",
-      "static_reachable": false,
-      "status": "unreachable",
-      "focus_score": 8.8,
-      "focus_reasons": [
-        "exclude:version"
-      ]
     }
   ],
   "already_covered": [
     {
       "name": "png_read_finish_row",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngrutil.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngrutil.c",
       "count": 64,
       "regions": 43,
       "reached": true,
@@ -915,7 +913,7 @@
     },
     {
       "name": "check_chunk_name",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngrutil.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngrutil.c",
       "count": 13,
       "regions": 35,
       "reached": true,
@@ -933,7 +931,7 @@
     },
     {
       "name": "png_combine_row",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngrutil.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngrutil.c",
       "count": 64,
       "regions": 4808,
       "reached": true,
@@ -951,7 +949,7 @@
     },
     {
       "name": "png_do_read_transformations",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngrtran.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngrtran.c",
       "count": 64,
       "regions": 315,
       "reached": true,
@@ -969,7 +967,7 @@
     },
     {
       "name": "png_handle_chunk",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngrutil.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngrutil.c",
       "count": 7,
       "regions": 108,
       "reached": true,
@@ -987,7 +985,7 @@
     },
     {
       "name": "png_image_finish_read",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngread.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngread.c",
       "count": 6,
       "regions": 107,
       "reached": true,
@@ -1005,7 +1003,7 @@
     },
     {
       "name": "png_read_chunk_header",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngrutil.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngrutil.c",
       "count": 13,
       "regions": 41,
       "reached": true,
@@ -1023,7 +1021,7 @@
     },
     {
       "name": "png_read_finish_IDAT",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngrutil.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngrutil.c",
       "count": 6,
       "regions": 34,
       "reached": true,
@@ -1041,7 +1039,7 @@
     },
     {
       "name": "png_read_row",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngread.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngread.c",
       "count": 64,
       "regions": 227,
       "reached": true,
@@ -1059,7 +1057,7 @@
     },
     {
       "name": "png_read_start_row",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngrutil.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngrutil.c",
       "count": 6,
       "regions": 286,
       "reached": true,
@@ -1077,7 +1075,7 @@
     },
     {
       "name": "png_read_transform_info",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngrtran.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngrtran.c",
       "count": 6,
       "regions": 259,
       "reached": true,
@@ -1095,7 +1093,7 @@
     },
     {
       "name": "png_chunk_index_from_name",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngrutil.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngrutil.c",
       "count": 7,
       "regions": 485,
       "reached": true,
@@ -1112,7 +1110,7 @@
     },
     {
       "name": "png_crc_finish_critical",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngrutil.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngrutil.c",
       "count": 13,
       "regions": 47,
       "reached": true,
@@ -1129,7 +1127,7 @@
     },
     {
       "name": "png_do_expand",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngrtran.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngrtran.c",
       "count": 48,
       "regions": 189,
       "reached": true,
@@ -1146,7 +1144,7 @@
     },
     {
       "name": "png_do_expand_palette",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngrtran.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngrtran.c",
       "count": 16,
       "regions": 105,
       "reached": true,
@@ -1163,7 +1161,7 @@
     },
     {
       "name": "png_do_read_filler",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngrtran.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngrtran.c",
       "count": 28,
       "regions": 111,
       "reached": true,
@@ -1180,7 +1178,7 @@
     },
     {
       "name": "png_handle_IHDR",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngrutil.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngrutil.c",
       "count": 6,
       "regions": 66,
       "reached": true,
@@ -1188,7 +1186,7 @@
       "explicit": true,
       "priority": "high",
       "reason": "chunk readers and row/filter helpers - primary attacker-controlled parsing code",
-      "static_reachable": false,
+      "static_reachable": true,
       "status": "covered",
       "focus_score": 44.0,
       "focus_reasons": [
@@ -1197,7 +1195,7 @@
     },
     {
       "name": "png_handle_PLTE",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngrutil.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngrutil.c",
       "count": 1,
       "regions": 125,
       "reached": true,
@@ -1205,7 +1203,7 @@
       "explicit": true,
       "priority": "high",
       "reason": "chunk readers and row/filter helpers - primary attacker-controlled parsing code",
-      "static_reachable": false,
+      "static_reachable": true,
       "status": "covered",
       "focus_score": 44.0,
       "focus_reasons": [
@@ -1214,7 +1212,7 @@
     },
     {
       "name": "png_image_begin_read_from_memory",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngread.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngread.c",
       "count": 6,
       "regions": 32,
       "reached": true,
@@ -1231,7 +1229,7 @@
     },
     {
       "name": "png_image_read_direct",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngread.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngread.c",
       "count": 6,
       "regions": 432,
       "reached": true,
@@ -1248,7 +1246,7 @@
     },
     {
       "name": "png_image_read_header",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngread.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngread.c",
       "count": 6,
       "regions": 44,
       "reached": true,
@@ -1265,7 +1263,7 @@
     },
     {
       "name": "png_inflate_claim",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngrutil.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngrutil.c",
       "count": 6,
       "regions": 52,
       "reached": true,
@@ -1282,7 +1280,7 @@
     },
     {
       "name": "png_read_IDAT_data",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngrutil.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngrutil.c",
       "count": 64,
       "regions": 126,
       "reached": true,
@@ -1299,7 +1297,7 @@
     },
     {
       "name": "png_read_info",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngread.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngread.c",
       "count": 6,
       "regions": 172,
       "reached": true,
@@ -1316,7 +1314,7 @@
     },
     {
       "name": "png_read_sig",
-      "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngrutil.c",
+      "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngrutil.c",
       "count": 6,
       "regions": 32,
       "reached": true,
@@ -1342,27 +1340,27 @@
       "examples": [
         {
           "name": "image_memory_flush",
-          "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngwrite.c",
+          "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngwrite.c",
           "reached": false
         },
         {
           "name": "image_memory_write",
-          "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngwrite.c",
+          "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngwrite.c",
           "reached": false
         },
         {
           "name": "png_convert_from_struct_tm",
-          "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngwrite.c",
+          "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngwrite.c",
           "reached": false
         },
         {
           "name": "png_convert_from_time_t",
-          "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngwrite.c",
+          "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngwrite.c",
           "reached": false
         },
         {
           "name": "png_create_write_struct",
-          "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngwrite.c",
+          "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngwrite.c",
           "reached": false
         }
       ]
@@ -1376,27 +1374,27 @@
       "examples": [
         {
           "name": "optimize_cmf",
-          "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngwutil.c",
+          "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngwutil.c",
           "reached": false
         },
         {
           "name": "png_compress_IDAT",
-          "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngwutil.c",
+          "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngwutil.c",
           "reached": false
         },
         {
           "name": "png_deflate_claim",
-          "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngwutil.c",
+          "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngwutil.c",
           "reached": false
         },
         {
           "name": "png_do_write_interlace",
-          "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngwutil.c",
+          "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngwutil.c",
           "reached": false
         },
         {
           "name": "png_free_buffer_list",
-          "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngwutil.c",
+          "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngwutil.c",
           "reached": false
         }
       ]
@@ -1410,27 +1408,27 @@
       "examples": [
         {
           "name": "png_do_pack",
-          "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngwtran.c",
+          "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngwtran.c",
           "reached": false
         },
         {
           "name": "png_do_shift",
-          "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngwtran.c",
+          "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngwtran.c",
           "reached": false
         },
         {
           "name": "png_do_write_invert_alpha",
-          "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngwtran.c",
+          "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngwtran.c",
           "reached": false
         },
         {
           "name": "png_do_write_swap_alpha",
-          "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngwtran.c",
+          "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngwtran.c",
           "reached": false
         },
         {
           "name": "png_do_write_transformations",
-          "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngwtran.c",
+          "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngwtran.c",
           "reached": false
         }
       ]
@@ -1444,27 +1442,27 @@
       "examples": [
         {
           "name": "png_default_flush",
-          "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngwio.c",
+          "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngwio.c",
           "reached": false
         },
         {
           "name": "png_default_write_data",
-          "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngwio.c",
+          "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngwio.c",
           "reached": false
         },
         {
           "name": "png_flush",
-          "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngwio.c",
+          "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngwio.c",
           "reached": false
         },
         {
           "name": "png_set_write_fn",
-          "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngwio.c",
+          "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngwio.c",
           "reached": false
         },
         {
           "name": "png_write_data",
-          "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngwio.c",
+          "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngwio.c",
           "reached": false
         }
       ]
@@ -1534,27 +1532,27 @@
       "examples": [
         {
           "name": "png_set_option",
-          "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/png.c",
+          "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/png.c",
           "reached": false
         },
         {
           "name": "png_set_rgb_coefficients",
-          "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/png.c",
+          "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/png.c",
           "reached": false
         },
         {
           "name": "png_set_sig_bytes",
-          "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/png.c",
+          "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/png.c",
           "reached": false
         },
         {
           "name": "png_set_error_fn",
-          "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngerror.c",
+          "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngerror.c",
           "reached": true
         },
         {
           "name": "png_set_longjmp_fn",
-          "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/pngerror.c",
+          "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/pngerror.c",
           "reached": false
         }
       ]
@@ -1568,27 +1566,27 @@
       "examples": [
         {
           "name": "png_get_copyright",
-          "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/png.c",
+          "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/png.c",
           "reached": false
         },
         {
           "name": "png_get_header_ver",
-          "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/png.c",
+          "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/png.c",
           "reached": false
         },
         {
           "name": "png_get_header_version",
-          "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/png.c",
+          "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/png.c",
           "reached": false
         },
         {
           "name": "png_get_io_ptr",
-          "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/png.c",
+          "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/png.c",
           "reached": false
         },
         {
           "name": "png_get_libpng_ver",
-          "file": "/tmp/tmp.evGEwKbmIh/libpng-libpng16/png.c",
+          "file": "/tmp/tmp.bxW9RHP20N/libpng-libpng16/png.c",
           "reached": false
         }
       ]
@@ -1610,46 +1608,46 @@
   ],
   "static": {
     "available": true,
-    "method": "heuristic-callgraph",
+    "method": "clang-ast",
     "entry_functions": [
       "LLVMFuzzerTestOneInput",
       "png_image_begin_read_from_memory"
     ],
-    "source_files_count": 26,
-    "defined_functions": 397,
-    "reachable_functions": 211,
-    "unreachable_functions": 186,
+    "source_files_count": 20,
+    "defined_functions": 422,
+    "reachable_functions": 246,
+    "unreachable_functions": 176,
     "unresolved_calls": [
-      "APPEND",
-      "APPEND_NUMBER",
-      "APPEND_STRING",
-      "B_COPY",
-      "B_MASK",
-      "B_MASKx",
-      "CHOP",
-      "DEPTH_INDEX",
-      "MASK",
-      "MASK_EXPAND",
-      "PIXEL_MASK",
-      "PNGZ_MSG_CAST",
-      "PNG_ABORT",
-      "PNG_CHUNK_ANCILLARY",
-      "PNG_CHUNK_CRITICAL",
-      "PNG_CHUNK_FROM_STRING",
-      "PNG_COLOR_DIST",
-      "PNG_CSTRING_FROM_CHUNK",
-      "PNG_DIV257",
-      "PNG_DIV51",
-      "PNG_FILTER_OPTIMIZATIONS",
-      "PNG_FORMAT_NUMBER",
-      "PNG_FP_IS_POSITIVE",
-      "PNG_IMAGE_PIXEL_CHANNELS",
-      "PNG_IMAGE_PIXEL_COMPONENT_SIZE",
-      "PNG_IMAGE_SAMPLE_CHANNELS",
-      "PNG_IMAGE_SAMPLE_SIZE",
-      "PNG_IMAGE_SIZE",
-      "PNG_INFLATE",
-      "PNG_LSL"
+      "__errno_location",
+      "_setjmp",
+      "abort",
+      "abs",
+      "atof",
+      "crc32",
+      "fclose",
+      "floor",
+      "fopen",
+      "fprintf",
+      "fread",
+      "free",
+      "frexp",
+      "inflate",
+      "inflateEnd",
+      "inflateInit2_",
+      "inflateReset",
+      "inflateReset2",
+      "longjmp",
+      "malloc",
+      "memcmp",
+      "memcpy",
+      "memset",
+      "modf",
+      "png_destroy_write_struct",
+      "png_free_buffer_list",
+      "png_save_uint_32",
+      "pow",
+      "strerror",
+      "strlen"
     ],
     "unreachable_in_scope": [
       "png_read_rows",
@@ -1659,7 +1657,6 @@
       "png_read_png",
       "png_image_begin_read_from_stdio",
       "convert_gamma_value",
-      "png_handle_IEND",
       "png_start_read_image",
       "png_convert_to_rfc1123_buffer",
       "png_convert_to_rfc1123",
@@ -1668,19 +1665,37 @@
       "png_build_grayscale_palette",
       "png_xy_from_XYZ",
       "png_pow10",
+      "png_fp_add",
+      "png_check_keyword",
+      "png_malloc_default",
+      "png_fixed",
+      "png_fixed_ITU",
       "png_safe_add",
       "png_save_int_32",
+      "png_formatted_warning",
       "png_benign_error",
       "png_data_freer",
+      "png_fixed_error",
+      "png_info_init_3",
       "png_permit_mng_features",
       "ppi_from_ppm",
       "png_fixed_inches_from_microns",
+      "png_warning_parameter_signed",
+      "png_init_io",
+      "png_warning_parameter",
       "png_reset_zstream",
       "png_access_version_number",
       "png_warning_parameter_unsigned"
     ],
-    "warnings": [],
-    "confidence": "heuristic (indirect calls unresolved)"
+    "dynamic_static_mismatches": [],
+    "warnings": [
+      "clang AST failed for intprefix.c (file skipped, functions unknown): 20 errors generated.",
+      "clang AST failed for prefix.c (file skipped, functions unknown): 1 error generated.",
+      "clang AST failed for sym.c (file skipped, functions unknown): 20 errors generated.",
+      "clang AST failed for symbols.c (file skipped, functions unknown): 20 errors generated.",
+      "clang AST failed for vers.c (file skipped, functions unknown): 20 errors generated."
+    ],
+    "confidence": "high (clang AST)"
   },
   "scope_rules": {
     "in_scope": [
@@ -1861,7 +1876,13 @@
     "max_frames": 5
   },
   "default_scope": false,
-  "warnings": [],
-  "fingerprint": "68ff31bb41d8c465fe95688753057320c2b4429c4220e83349c205781716460e",
+  "warnings": [
+    "clang AST failed for intprefix.c (file skipped, functions unknown): 20 errors generated.",
+    "clang AST failed for prefix.c (file skipped, functions unknown): 1 error generated.",
+    "clang AST failed for sym.c (file skipped, functions unknown): 20 errors generated.",
+    "clang AST failed for symbols.c (file skipped, functions unknown): 20 errors generated.",
+    "clang AST failed for vers.c (file skipped, functions unknown): 20 errors generated."
+  ],
+  "fingerprint": "83479b19b255ad1256f94f699487e33e43cde69398a3f86646e07e5cf3c126a4",
   "target_dir": "/content/aifuzz/targets/libpng_decode"
 }

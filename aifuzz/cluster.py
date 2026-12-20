@@ -1,11 +1,16 @@
-"""CASR-style stack-trace similarity clustering.
+"""CASR-inspired stack-trace similarity clustering.
 
 ``dedup_key`` groups crashes by an exact normalized crash state. That is fast
 and deterministic, but two crashes from the same root cause can still have
 slightly different stack tails (different allocator frames, inlining drift,
 extra wrapper calls). This module implements a standalone similarity metric
-over normalized source-frame function sequences so near-duplicate stack
-traces can be grouped without changing the existing exact dedup behavior.
+over normalized source-frame sequences and complete-linkage clustering,
+inspired by CASR's weighted-LCS stack-trace comparison (casr stacktrace.rs:
+position decay a=0.04, distance penalty r=0.13, complete-linkage merge at
+distance < 0.3). Differences from CASR are explicit: frames are matched by
+normalized function name (not file/line/module/offset tuples), the metric is
+normalised by the maximum self-score, and crashes of different class families
+are never merged (an AIFuzz safety gate).
 
 Normalization reuses :mod:`aifuzz.scope` frame parsing and runtime-frame
 filtering. Crash classes are normalized locally (no dependency on
@@ -14,12 +19,13 @@ filtering. Crash classes are normalized locally (no dependency on
 from __future__ import annotations
 
 import hashlib
+import math
 import re
 
 from . import scope as scope_mod
 
-CLUSTER_METHOD = "casr-style-stack-similarity"
-DEFAULT_THRESHOLD = 0.75
+CLUSTER_METHOD = "casr-inspired-weighted-lcs-complete-linkage"
+DEFAULT_THRESHOLD = 0.7
 DEFAULT_MAX_FRAMES = 12
 
 
@@ -93,33 +99,40 @@ def class_family(cls):
     return s or "unknown"
 
 
-def _edit_distance(a, b):
-    """Levenshtein edit distance between two sequences (pure Python)."""
-    if a == b:
-        return 0
-    la, lb = len(a), len(b)
-    if la == 0:
-        return lb
-    if lb == 0:
-        return la
-    prev = list(range(lb + 1))
-    for i in range(1, la + 1):
-        cur = [i] + [0] * lb
-        ai = a[i - 1]
-        for j in range(1, lb + 1):
-            cost = 0 if ai == b[j - 1] else 1
-            cur[j] = min(prev[j] + 1,      # deletion
-                         cur[j - 1] + 1,   # insertion
-                         prev[j - 1] + cost)  # substitution
-        prev = cur
-    return prev[lb]
+# CASR-inspired weighted LCS alignment parameters (casr stacktrace.rs defaults:
+# a=0.04 position decay, r=0.13 distance penalty; CASR merges at distance < 0.3,
+# i.e. similarity > 0.7).
+LCS_POS_DECAY = 0.04
+LCS_DIST_PENALTY = 0.13
 
 
-def _sequence_similarity(a, b):
+def _weighted_lcs_similarity(a, b):
+    """Weighted LCS alignment similarity in [0, 1] (CASR-inspired).
+
+    Matching frame at positions (i, j) contributes
+    ``exp(-(min(i,j)*a + |i-j|*r))``; the best alignment score is normalised by
+    the maximum self-score of the two stacks, so identical stacks score 1.0.
+    """
     if not a or not b:
         return 0.0
-    dist = _edit_distance(a, b)
-    return max(0.0, 1.0 - (float(dist) / float(max(len(a), len(b)))))
+    m, n = len(a), len(b)
+    dp = [[0.0] * (n + 1) for _ in range(m + 1)]
+    for i in range(1, m + 1):
+        ai = a[i - 1]
+        for j in range(1, n + 1):
+            best = dp[i - 1][j] if dp[i - 1][j] >= dp[i][j - 1] else dp[i][j - 1]
+            if ai == b[j - 1]:
+                w = math.exp(-(min(i - 1, j - 1) * LCS_POS_DECAY
+                               + abs((i - 1) - (j - 1)) * LCS_DIST_PENALTY))
+                v = dp[i - 1][j - 1] + w
+                if v > best:
+                    best = v
+            dp[i][j] = best
+    denom = max(sum(math.exp(-LCS_POS_DECAY * i) for i in range(m)),
+                sum(math.exp(-LCS_POS_DECAY * i) for i in range(n)))
+    if denom <= 0.0:
+        return 0.0
+    return max(0.0, min(1.0, dp[m][n] / denom))
 
 
 def _extract(item):
@@ -173,21 +186,15 @@ def _similarity_normalized(cls_a, norm_a, cls_b, norm_b):
             return 0.0
     if not norm_a or not norm_b:
         return 0.0
-    seq_sim = _sequence_similarity(norm_a, norm_b)
-    top_a = norm_a[0] if norm_a else ""
-    top_b = norm_b[0] if norm_b else ""
-    bonus = 1.0 if (top_a and top_a == top_b) else 0.0
-    score = 0.6 * seq_sim + 0.4 * bonus
-    return round(max(0.0, min(1.0, score)), 6)
+    return round(_weighted_lcs_similarity(norm_a, norm_b), 6)
 
 
 def similarity(a, b):
-    """Return stack-trace similarity in [0.0, 1.0].
+    """Return stack-trace similarity in [0.0, 1.0] (CASR-inspired weighted LCS).
 
     ``a`` and ``b`` are either frame lists or entry dicts with ``class`` and
-    ``frames``/``top_frames``. Different crash class families always score 0.0.
-    Otherwise the score combines normalized Levenshtein similarity of the
-    function-name sequences with a bonus for an identical top source frame.
+    ``frames``/``top_frames``. Different crash class families always score 0.0
+    (an AIFuzz safety gate; CASR itself clusters purely on stack traces).
     """
     cls_a, frames_a = _extract(a)
     cls_b, frames_b = _extract(b)
@@ -217,20 +224,23 @@ def _cluster_id(normalized_frames, used_ids):
 
 
 def cluster_crashes(entries, threshold=DEFAULT_THRESHOLD):
-    """Greedily cluster crash entries by CASR-style stack similarity.
+    """Cluster crash entries with complete-linkage stack-similarity clustering.
 
     Entries are dicts with ``class``, ``frames`` or ``top_frames`` and
-    optionally ``stack_hash``, ``dedup_key`` and ``artifact``. Iteration order
-    is preserved: each entry joins the existing cluster whose representative
-    is most similar (``>= threshold``), or starts a new cluster.
+    optionally ``stack_hash``, ``dedup_key`` and ``artifact``. Pairwise
+    similarity is the CASR-inspired weighted LCS alignment score (0.0 across
+    different crash class families). Clusters are merged complete-linkage while
+    the minimum cross-cluster similarity is ``>= threshold`` (deterministic
+    tie-break by lowest member indices), matching CASR's complete-linkage
+    strategy at distance 0.3 (threshold 0.7).
     """
     entries = list(entries or [])
     threshold = float(threshold)
-    clusters_internal = []
-    used_ids = set()
-    assignments = {}
-
-    for index, entry in enumerate(entries):
+    n = len(entries)
+    raw_list = []
+    norm_list = []
+    cls_list = []
+    for entry in entries:
         if not isinstance(entry, dict):
             entry = {}
         cls = entry.get("class")
@@ -243,66 +253,76 @@ def cluster_crashes(entries, threshold=DEFAULT_THRESHOLD):
         if not isinstance(raw_frames, (list, tuple)):
             raw_frames = [raw_frames]
         raw_frames = list(raw_frames)
-        norm = _normalize_for_similarity(raw_frames)
+        raw_list.append(raw_frames)
+        cls_list.append(cls)
+        norm_list.append(_normalize_for_similarity(raw_frames))
 
-        best = None
+    sim = [[0.0] * n for _ in range(n)]
+    for i in range(n):
+        sim[i][i] = 1.0
+        for j in range(i + 1, n):
+            s = _similarity_normalized(cls_list[i], norm_list[i], cls_list[j], norm_list[j])
+            sim[i][j] = sim[j][i] = s
+
+    # Complete-linkage agglomerative clustering.
+    groups = [[i] for i in range(n)]
+    while len(groups) > 1:
+        best_pair = None
         best_sim = -1.0
-        for cluster in clusters_internal:
-            sim = _similarity_normalized(cls, norm, cluster["_class"], cluster["_norm"])
-            if sim >= threshold and sim > best_sim:
-                best = cluster
-                best_sim = sim
+        for a in range(len(groups)):
+            ga = groups[a]
+            for b in range(a + 1, len(groups)):
+                gb = groups[b]
+                cross = min(sim[i][j] for i in ga for j in gb)
+                if cross > best_sim + 1e-12:
+                    best_sim = cross
+                    best_pair = (a, b)
+        if best_pair is None or best_sim < threshold:
+            break
+        a, b = best_pair
+        merged = sorted(groups[a] + groups[b])
+        groups = [g for k, g in enumerate(groups) if k not in (a, b)]
+        groups.append(merged)
+        groups.sort(key=lambda g: g[0])
 
-        if best is None:
-            cid = _cluster_id(norm, used_ids)
-            cluster = {
-                "cluster_id": cid,
-                "_class": cls,
-                "_norm": norm,
-                "_sims": [],
-                "representative": {
-                    "artifact": entry.get("artifact"),
-                    "stack_hash": entry.get("stack_hash"),
-                    "dedup_key": entry.get("dedup_key"),
-                    "class": cls,
-                    "frames": raw_frames[:8],
-                    "normalized_frames": list(norm),
-                },
-                "members": [index],
-                "artifacts": [],
-                "stack_hashes": [],
-                "dedup_keys": [],
-                "classes": [],
-            }
-            clusters_internal.append(cluster)
-            assignments[index] = cid
-            _unique_append(cluster["artifacts"], entry.get("artifact"))
-            _unique_append(cluster["stack_hashes"], entry.get("stack_hash"))
-            _unique_append(cluster["dedup_keys"], entry.get("dedup_key"))
-            _unique_append(cluster["classes"], cls)
-            continue
-
-        best["members"].append(index)
-        best["_sims"].append(best_sim)
-        assignments[index] = best["cluster_id"]
-        _unique_append(best["artifacts"], entry.get("artifact"))
-        _unique_append(best["stack_hashes"], entry.get("stack_hash"))
-        _unique_append(best["dedup_keys"], entry.get("dedup_key"))
-        _unique_append(best["classes"], cls)
-
+    groups.sort(key=lambda g: g[0])
+    used_ids = set()
+    assignments = {}
     clusters = []
-    for cluster in clusters_internal:
-        rep = cluster["representative"]
+    for group in groups:
+        rep_index = group[0]
+        entry = entries[rep_index] if isinstance(entries[rep_index], dict) else {}
+        cid = _cluster_id(norm_list[rep_index], used_ids)
+        artifacts, stack_hashes, dedup_keys, classes = [], [], [], []
+        for idx in group:
+            e = entries[idx] if isinstance(entries[idx], dict) else {}
+            assignments[idx] = cid
+            _unique_append(artifacts, e.get("artifact"))
+            _unique_append(stack_hashes, e.get("stack_hash"))
+            _unique_append(dedup_keys, e.get("dedup_key"))
+            _unique_append(classes, cls_list[idx])
+        if len(group) > 1:
+            sim_min = min(sim[i][j] for x, i in enumerate(group) for j in group[x + 1:])
+        else:
+            sim_min = 1.0
+        rep = {
+            "artifact": entry.get("artifact"),
+            "stack_hash": entry.get("stack_hash"),
+            "dedup_key": entry.get("dedup_key"),
+            "class": cls_list[rep_index],
+            "frames": raw_list[rep_index][:8],
+            "normalized_frames": list(norm_list[rep_index]),
+        }
         clusters.append({
-            "cluster_id": cluster["cluster_id"],
+            "cluster_id": cid,
             "representative": rep,
-            "members": cluster["members"],
-            "artifacts": cluster["artifacts"],
-            "stack_hashes": cluster["stack_hashes"],
-            "dedup_keys": cluster["dedup_keys"],
-            "classes": cluster["classes"],
-            "size": len(cluster["members"]),
-            "similarity_min": min(cluster["_sims"]) if cluster["_sims"] else 1.0,
+            "members": group,
+            "artifacts": artifacts,
+            "stack_hashes": stack_hashes,
+            "dedup_keys": dedup_keys,
+            "classes": classes,
+            "size": len(group),
+            "similarity_min": round(sim_min, 6),
             "top_frames": list(rep["frames"][:5]),
         })
 

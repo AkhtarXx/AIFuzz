@@ -49,6 +49,29 @@ def _report():
     }
 
 
+def test_apply_clustering_assigns_cluster_ids_and_summary():
+    report = {
+        "summary": {},
+        "bugs": [
+            {"class": "asan-heap-buffer-overflow",
+             "frames": ["fill_buffer fuzz_target.c:42", "apply_setting fuzz_target.c:65"],
+             "stack_hash": "h1", "dedup_key": "d1", "artifact": "/tmp/a"},
+            {"class": "asan-heap-buffer-overflow",
+             "frames": ["fill_buffer fuzz_target.c:42", "apply_setting fuzz_target.c:65"],
+             "stack_hash": "h1", "dedup_key": "d1", "artifact": "/tmp/b"},
+            {"class": "asan-stack-buffer-overflow",
+             "frames": ["other x.c:1", "main x.c:2"],
+             "stack_hash": "h2", "dedup_key": "d2", "artifact": "/tmp/c"},
+        ],
+    }
+    tr.apply_clustering(report)
+    assert report["summary"]["clusters"] == 2
+    assert report["bugs"][0]["cluster_id"] == report["bugs"][1]["cluster_id"]
+    assert report["bugs"][0]["cluster_id"] != report["bugs"][2]["cluster_id"]
+    assert len(report["clustering"]["clusters"]) == 2
+    assert report["clustering"]["method"] == "casr-inspired-weighted-lcs-complete-linkage"
+
+
 def test_render_triage_text_and_markdown():
     rep = _report()
     text = tr.render_triage_text(rep)

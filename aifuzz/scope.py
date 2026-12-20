@@ -361,6 +361,7 @@ def build_scope_map(manifest, scope, functions, limit=None, coverage_source="non
     if limit is None:
         limit = int(focus.get("max_look_here", DEFAULT_MAX_LOOK_HERE) or DEFAULT_MAX_LOOK_HERE)
     entries = []
+    static_mismatches = []
     for fn in functions or []:
         cls = classify_function(fn.get("name"), fn.get("file"), scope, manifest)
         entry = {
@@ -374,7 +375,14 @@ def build_scope_map(manifest, scope, functions, limit=None, coverage_source="non
             "priority": cls["priority"],
             "reason": cls["reason"],
         }
-        entry["static_reachable"] = static_reach.lookup(static_info, entry["name"], entry["file"])
+        sr = static_reach.lookup(static_info, entry["name"], entry["file"])
+        if entry["reached"] and sr is False:
+            # Dynamic coverage is ground truth: never let a static heuristic claim
+            # that a dynamically reached function is unreachable.
+            static_mismatches.append(entry["name"])
+            sr = True
+            entry["static_note"] = "dynamically reached (static analysis missed it)"
+        entry["static_reachable"] = sr
         if not entry["in_scope"]:
             entry["status"] = "out_of_scope"
         elif entry["reached"]:
@@ -475,11 +483,16 @@ def build_scope_map(manifest, scope, functions, limit=None, coverage_source="non
             "unreachable_functions": len(static_info.get("unreachable", set())),
             "unresolved_calls": static_info.get("unresolved_calls", [])[:30],
             "unreachable_in_scope": [e["name"] for e in unreachable][:50],
+            "dynamic_static_mismatches": static_mismatches[:50],
             "warnings": static_info.get("warnings", []),
             "confidence": ("high (external tool)" if str(static_info.get("method", "")).startswith("external")
+                           else "high (clang AST)" if static_info.get("method") == "clang-ast"
                            else "heuristic (indirect calls unresolved)"),
         }
         warnings.extend(static_info.get("warnings", []))
+        if static_mismatches:
+            warnings.append("static analysis missed %d dynamically reached function(s); treated as "
+                            "reachable: %s" % (len(static_mismatches), ", ".join(static_mismatches[:8])))
     return {
         "schema": SCOPE_MAP_SCHEMA,
         "aifuzz_version": __version__,

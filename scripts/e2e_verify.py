@@ -278,6 +278,17 @@ def main():
         opts=vf.VerifyOptions(workdir=str(work / "verify-fix"), replays=3))
     record("reject_bad_fix_patch", v["status"] == "rejected" and any("still crashes" in r for r in v["reasons"]),
            "; ".join(v["reasons"])[:120], v)
+    oos_patch = work / "fix_oos.patch"
+    oos_patch.write_text(
+        "--- a/README.md\n+++ b/README.md\n@@ -1 +1 @@\n-old\n+new\n", encoding="utf-8")
+    v = vf.verify_claim_data(
+        _claim("kv_config", crash["artifact"], type="fix", fix_patch=str(oos_patch),
+               claimed_class=crash["class"], claimed_stack_hash=crash["stack_hash"],
+               claimed_frames=crash["top_frames"]),
+        opts=vf.VerifyOptions(workdir=str(work / "verify-fix"), replays=3))
+    record("reject_out_of_scope_fix_patch",
+           v["status"] == "rejected" and any("out-of-scope" in r or "forbidden" in r for r in v["reasons"]),
+           "; ".join(v["reasons"])[:120], v)
 
     # ---- 6) coverage claim: valid + fabricated ----------------------------
     cov_src = """

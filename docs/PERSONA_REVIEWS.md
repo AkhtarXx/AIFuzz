@@ -55,26 +55,41 @@ The gaps named in the first validation report were then closed:
 | No fix-differential / bisect / regression gate | Verifier claim `type: fix` applies `fix_patch` (`patch -p1`) to a target copy, rebuilds, replays artifact 3× clean on patched build → **L5 fix_verified**; `aifuzz bisect` uses `git bisect run` in a temp worktree with endpoint checks and skip-on-build-failure; `aifuzz regression` replays a corpus (exit 1 on crashes). | e2e 18/18 (L5 + bad-patch rejection); pytest integration tests (bisect finds first bad commit in a temp git repo; regression clean vs crash) |
 | Vacuous harness / target fidelity | Validator coverage gate: declared `fuzz.target_functions` must be reached; if scope puts library functions in scope at least one must be reached; `nm --defined-only` on harness objects rejects local definitions colliding with in-scope library functions; empty corpus replays an empty input so coverage is never silently skipped; target-level gate failures count as validator failures. Agent prompt/spec supports `target_functions`, `seeds_from`, `seed_gen_from`; `specs/libpng_harness.yaml` added. | pytest integration test (vacuous target fails, good target passes); Colab validator 17/17 + gates; real-LLM libpng spec run (see validation report) |
 
+## Final gap-closing pass (4 parallel worktree agents + fact-check + adversarial review)
+
+| Gap | What shipped (branch/commit) | Verification |
+|---|---|---|
+| Heuristic static reachability | `aifuzz/static_ast.py` clang-AST engine (per-TU `-ast-dump=json`, direct calls + function-pointer refs + file-scope dispatch tables, content/flags/clang-version/header-hash cache, unparseable TUs skipped as unknown), `engine: auto|clang-ast|heuristic`, external `fuzz-reachability` `fun:`/`src:` + `reachability.json` v2 import, dynamic-vs-static consistency override (`dynamic_static_mismatches`) | Colab libpng scope: method `clang-ast`, 20 TUs parsed, 422 defined, 246 reachable / 176 unreachable, 36 in-scope unreachable, 116 reachable-uncovered, **0 unknown, 0 dynamic mismatches**; AST tests on Colab |
+| No similarity clustering | `aifuzz/cluster.py`: CASR-inspired weighted-LCS alignment (a=0.04, r=0.13) + complete-linkage at threshold 0.7 + same-class-family gate; integrated into triage (`cluster_id`, `clustering` report) | 11 unit tests + triage unit test; corrected per fact-check (`docs/research/04_gap_closing_factcheck.md`) from initial Levenshtein/greedy design |
+| Semantic API misuse | `aifuzz/semantic.py` clang-AST harness usage audit (input-derived taint, return-value-used heuristic); manifest `require_checked_returns` / `require_input_derived`; semantic-oracle examples `semantic_oracle` (C) and `python_semantic` (Python/Atheris) | pytest integration (unchecked fails, checked passes); Colab validator both examples PASS; real-LLM libpng spec with required return checks |
+| Python/Atheris language adapter | `language: python` in validator: Atheris launcher, strict schema (libfuzzer+python sanitizer only), Python lint, `python-exception` crash class + reversed traceback frames, `stat::number_of_executed_units` speed parsing, verify/triage/regression support, coverage reported skipped | pytest integration on Colab: `python_semantic` validator lane PASS + crash claim verified L2+; Python unit tests |
+| L5 fix verification too weak | All patched files must be in-scope (manifest/scope/out-of-scope forbidden), patched build artifact clean 3/3 **and** >=1 seed replays clean (no-seed fixes rejected) | e2e 19/19 incl. out-of-scope patch rejection; pytest fix integration |
+| No SARIF export | `aifuzz/sarif.py` SARIF 2.1.0 for triage/regression/verdict/bisect, 4-coordinate regions, partialFingerprints; `--sarif` on verify/triage/regression/bisect/report | 7 unit tests + CLI tests |
+| No process sandboxing | `aifuzz/sandbox.py` (bwrap preferred, unshare weaker fallback, probe, fail-closed `AIFUZZ_SANDBOX=require`), `aifuzz sandbox --probe`, replay paths wrapped when `AIFUZZ_SANDBOX=1`, Docker hardening docs | 8 unit tests; Colab probe reality check: bwrap + unshare both `Operation not permitted` in the Colab container (documented; Docker/VM isolation required there) |
+
+Fact-check corrections applied: cluster algorithm changed to weighted-LCS + complete
+linkage; external reachability parsers handle real fuzz-reachability formats; AST JSON
+instability/incompleteness/location elision/pointer-ID caveats and header-hash cache
+keys documented; sandbox claims distinguish bwrap vs unshare and record the Colab
+userns failure; semantic audit documented as heuristic/opt-in strict; L5 tightened;
+SARIF regions completed.
+
 ## Remaining open items (accepted, documented)
 
-- **Static reachability is heuristic by default**: indirect calls are conservatively
-  over-approximated; use `reachability_file` (Fuzz Introspector-style JSON / AFL++
-  `fuzz-reachability`) for high-confidence reachability. Unlinked functions still do
-  not appear in coverage.
-- **Dedup** uses `dedup_key` + collision candidates but is not full CASR-style
-  clustering; known-bug registry is manual.
-- **Semantic oracles**: target-function coverage + symbol-collision checks catch
-  vacuous/stub harnesses, but API misuse that still calls the target function needs
-  domain oracles/assertions (a real LLM libpng harness that passes the gate can still
-  be semantically loose).
-- **Fix-differential** checks the artifact on a patched build; it is not a semantic
-  proof of root-cause repair. `aifuzz bisect` requires target files to live in git.
-- **Assertions / signal-only crashes**: still accepted as crash evidence (severity
+- **Languages**: C/C++ and Python/Atheris are implemented and tested; Rust
+  (cargo-fuzz), Java (Jazzer), Go and other language adapters are not implemented.
+- **Binary-only / Windows lane**: WinAFL/Jackalope Windows PE adapter and AFL++
+  QEMU/Frida binary-only mode are not implemented/tested in this environment.
+- **Distributed workers**: single-host orchestrator only; no queue/remote worker pool.
+- **Clustering** is CASR-inspired (function-name frames, class gate, threshold 0.7 not
+  calibrated on a labelled corpus); not bit-for-bit CASR.
+- **Semantic audit** is heuristic; domain oracles/assertions remain ground truth;
+  fix verification lacks functional tests/variant PoCs (AIxCC/ARVO practice).
+- **Sandbox wrapper** cannot work where user namespaces are blocked (Colab container
+  probe failed); production isolation depends on Docker/VM hardening. Wrapper covers
+  read-only replay paths, not builds/campaigns.
+- **Assertions / signal-only crashes** still accepted as crash evidence (severity
   medium) when they carry libFuzzer deadly-signal output.
-- **Sandboxing** of untrusted targets is deployment-level (container/VM), not enforced
-  by the Python process.
-- **Languages**: C/C++ validator only; Rust/Python/Java adapters and binary-only
-  Windows lane remain roadmap.
 - **Persona reviews are synthetic**; no live human interviews or usage telemetry.
 
 ## Sign-off status after remediation

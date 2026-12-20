@@ -21,12 +21,14 @@ REGRESSION_SCHEMA = "aifuzz.regression.v1"
 
 
 def regression_check(target_name, corpus_paths, workdir=None, timeout_sec=None,
-                     sanitizer="address", max_files=20000):
+                     sanitizer="auto", max_files=20000):
     target_dir = find_target_dir(target_name)
     if target_dir is None:
         raise ValueError("target not found: %s" % target_name)
     hc.load_env_file()
     manifest = hc.load_manifest(target_dir)
+    if sanitizer in (None, "auto"):
+        sanitizer = "python" if manifest.get("language") == "python" else "address"
     if sanitizer not in (manifest.get("sanitizers") or []):
         raise ValueError("manifest does not declare sanitizer %r" % sanitizer)
     fuzz = manifest["fuzz"]

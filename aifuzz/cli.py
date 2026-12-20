@@ -15,6 +15,8 @@ from . import campaign as campaign_mod
 from . import mcp_server as mcp_mod
 from . import orchestrator as orch_mod
 from . import regression as regression_mod
+from . import sandbox as sandbox_mod
+from . import sarif as sarif_mod
 from . import scope as scope_mod
 from . import triage as triage_mod
 from . import validator as hc
@@ -55,6 +57,9 @@ def cmd_doctor(args):
         "env_file": str(Path.home() / ".aifuzz" / "env.sh"),
         "env_file_present": (Path.home() / ".aifuzz" / "env.sh").is_file(),
     }
+    sb_detect = sandbox_mod.detect()
+    sb_probe = sandbox_mod.probe() if sb_detect.get("available") else {"ok": False, "detail": "unavailable"}
+    info["sandbox"] = {"detect": sb_detect, "probe": sb_probe}
     core_ok = bool(info["python_ok"] and engines.get("libfuzzer") and targets)
     info["ok"] = core_ok
     if args.json:
@@ -68,6 +73,8 @@ def cmd_doctor(args):
                                             for k, v in info["llvm_tools"].items()))
         print("  targets: %d (%s)" % (info["targets"], ", ".join(info["target_names"]) or "none"))
         print("  env.sh: %s" % ("present" if info["env_file_present"] else "absent"))
+        print("  sandbox: %s" % ("%s (probe %s)" % (sb_detect.get("backend"), "ok" if sb_probe.get("ok") else "failed: " + str(sb_probe.get("detail", ""))[:60])
+                                 if sb_detect.get("available") else sb_detect.get("detail")))
         print("  status: %s" % ("READY" if core_ok else "NOT READY (need python>=3.10, clang/libFuzzer, targets)"))
         if not core_ok:
             print("  next: install the toolchain with `bash scripts/setup_wsl.sh` inside WSL/Linux,")
@@ -133,6 +140,11 @@ def cmd_scope_check(args):
     return 0 if res["ok"] else 1
 
 
+def _write_sarif(report, path):
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    Path(path).write_text(sarif_mod.render_sarif(report), encoding="utf-8")
+
+
 def cmd_verify(args):
     opts = verify_mod.VerifyOptions(
         workdir=args.workdir, replays=args.replays, timeout_sec=args.timeout,
@@ -144,6 +156,8 @@ def cmd_verify(args):
         if args.md:
             Path(args.md).parent.mkdir(parents=True, exist_ok=True)
             Path(args.md).write_text(verify_mod.render_verdict_markdown(verdict), encoding="utf-8")
+        if getattr(args, "sarif", None):
+            _write_sarif(verdict, args.sarif)
     except OSError as e:
         print("verdict write failed: %s" % e, file=sys.stderr)
         return 2
@@ -204,6 +218,8 @@ def cmd_triage(args):
         if args.md:
             Path(args.md).parent.mkdir(parents=True, exist_ok=True)
             Path(args.md).write_text(triage_mod.render_triage_markdown(rep), encoding="utf-8")
+        if getattr(args, "sarif", None):
+            _write_sarif(rep, args.sarif)
     except OSError as e:
         print("triage report write failed: %s" % e, file=sys.stderr)
         return 2
@@ -222,12 +238,14 @@ def cmd_bisect(args):
     except (ValueError, RuntimeError, hc.ManifestError, OSError) as e:
         print("bisect error: %s" % e, file=sys.stderr)
         return 2
-    if args.json:
-        try:
+    try:
+        if args.json:
             dump_json(rep, args.json)
-        except OSError as e:
-            print("bisect report write failed: %s" % e, file=sys.stderr)
-            return 2
+        if getattr(args, "sarif", None):
+            _write_sarif(rep, args.sarif)
+    except OSError as e:
+        print("bisect report write failed: %s" % e, file=sys.stderr)
+        return 2
     print(bisect_mod.render_bisect_text(rep))
     if rep.get("ok"):
         return 0
@@ -248,6 +266,8 @@ def cmd_regression(args):
         if args.md:
             Path(args.md).parent.mkdir(parents=True, exist_ok=True)
             Path(args.md).write_text(regression_mod.render_regression_markdown(rep), encoding="utf-8")
+        if getattr(args, "sarif", None):
+            _write_sarif(rep, args.sarif)
     except OSError as e:
         print("regression report write failed: %s" % e, file=sys.stderr)
         return 2
@@ -387,15 +407,26 @@ def cmd_report(args):
               file=sys.stderr)
         return 2
     try:
+        if getattr(args, "sarif", None):
+            _write_sarif(rep, args.sarif)
+            print("wrote %s" % args.sarif)
         if args.md:
             Path(args.md).parent.mkdir(parents=True, exist_ok=True)
             Path(args.md).write_text(md, encoding="utf-8")
             print("wrote %s" % args.md)
-        else:
+        elif not getattr(args, "sarif", None):
             print(md)
-    except OSError as e:
+    except (OSError, ValueError) as e:
         print("report write failed: %s" % e, file=sys.stderr)
         return 2
+    return 0
+
+
+def cmd_sandbox(args):
+    info = {"detect": sandbox_mod.detect()}
+    if args.probe:
+        info["probe"] = sandbox_mod.probe()
+    print(json.dumps(info, indent=2, default=str))
     return 0
 
 
@@ -445,6 +476,7 @@ def build_parser():
     p.add_argument("--registry", default=None, help="JSON file with known stack hashes")
     p.add_argument("--json", default=None)
     p.add_argument("--md", default=None)
+    p.add_argument("--sarif", default=None)
     p.add_argument("--quiet", action="store_true")
     p.set_defaults(func=cmd_verify)
 
@@ -458,10 +490,11 @@ def build_parser():
     p.add_argument("--replays", type=int, default=3)
     p.add_argument("--timeout", type=int, default=None)
     p.add_argument("--registry", default=None)
-    p.add_argument("--sanitizer", choices=["address", "undefined"], default="address")
+    p.add_argument("--sanitizer", choices=["auto", "address", "undefined", "python"], default="auto")
     p.add_argument("--no-minimize", action="store_true")
     p.add_argument("--json", default=None)
     p.add_argument("--md", default=None)
+    p.add_argument("--sarif", default=None)
     p.add_argument("--quiet", action="store_true")
     p.set_defaults(func=cmd_triage)
 
@@ -473,6 +506,7 @@ def build_parser():
     p.add_argument("--repo", default=None, help="git repository root (default: AIFuzz repo)")
     p.add_argument("--workdir", default=None)
     p.add_argument("--json", default=None)
+    p.add_argument("--sarif", default=None)
     p.set_defaults(func=cmd_bisect)
 
     p = sub.add_parser("regression", help="corpus regression gate: replay a corpus, fail on crashes")
@@ -480,9 +514,10 @@ def build_parser():
     p.add_argument("--corpus", action="append", required=True, help="corpus dir/file (repeatable)")
     p.add_argument("--workdir", default=None)
     p.add_argument("--timeout", type=int, default=None)
-    p.add_argument("--sanitizer", choices=["address", "undefined"], default="address")
+    p.add_argument("--sanitizer", choices=["auto", "address", "undefined", "python"], default="auto")
     p.add_argument("--json", default=None)
     p.add_argument("--md", default=None)
+    p.add_argument("--sarif", default=None)
     p.add_argument("--quiet", action="store_true")
     p.set_defaults(func=cmd_regression)
 
@@ -495,10 +530,15 @@ def build_parser():
     p.add_argument("--json", default=None)
     p.set_defaults(func=cmd_corpus)
 
-    p = sub.add_parser("report", help="render a validator/campaign/triage/verification JSON report as Markdown")
+    p = sub.add_parser("report", help="render a validator/campaign/triage/verification JSON report as Markdown/SARIF")
     p.add_argument("--input", required=True)
     p.add_argument("--md", default=None)
+    p.add_argument("--sarif", default=None, help="also export triage/regression/verdict/bisect reports as SARIF 2.1.0")
     p.set_defaults(func=cmd_report)
+
+    p = sub.add_parser("sandbox", help="report optional process-sandbox availability (bwrap/unshare) and probe it")
+    p.add_argument("--probe", action="store_true")
+    p.set_defaults(func=cmd_sandbox)
 
     p = sub.add_parser("mcp", help="run the AIFuzz MCP server on stdio")
     p.set_defaults(func=lambda a: mcp_mod.main())

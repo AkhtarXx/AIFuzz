@@ -378,11 +378,24 @@ def analyze_ast(target_dir, manifest, scope, files, entries, cache_dir=None):
     cache_root = _cache_root(cache_dir)
 
     active_files = []
+    header_sig_parts = []
+    tu_exts = {".c", ".cc", ".cpp", ".cxx"}
     for f in files:
         try:
             size = f.stat().st_size
+            st_info = f.stat()
         except OSError as e:
             warnings.append("cannot stat source file %s: %s" % (f.name, e))
+            continue
+        if f.suffix.lower() not in tu_exts:
+            # Headers are not standalone translation units; their contents are
+            # folded into the TU ASTs. Include their content hashes in the cache
+            # signature so a header change invalidates cached AST graphs.
+            try:
+                with open(f, "rb") as _hf:
+                    header_sig_parts.append("%s:%s" % (f, hashlib.sha256(_hf.read()).hexdigest()))
+            except OSError:
+                header_sig_parts.append("%s:%d:%d" % (f, st_info.st_size, st_info.st_mtime_ns))
             continue
         if size > max_bytes:
             warnings.append("skipped large source file: %s" % f.name)
@@ -391,22 +404,25 @@ def analyze_ast(target_dir, manifest, scope, files, entries, cache_dir=None):
 
     if not active_files:
         if files:
-            warnings.append("no analyzable source files available for static reachability")
+            warnings.append("no C/C++ translation units (.c/.cc/.cpp) for clang AST; "
+                            "headers alone are not analyzable")
         else:
             warnings.append("no source files available for static reachability; "
                             "configure scope.static.source_dirs or reachability_file")
         return _unavailable(entries, files, warnings)
+    cache_flags = list(flags)
+    if header_sig_parts:
+        cache_flags.append("header-sig:" + hashlib.sha256(
+            "|".join(sorted(header_sig_parts)).encode("utf-8", "replace")).hexdigest())
 
     per_file = []
-    failed = False
     for f in active_files:
         try:
             data = f.read_bytes()
         except OSError as e:
             warnings.append("cannot read source file %s: %s" % (f.name, e))
-            failed = True
-            break
-        key = _cache_key(data, clang_version, flags)
+            continue
+        key = _cache_key(data, clang_version, cache_flags)
         cache_path = cache_root / ("ast-%s.json" % key)
         cached = _load_cache(cache_path, key)
         if cached is not None:
@@ -419,32 +435,28 @@ def analyze_ast(target_dir, manifest, scope, files, entries, cache_dir=None):
             r = hc.run_gate(cmd, timeout=CLANG_TIMEOUT)
         except Exception as e:  # noqa: BLE001
             warnings.append("clang AST invocation failed for %s: %s" % (f.name, e))
-            failed = True
-            break
+            continue
         stderr = r.stderr or ""
         if r.returncode == -124 or "AIFUZZ-TIMEOUT" in stderr:
             warnings.append("clang AST timed out for %s after %ss"
                             % (f.name, CLANG_TIMEOUT))
-            failed = True
-            break
+            continue
         if r.returncode != 0:
             lines = [ln.strip() for ln in stderr.splitlines() if ln.strip()]
             tail = lines[-1] if lines else "exit code %s" % r.returncode
-            warnings.append("clang AST failed for %s: %s" % (f.name, tail[:300]))
-            failed = True
-            break
+            warnings.append("clang AST failed for %s (file skipped, functions unknown): %s"
+                            % (f.name, tail[:300]))
+            continue
         try:
             ast_data = json.loads(r.stdout or "")
         except Exception as e:  # noqa: BLE001
-            warnings.append("clang AST JSON parse failed for %s: %s" % (f.name, e))
-            failed = True
-            break
+            warnings.append("clang AST JSON parse failed for %s (file skipped): %s" % (f.name, e))
+            continue
         try:
             parsed = parse_ast_json(ast_data, f)
         except Exception as e:  # noqa: BLE001
-            warnings.append("clang AST walk failed for %s: %s" % (f.name, e))
-            failed = True
-            break
+            warnings.append("clang AST walk failed for %s (file skipped): %s" % (f.name, e))
+            continue
         _write_cache(cache_path, {
             "version": CACHE_VERSION,
             "key": key,
@@ -455,7 +467,8 @@ def analyze_ast(target_dir, manifest, scope, files, entries, cache_dir=None):
         })
         per_file.append((f, parsed))
 
-    if failed:
+    if not per_file:
+        warnings.append("clang AST engine parsed no translation units")
         return _unavailable(entries, files, warnings)
 
     return _aggregate(per_file, entries, warnings, active_files)

@@ -44,8 +44,28 @@ _SOURCE_EXTS = {".c", ".cc", ".cpp", ".cxx", ".h", ".hh", ".hpp", ".hxx"}
 
 def _norm_name(name):
     s = str(name or "").strip()
+    # AFL++ fuzz-reachability lists use "fun: <mangled>" / "src: <file>" lines
+    # (and JSON v2 may use demangled/mangled objects).
+    for pref in ("fun:", "fun "):
+        if s.startswith(pref):
+            s = s[len(pref):].strip()
+    if s.startswith("src:") or s.startswith("src "):
+        return ""
     m = re.match(r"^[^:]+\.(?:c|cc|cpp|cxx|h|hh|hpp|hxx):(.+)$", s)
     return m.group(1) if m else s
+
+
+def _norm_list(items):
+    out = []
+    for item in items or []:
+        if isinstance(item, dict):
+            raw = item.get("demangled") or item.get("mangled") or item.get("name") or ""
+        else:
+            raw = item
+        n = _norm_name(raw)
+        if n:
+            out.append(n)
+    return out
 
 
 def _expand_path(p, target_dir):
@@ -197,26 +217,35 @@ def load_external(path, target_dir):
     if not q.exists():
         return None, "reachability_file not found: %s" % q
     reachable, unreachable = [], []
+    json_path = None
     if q.is_dir():
         for fname, bucket in (("reached.txt", reachable), ("not_reached.txt", unreachable)):
             f = q / fname
             if f.is_file():
-                bucket.extend(_norm_name(x.strip()) for x in f.read_text(errors="replace").splitlines()
-                              if x.strip())
-        if not reachable and not unreachable:
-            return None, "directory has no reached.txt/not_reached.txt: %s" % q
-        method = "external:fuzz-reachability"
+                for line in f.read_text(errors="replace").splitlines():
+                    n = _norm_name(line)
+                    if n:
+                        bucket.append(n)
+        if reachable or unreachable:
+            method = "external:fuzz-reachability"
+        elif (q / "reachability.json").is_file():
+            json_path = q / "reachability.json"
+            method = "external:fuzz-reachability-json"
+        else:
+            return None, "directory has no reached.txt/not_reached.txt or reachability.json: %s" % q
     else:
+        json_path = q
+        method = "external:json"
+    if json_path is not None:
         try:
-            data = json.loads(q.read_text(encoding="utf-8-sig"))
+            data = json.loads(json_path.read_text(encoding="utf-8-sig"))
         except Exception as e:  # noqa: BLE001
             return None, "invalid reachability JSON: %s" % e
         if isinstance(data, dict):
-            reachable = [_norm_name(x) for x in (data.get("reachable") or [])]
-            unreachable = [_norm_name(x) for x in (data.get("unreachable") or [])]
+            reachable = _norm_list(data.get("reachable"))
+            unreachable = _norm_list(data.get("unreachable")) + _norm_list(data.get("unreachable_defined"))
         else:
             return None, "reachability JSON must be an object with reachable/unreachable lists"
-        method = "external:json"
     return {
         "available": True, "method": method,
         "reachable": set(reachable), "unreachable": set(unreachable),
@@ -368,11 +397,13 @@ def static_fingerprint(scope, target_dir):
             for p in sorted(q.rglob("*")):
                 if p.is_file() and p.suffix.lower() in _SOURCE_EXTS:
                     try:
-                        stat = p.stat()
-                        items.append("%s:%d:%d" % (p.relative_to(q), stat.st_size, stat.st_mtime_ns))
+                        if p.stat().st_size <= 2_000_000:
+                            items.append("%s:%s" % (p.relative_to(q), sha256_file(p)))
+                        else:
+                            items.append("%s:large" % p.relative_to(q))
                     except OSError:
                         continue
-                    if len(items) >= 2000:
+                    if len(items) >= 500:
                         break
         except OSError:
             pass

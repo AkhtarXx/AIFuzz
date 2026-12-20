@@ -25,7 +25,9 @@ this is desk research, not live interviews.
 | Find the regression commit | `git bisect` + manual build script | `aifuzz bisect --target T --artifact A --good REV --bad REV` | responder, MID, veteran |
 | Guard a corpus in CI | custom replay driver | `aifuzz regression --target T --corpus DIR` (exit 1 on crashes) | platform, MID |
 | Shrink/merge a corpus | `libFuzzer -merge=1`, `afl-cmin` | `aifuzz corpus --target T --corpus D --out OUT` | MID, platform |
-| Produce a report for humans | copy-paste from logs | `aifuzz report --input report.json --md report.md` | all |
+| Produce a report for humans | copy-paste from logs | `aifuzz report --input report.json --md report.md --sarif out.sarif` | all |
+| Validate a Python harness | Atheris + manual scripts | `aifuzz check --target <python_target>` (Atheris adapter, `sanitizers: [python]`) | NEW, MID, agent |
+| Check sandbox availability | manual bwrap/Docker flags | `aifuzz sandbox --probe`; `AIFUZZ_SANDBOX=1`/`require` for replay | platform, veteran |
 | Let an AI agent work safely | custom prompts, trust me | `aifuzz mcp` (scope + verify tools) or `aifuzz agent` | agent, veteran reviewer |
 | Submit an AI finding for acceptance | none (agent prose) | `aifuzz verify claim.json` → `status=verified` only | responder, veteran |
 | CI: validate PR harnesses | CIFuzz/ClusterFuzzLite | `aifuzz check --crash-timeout 30` in GitHub Actions | platform |

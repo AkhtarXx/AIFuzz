@@ -157,6 +157,18 @@ def test_claim_validate_coverage_requires_quantitative_descriptor():
     assert any("claimed_functions" in e for e in vf.validate_claim(bad))
 
 
+def test_crash_evidence_python_exception():
+    out = " === Uncaught Python exception: ===\nValueError: x\n==1== ERROR: libFuzzer: fuzz target exited\n"
+    assert vf._crash_evidence(77, out, "python-exception") is True
+    assert vf._crash_evidence(0, out, "python-exception") is False
+    assert vf._severity({"class": "python-exception", "replays_tail": ""})["severity"] == "medium"
+
+
+def test_claim_validate_python_sanitizer():
+    c = {"target": "python_semantic", "artifact": "crash", "sanitizer": "python"}
+    assert vf.validate_claim(c) == []
+
+
 def test_crash_evidence_requires_nonzero_rc_and_structured_output():
     asan = ("==1==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x1\n"
             "SUMMARY: AddressSanitizer: heap-buffer-overflow fuzz_target.c:42\n")

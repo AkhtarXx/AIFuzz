@@ -1,0 +1,13 @@
+name: python_semantic
+description: Python/Atheris record codec with a round-trip semantic oracle (planted semantic bug drops val=0xFFFF records; oracle raises AssertionError)
+language: python
+sources: [fuzz_target.py]
+fuzz:
+  max_len: 128
+  timeout_sec: 10
+  dict: dictionary.txt
+  seeds: seeds
+  expected_crash: true
+engines: [libfuzzer]
+sanitizers: [python]
+tags: [example, python, atheris, semantic-oracle, planted-bug]

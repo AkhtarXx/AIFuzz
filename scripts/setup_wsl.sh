@@ -11,7 +11,15 @@ fi
 
 ${SUDO} apt-get update -qq
 ${SUDO} apt-get install -y -qq build-essential clang clang-tools cmake ninja-build \
-  llvm libssl-dev pkg-config python3-yaml python3-pytest git patch
+  llvm libssl-dev pkg-config python3-yaml python3-pytest python3-pip git patch
+${SUDO} apt-get install -y -qq bubblewrap || true
+
+# Optional Python/Atheris adapter dependency (python_semantic target + tests).
+if ! python3 -c "import atheris" >/dev/null 2>&1; then
+  python3 -m pip install --quiet --break-system-packages atheris 2>/dev/null || \
+    python3 -m pip install --quiet --user atheris 2>/dev/null || \
+    echo "note: atheris install failed; python targets will report the missing toolchain"
+fi
 
 CLANG_MAJOR="$(clang --version 2>/dev/null | head -1 | sed -E 's/.*version ([0-9]+)\..*/\1/' || true)"
 if [ -n "${CLANG_MAJOR}" ]; then

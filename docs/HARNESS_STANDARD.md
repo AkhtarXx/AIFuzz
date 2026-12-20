@@ -1,4 +1,4 @@
-# AIFuzz Harness Standard (v1.0)
+# AIFuzz Harness Standard (v1.1)
 
 This document defines the contract every AIFuzz fuzz target must follow. It is based on the
 research in `RESEARCH_REPORT.md` and `docs/research/` (libFuzzer/AFL++/OSS-Fuzz conventions,
@@ -79,10 +79,29 @@ fuzz:
   custom_mutator: false         # true = target defines LLVMFuzzerCustomMutator; validator gates on actual invocation
   allocator_may_return_null: true  # true = ASAN_OPTIONS allocator_may_return_null=1 (libraries that gracefully handle failed huge allocations, e.g. image decoders)
   target_functions: [png_image_begin_read_from_memory, png_image_finish_read]  # optional; coverage must reach each or the target-fidelity gate fails
+  require_checked_returns: [png_image_finish_read]  # optional (subset of target_functions); AST audit fails if return is ignored at a call site
+  require_input_derived: false   # optional; fail if no call passes fuzz-input-derived arguments (heuristic, default warning-only)
 engines: [libfuzzer, aflplusplus, honggfuzz]   # which engines to validate against
 sanitizers: [address, undefined]
 tags: [example, binary-format]
 ```
+
+**Python targets (`language: python`, Atheris adapter).** Python harnesses use
+`atheris` (`import atheris`, a target function decorated with
+`@atheris.instrument_func`, `atheris.Setup(sys.argv, TestOneInput)`, `atheris.Fuzz()`).
+Schema rules are strict and fail closed: `sources` must be exactly one `.py` file,
+`engines: [libfuzzer]` only (Atheris runs on the libFuzzer runtime), `sanitizers:
+[python]` (Python-exception oracle; no C sanitizer flags), no `build.cflags/ldflags`, no
+`custom_mutator`, no C-AST `target_functions` gates. Lint is Python-specific
+(comment/string-aware; forbids `sys.exit`/`os._exit`/`exit`/`quit`, `time.time/sleep`,
+`random.*`, `os.urandom`, `subprocess`, `socket`; warns on `open`/`print`/`threading`;
+requires `atheris.Setup`, `atheris.Fuzz` and a target function). Crash artifacts from
+Atheris (`=== Uncaught Python exception: ===` + `ERROR: libFuzzer: fuzz target exited`)
+are classified as `python-exception` with reversed Python traceback frames; speed is
+measured from `stat::number_of_executed_units`; coverage measurement is reported as
+skipped (clang/llvm-cov does not apply). Verification supports `sanitizer: python`
+and skips the AFL++ cross-check (verified at L2+). `harness/examples/python_semantic`
+is a working semantic-oracle demo.
 
 Manifests are **strictly validated**: unknown keys, wrong types (e.g. `expected_crash: truu`),
 missing declared files (sources/dict/seed_gen), or a `name` that does not equal the target
@@ -120,7 +139,13 @@ A harness is ACCEPTED only if it passes all gates for every available engine:
 | stability | two identical-seed runs reach identical cov/ft | delta must be 0; AFL campaigns additionally gate on measured stability% ≥ 90 |
 | crash-hunt | only for `expected_crash: true` under ASan: fuzz with dict for `crash_timeout` seconds | at least one artifact must replay-deterministically as a real crash (3× replay), classified (ASan type / UBSan / signal), deduped by top-frames stack hash; OOM/timeout/leak artifacts do NOT count |
 | lint | comment-aware regex checks for rule violations (§2) | errors block, warnings listed |
-| target-fidelity | coverage-backed semantic gate (after lanes): declared `fuzz.target_functions` must all be reached; if `scope.yaml` puts library functions in scope, at least one must be reached; `nm` on harness objects must not show a local definition colliding with an in-scope library function | target fails with reason `target-fidelity/coverage gate failed: ...` |
+| target-fidelity | coverage-backed semantic gate (after lanes): declared `fuzz.target_functions` must all be reached; if `scope.yaml` puts library functions in scope, at least one must be reached; `nm` on harness objects must not show a local definition colliding with an in-scope library function; optional clang-AST semantic audit (`fuzz.require_checked_returns`, `fuzz.require_input_derived`) checks target-function call arguments are input-derived and return values are used at call sites | target fails with reason `target-fidelity/coverage gate failed: ...` |
+
+The semantic usage audit is a heuristic (QuartetFuzz P2.4-style return handling, Rust
+Fuzz Book "validate references"): it is warning-only unless the manifest explicitly
+sets `require_checked_returns`/`require_input_derived`; it can false-positive on
+void/ignored returns, out-params/macros/helpers and false-negative on
+assigned-but-unchecked returns. Results are always recorded under `coverage.semantic`.
 
 The coverage build replays the seed corpus (or a single empty input when no seeds exist)
 through a `-fprofile-instr-generate -fcoverage-mapping` build, exports per-function
@@ -232,21 +257,38 @@ missing reasons.
 
 ```yaml
 static:
+  engine: auto                            # auto | clang-ast | heuristic
   source_dirs: ["$AIFUZZ_LIBPNG16_SRC"]   # env vars expanded; relative to target dir
   extra_sources: []
-  reachability_file: reachability.json    # optional external truth (JSON {reachable, unreachable}
-                                          # or AFL++ fuzz-reachability dir with reached.txt/not_reached.txt)
+  reachability_file: reachability.json    # optional external truth (JSON {reachable, unreachable,
+                                          # unreachable_defined} or AFL++ fuzz-reachability dir with
+                                          # reached.txt/not_reached.txt or reachability.json v2)
   max_files: 400
   max_file_bytes: 2000000
 ```
 
-Without an external file the built-in heuristic call-graph analyzer parses the target
-sources + `source_dirs` (comment/string-aware, `__attribute__` stripped), builds a call
-graph and runs BFS from the entry points. Functions defined but unreachable are placed
-in the scope map's `unreachable` bucket (excluded from `look_here`, never hard-rejected
-by the verifier because indirect calls are unresolved). Functions not present in the
-analyzed sources have `static_reachable: null` (unknown). The scope cache fingerprint
-includes source-dir file lists and the reachability file.
+`engine: auto` (default) runs the **clang AST engine** when `clang` is available and
+falls back to the heuristic analyzer with a warning if AST parsing fails. The AST engine
+runs `clang -Xclang -ast-dump=json -fsyntax-only` per `.c/.cc/.cpp` translation unit
+(headers are folded into TUs, not parsed standalone; unparseable TUs are skipped with a
+warning and their functions stay unknown). Edges: direct `CallExpr` callees,
+`DeclRefExpr` function-pointer/callback references inside bodies, and file-scope
+dispatch-table references. Per-file graphs are cached under `~/.aifuzz/static-cache`
+keyed by file content hash + clang version + expanded cflags + content hashes of all
+header files. Clang AST JSON has no stability guarantee across clang majors and may
+elide repeated locations / use spelling+expansion locations; the walker handles both,
+and cache entries are versioned. Heuristic fallback: comment/string-aware call graph
+with conservative identifier/pointer/file-scope edges. External `reachability_file`
+overrides both (formats: custom JSON lists, AFL++ `fuzz-reachability` `fun:`/`src:`
+text lists or `reachability.json` v2 `reachable`/`unreachable_defined`).
+
+**Consistency check:** dynamic coverage is ground truth. If a function is dynamically
+reached but static analysis says unreachable, the scope map overrides it to reachable,
+records it under `static.dynamic_static_mismatches` and emits a warning. Functions
+defined but unreachable are placed in the `unreachable` bucket (excluded from
+`look_here`; never hard-rejected by the verifier). Functions absent from the analyzed
+sources have `static_reachable: null` (unknown). Static source fingerprints hash file
+contents (capped 500 files) and the reachability file.
 
 Rules:
 1. Explicit `out_of_scope` always wins over `in_scope`.
@@ -293,14 +335,21 @@ duplicate | error` (exit 0/1/1/1/2) and verification level:
 * **L3 cross_verified** — L2 + independent AFL++ driver build reproduces the same class;
 * **L4 triaged** — L3 + in-scope root frame + not a known duplicate + severity/root-cause
   evidence;
-* **L5 fix_verified** — L4 + fix-differential (`type: fix`): the patch applies cleanly
-  to a copy of the target, the patched target builds, and the verified artifact replays
-  3× cleanly (rc 0, no crash) on the patched build.
+* **L5 fix_verified** — L4 + fix-differential (`type: fix`): every file in the patch is
+  an in-scope target source (manifest.yaml/scope.yaml and out-of-scope files are
+  forbidden), the patch applies cleanly (`patch -p1`) to a copy of the target, the
+  patched target builds, the verified artifact replays 3× cleanly (rc 0, no crash) on
+  the patched build, and at least one seed from the target's seed corpus replays
+  cleanly (no-seed fixes are rejected). Functional tests/variant PoVs remain a
+  documented limitation.
 
 Verification policy is server-side: `--replays` is clamped to >= 3, minimization and
 cross-engine checks always run when available, and `verified` requires L2 or higher.
 Dedup uses a richer `dedup_key` (class + normalized top-8 source frames + fault
-location) in addition to the stack hash; known bugs match on either.
+location) in addition to the stack hash; known bugs match on either. Triage additionally
+runs CASR-inspired weighted-LCS alignment + complete-linkage stack clustering
+(`threshold 0.7`, same-class-family gate; documented differences from CASR: frames
+matched by normalized function name, not file/line/module tuples, no ptrace/ASLR).
 OOM (including ASan out-of-memory/allocator reports), timeout, leak, wall-timeout,
 unknown exits, fake sanitizer text with exit 0 and non-deterministic crashes are
 rejected, never counted as bugs. Fixed known bugs matched by stack hash are reported
@@ -330,5 +379,19 @@ claimant's command and never trusts the claimant's binary.
 * **Regression gate**: `aifuzz regression --target T --corpus DIR` replays every corpus
   input against a fresh build (strict crash evidence, dedup_key grouping); exit 0 clean,
   1 regressions found, 2 error.
+* **SARIF 2.1.0**: `--sarif OUT` on `verify`, `triage`, `regression`, `bisect`, and
+  `report` exports OASIS SARIF 2.1.0 (tool driver, rules, results with message,
+  locations + 4-coordinate regions when a line is known, `partialFingerprints`
+  `aifuzzStackHash/v1` + `aifuzzDedupKey/v1`). URIs are the artifact paths as recorded
+  (often outside the repo); map them to repo-relative paths before GitHub upload.
+* **Optional process sandbox**: `aifuzz/sandbox.py` wraps read-only replay commands
+  with bubblewrap (preferred: read-only root, private /tmp, PID/net namespaces,
+  no-new-privs via bwrap) or unshare (weaker: namespaces only, no read-only rootfs/cap
+  drop/seccomp). Enable with `AIFUZZ_SANDBOX=1` (fallback if unavailable) or
+  `AIFUZZ_SANDBOX=require` (fail closed); `aifuzz sandbox --probe` checks usability.
+  Containers that block user namespaces (e.g. the Colab container tested here:
+  `bwrap`/`unshare` probes both failed with `Operation not permitted`) must rely on
+  Docker hardening instead (`--cap-drop=ALL --network none --read-only --tmpfs /tmp
+  --security-opt no-new-privileges --pids-limit ... --memory ...`; never `--privileged`).
 * **Report evidence**: validator crash entries now include artifact `sha256` and `size`
   in addition to class, top frames, stack hash, determinism and repro command.

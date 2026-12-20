@@ -4,11 +4,11 @@
   "target": "libpng_llm",
   "accepted": true,
   "iterations": 1,
-  "elapsed_seconds": 23.79,
+  "elapsed_seconds": 26.0,
   "target_dir": "/content/agent-libpng/agent-targets/libpng_llm",
-  "candidate_sha256": "3a72d322f9d1c593ded1b22b61acb20d629528e17a308883aff8f5d934c8c660",
+  "candidate_sha256": "75fe6be3f8ad5456ad6591b7ecf06ac5b9813fb613a2afa3d748d16800742ac7",
   "validator_report": "/content/agent-libpng/hcheck-report.json",
-  "validator_report_sha256": "f6240d89509fe02c28d7bcb5120ec99e555e8546aeb343629f86197535f511a4",
+  "validator_report_sha256": "258e8a167d61981d6cb3cf89f7de7ac53a6837493d26358d7c4d1976c29975cd",
   "coverage": {
     "harness": {
       "reached": 1,
@@ -50,6 +50,54 @@
     "gate": {
       "ok": true,
       "reasons": []
+    },
+    "semantic": {
+      "available": true,
+      "method": "clang-ast",
+      "warnings": [],
+      "target_functions": [
+        "png_image_begin_read_from_memory",
+        "png_image_finish_read"
+      ],
+      "functions": {
+        "png_image_begin_read_from_memory": {
+          "called": true,
+          "call_count": 1,
+          "input_derived_calls": 1,
+          "return_checked_calls": 1,
+          "return_ignored_calls": 0,
+          "call_sites": [
+            {
+              "file": "fuzz_target.c",
+              "line": 0,
+              "input_derived": true,
+              "return_used": true
+            }
+          ]
+        },
+        "png_image_finish_read": {
+          "called": true,
+          "call_count": 1,
+          "input_derived_calls": 0,
+          "return_checked_calls": 1,
+          "return_ignored_calls": 0,
+          "call_sites": [
+            {
+              "file": "fuzz_target.c",
+              "line": 0,
+              "input_derived": false,
+              "return_used": true
+            }
+          ]
+        }
+      },
+      "issues": [
+        {
+          "function": "png_image_finish_read",
+          "kind": "no_input_derived_call",
+          "detail": "png_image_finish_read is called 1 time(s) but no call passes fuzz-input-derived arguments"
+        }
+      ]
     }
   },
   "verification": null,
@@ -60,5 +108,5 @@
     "sha": "unknown",
     "dirty": null
   },
-  "generated": "2026-12-20T08:25:43.962281+00:00"
+  "generated": "2026-12-20T09:42:11.317481+00:00"
 }

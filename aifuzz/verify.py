@@ -46,7 +46,7 @@ CLAIM_KEYS = {
     "claimed_delta", "claimed_functions",
 }
 CLAIM_TYPES = {"crash", "coverage", "fix"}
-CLAIM_SANITIZERS = {"address", "undefined"}
+CLAIM_SANITIZERS = {"address", "undefined", "python"}
 CRASH_LIKE_PREFIX = "asan-"
 FIXED_STATUSES = {"fixed", "resolved", "closed", "done"}
 MIN_REPLAYS = 3
@@ -238,6 +238,9 @@ def _crash_evidence(rc, out, cls):
                 and "SUMMARY: UndefinedBehaviorSanitizer" in out)
     if cls == "signal":
         return "ERROR: libFuzzer: deadly signal" in out
+    if cls == "python-exception":
+        return ("Uncaught Python exception:" in out
+                or "ERROR: libFuzzer: fuzz target exited" in out)
     return False
 
 
@@ -250,10 +253,14 @@ def _replay(binary, artifact, timeout_sec, env, fuzz=None):
     else:
         cmd += ["-timeout=%d" % timeout_sec]
     cmd.append(str(artifact))
+    mode = os.environ.get("AIFUZZ_SANDBOX", "").strip().lower()
+    if mode in ("1", "true", "yes", "require"):
+        from . import sandbox as sandbox_mod
+        cmd, _sb = sandbox_mod.wrap_command(cmd, network=False, require=(mode == "require"))
     r = hc.run_gate(cmd, timeout=timeout_sec + 60, env=env)
     out = r.stdout + r.stderr
     cls, frames = hc.classify_crash_output(out)
-    crash_like = cls.startswith(CRASH_LIKE_PREFIX) or cls in ("ubsan", "signal")
+    crash_like = cls.startswith(CRASH_LIKE_PREFIX) or cls in ("ubsan", "signal", "python-exception")
     crashed = bool(crash_like and _crash_evidence(r.returncode, out, cls))
     stack_hash = hc.stack_hash(cls, frames) if crash_like else None
     return {"rc": r.returncode, "class": cls, "frames": frames,
@@ -299,6 +306,8 @@ def _severity(observed):
         return {"severity": "medium", "rationale": "undefined behavior (UBSan); severity depends on the UB kind"}
     if cls in ("signal",):
         return {"severity": "medium", "rationale": "fatal signal without sanitizer classification"}
+    if cls in ("python-exception",):
+        return {"severity": "medium", "rationale": "uncaught Python exception / semantic oracle failure"}
     high_classes = ("heap-buffer-overflow", "stack-buffer-overflow", "global-buffer-overflow",
                     "use-after-free", "double-free", "stack-use-after-return",
                     "stack-use-after-scope", "container-overflow", "dynamic-stack-buffer-overflow",
@@ -511,7 +520,8 @@ def _verify_crash(claim, base_dir, opts, verdict, claim_path, claim_sha):
                                       % (claim["artifact_sha256"], art_sha))
             return _finish(verdict, "rejected", "L0", "rejected: artifact hash mismatch")
 
-    sanitizer = claim.get("sanitizer", "address")
+    default_san = "python" if manifest.get("language") == "python" else "address"
+    sanitizer = claim.get("sanitizer") or default_san
     if sanitizer not in (manifest.get("sanitizers") or []):
         verdict["reasons"].append("manifest does not declare sanitizer %r" % sanitizer)
         return _finish(verdict, "rejected", "L0", "rejected: sanitizer not declared by target")
@@ -553,7 +563,8 @@ def _verify_crash(claim, base_dir, opts, verdict, claim_path, claim_sha):
         "replays_tail": runs[0]["tail"] if runs else "",
         "sanitizer": sanitizer,
         "oracle": ("sanitizer" if str(runs[0]["class"]).startswith(CRASH_LIKE_PREFIX)
-                   else ("ubsan" if runs[0]["class"] == "ubsan" else "signal")),
+                   else runs[0]["class"] if runs[0]["class"] in ("ubsan", "python-exception")
+                   else "signal"),
     }
     observed["crash_state"] = dedup_mod.crash_state(observed["class"], observed["frames"])
     observed["dedup_key"] = dedup_mod.dedup_key(observed["class"], observed["frames"])
@@ -672,7 +683,9 @@ def _verify_crash(claim, base_dir, opts, verdict, claim_path, claim_sha):
 
     # 7) independent cross-engine check ------------------------------------
     cross = {"attempted": False, "ok": None, "detail": "AFL++ toolchain unavailable"}
-    if dup is not None or not scope_res["ok"]:
+    if manifest.get("language") == "python":
+        cross["detail"] = "AFL++ cross-check not supported for python targets (Atheris)"
+    elif dup is not None or not scope_res["ok"]:
         cross["detail"] = "skipped: already decided (%s)" % (
             "duplicate" if dup is not None else "out_of_scope")
     elif engines.get("aflplusplus"):
@@ -927,7 +940,7 @@ def _verify_fix(claim, verdict, base_dir, opts):
     manifest = hc.load_manifest(target_dir)
     fuzz = manifest["fuzz"]
     timeout_sec = opts.timeout_sec or fuzz["timeout_sec"]
-    sanitizer = claim.get("sanitizer", "address")
+    sanitizer = claim.get("sanitizer") or ("python" if manifest.get("language") == "python" else "address")
     engines = hc.detect_engines()
     work = Path(verdict["provenance"]["workdir"])
     checks = verdict["checks"]
@@ -952,17 +965,23 @@ def _verify_fix(claim, verdict, base_dir, opts):
         return _finish(verdict, "error", verdict["verification_level"],
                        "verification error: invalid scope.yaml")
     patch_files = _patch_target_files(patch.read_text(encoding="utf-8", errors="replace"))
-    in_scope_files = [f for f in patch_files
-                      if scope_mod.classify_function("", f, scope, manifest)["in_scope"]]
-    scope_ok = bool(in_scope_files)
+    forbidden_names = {"manifest.yaml", "scope.yaml"}
+    out_of_scope_files = []
+    for f in patch_files:
+        if Path(f).name in forbidden_names or not scope_mod.classify_function("", f, scope, manifest)["in_scope"]:
+            out_of_scope_files.append(f)
+    scope_ok = bool(patch_files) and not out_of_scope_files
     checks.append({"id": "fix_patch_scope", "ok": scope_ok,
-                   "detail": ("modifies in-scope source(s): %s" % ", ".join(in_scope_files[:5]))
-                   if scope_ok else "patch modifies no in-scope target source: %s"
-                   % (", ".join(patch_files) or "no file headers found")})
+                   "detail": ("all patched files are in-scope target sources: %s"
+                              % ", ".join(patch_files[:8])) if scope_ok else
+                   ("patch modifies out-of-scope/forbidden file(s): %s"
+                    % (", ".join(out_of_scope_files[:8]) or "no file headers found"))})
     if not scope_ok:
-        verdict["reasons"].append("fix_patch does not modify any in-scope target source")
+        verdict["reasons"].append("fix_patch must only modify in-scope target sources "
+                                  "(out-of-scope/forbidden: %s)"
+                                  % (", ".join(out_of_scope_files) or "no file headers"))
         return _finish(verdict, "rejected", verdict["verification_level"],
-                       "rejected: fix_patch does not modify in-scope target code")
+                       "rejected: fix_patch modifies out-of-scope or forbidden files")
     if not shutil.which("patch"):
         verdict["reasons"].append("`patch` tool not available")
         return _finish(verdict, "error", verdict["verification_level"],
@@ -1026,6 +1045,9 @@ def _verify_fix(claim, verdict, base_dir, opts):
             reg_ok = not bad_seeds
             reg_detail = ("patched build replays %d seed(s) cleanly" % len(seed_files) if reg_ok
                           else "patched build regresses on seed(s): %s" % ", ".join(bad_seeds[:5]))
+        else:
+            reg_ok = False
+            reg_detail = "no seed corpus available to guard the fix against regressions"
     except Exception as e:  # noqa: BLE001
         reg_ok = False
         reg_detail = "seed regression replay failed: %s" % e

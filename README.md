@@ -55,10 +55,15 @@ aifuzz verify claim.json --json verdict.json --md verdict.md   # independent cla
 aifuzz bisect --target T --artifact A --good REV --bad REV   # first bad commit via git bisect run
 aifuzz regression --target T --corpus DIR --md reg.md        # corpus regression gate (exit 1 on crashes)
 aifuzz corpus --target T --corpus DIR --out OUT   # libFuzzer -merge=1 minimization
-aifuzz report --input report.json --md report.md
+aifuzz report --input report.json --md report.md --sarif out.sarif
+aifuzz sandbox --probe           # optional process-sandbox (bwrap/unshare) availability
 aifuzz agent --spec specs/agent_demo.yaml --llm-command 'ollama run qwen2.5-coder'
 aifuzz mcp                       # MCP stdio server: scope / verify / triage / validate tools for agents
 ```
+
+`--sarif OUT` also works on `verify`, `triage`, `regression` and `bisect`. `language:
+python` targets are validated through an Atheris adapter (`sanitizers: [python]`,
+`engines: [libfuzzer]`); `harness/examples/python_semantic` is a working demo.
 
 Legacy scripts (`tools/harness_check.py`, `tools/campaign.py`, `tools/harness_agent.py`,
 `tools/orchestrator.py`) remain as compatibility shims.
@@ -69,14 +74,17 @@ Legacy scripts (`tools/harness_check.py`, `tools/campaign.py`, `tools/harness_ag
 `scope.yaml` (in-scope/out-of-scope file & function rules with mandatory reasons,
 entry points, oracles, known bugs, focus keywords, and a `static` section). `aifuzz
 scope` joins those rules with per-function `llvm-cov` coverage **and static
-reachability** (built-in comment/string-aware call-graph BFS from entry points, or an
-imported external reachability file: Fuzz Introspector-style JSON / AFL++
-`fuzz-reachability` output dir). It emits a ranked `look_here` list (unreached,
-statically reachable in-scope functions, explainable focus score), an `unreachable`
-bucket (deprioritized, never hard-rejected), `already_covered`, `do_not_look`
-aggregated rules and `static` provenance. Explicit `out_of_scope` always wins; with a
-`scope.yaml`, harness glue is not target code — a crash rooted in the harness is a
-harness bug.
+reachability**: a clang-AST engine (`clang -ast-dump=json` per TU: direct calls,
+function-pointer/callback references, file-scope dispatch tables; cached by file
+content + clang version + flags + header content hashes) with a heuristic call-graph
+fallback, plus external reachability import (Fuzz Introspector-style JSON / AFL++
+`fuzz-reachability` `reached.txt`/`not_reached.txt` or `reachability.json` v2). It
+emits a ranked `look_here` list (unreached, statically reachable in-scope functions,
+explainable focus score), an `unreachable` bucket (deprioritized, never hard-rejected),
+`already_covered`, `do_not_look` aggregated rules and `static` provenance. Dynamic
+coverage is ground truth: a dynamically reached function is never reported unreachable
+(`dynamic_static_mismatches`). Explicit `out_of_scope` always wins; with a `scope.yaml`,
+harness glue is not target code — a crash rooted in the harness is a harness bug.
 
 **2. Claim verification — are the agent's reports real?** An agent finding is an
 `aifuzz.claim.v1` JSON (crash artifact + claimed class/hash/frames, a coverage delta
@@ -94,12 +102,17 @@ fix_verified**. OOM/timeout/leak, non-deterministic, out-of-scope, duplicate and
 fabricated claims are rejected. `scripts/e2e_verify.py` proves 18 positive/negative
 cases.
 
-**3. Semantic / target-fidelity gates.** `aifuzz check` now fails a target if declared
+**3. Semantic / target-fidelity gates.** `aifuzz check` fails a target if declared
 `fuzz.target_functions` are not reached, if the harness reaches none of the in-scope
-library functions, or if `nm` shows a harness object locally defining an in-scope
-library symbol. Coverage is crash-resilient (per-file fallback on crashy corpora,
+library functions, if `nm` shows a harness object locally defining an in-scope library
+symbol, or if the clang-AST semantic audit (`require_checked_returns`,
+`require_input_derived`) finds required target-function return values ignored or no
+input-derived call. Coverage is crash-resilient (per-file fallback on crashy corpora,
 `prof-%m.profraw` merging) and never silently empty (empty corpus replays an empty
-input).
+input). Two semantic-oracle demo targets (`semantic_oracle` in C, `python_semantic` in
+Python/Atheris) show invariant failures turned into fuzzer-detectable crashes. Triage
+clusters bugs with CASR-inspired weighted-LCS alignment + complete-linkage similarity
+(`dedup_key` + `collision_candidates` remain the exact-dedup layer).
 
 **4. Agent interfaces.** `aifuzz mcp` exposes scope, guidance, scope-check, verify,
 triage, validate and report tools over MCP stdio; server instructions require agents to
@@ -121,18 +134,23 @@ aifuzz/                    Python package (CLI, validator, scope, verify, triage
   cli.py                   unified CLI (`aifuzz ...`)
   validator.py             gates: build / smoke / speed / stability / crash-hunt / lint / coverage
   scope.py                 scope.yaml validation, matching, coverage+static scope map, frame scope check
-  static_reach.py          heuristic call-graph reachability + external reachability import
+  static_reach.py          reachability orchestrator (engine auto|clang-ast|heuristic) + external import
+  static_ast.py            clang AST reachability engine (calls, callbacks, dispatch tables, cache)
+  semantic.py              clang AST harness usage audit (input-derived args, return-value checks)
   verify.py                independent claim verification (crash/coverage/fix L5) + verdict rendering
   dedup.py                 crash_state + dedup_key grouping + stack-hash collision candidates
-  triage.py                crash triage / minimization / dedup / reports
+  cluster.py               CASR-inspired weighted-LCS + complete-linkage stack clustering
+  triage.py                crash triage / minimization / dedup / clustering / reports
   bisect.py                git-bisect regression attribution (temporary worktree + build/replay helper)
   regression.py            corpus regression gate (replay corpus, fail on crashes)
+  sarif.py                 SARIF 2.1.0 export for triage/regression/verdict/bisect reports
+  sandbox.py               optional bwrap/unshare process-sandbox wrapper + probe
   agent.py                 LLM harness-generation loop (scope-aware, transcript, verified)
   campaign.py              multi-engine ensemble campaigns
   orchestrator.py          campaign plans with a worker pool
   mcp_server.py            MCP stdio server (JSON-RPC 2.0)
 harness/include/           header-only C helpers (fzdata.h)
-harness/examples/          planted-bug + structure-aware self-test targets (+ scope.yaml)
+harness/examples/          planted-bug, structure-aware, semantic-oracle (C) + Python/Atheris targets (+ scope.yaml)
 targets/libpng_decode/     real target: instrumented libpng16 decode pipeline (+ scope.yaml)
 specs/                     agent target spec + campaign plans
 schemas/                   JSON Schemas: claim, scope, verification
@@ -149,32 +167,35 @@ Dockerfile                 pinned environment
 ## Validation snapshot
 
 - **Colab T4 high-RAM (8 vCPU / 51 GB / T4)**: `aifuzz doctor` READY (clang 18, AFL++,
-  honggfuzz, llvm-cov, patch); `pytest` **111 passed** (100 unit + 11 integration);
-  full validator **17/17 PASS, 0 SKIP** with coverage/target-fidelity gates ok; e2e
-  verification **18/18** (incl. L5 fix-differential + bad-patch rejection); triage,
-  regression gate, bisection integration test, campaigns and two real open-weight LLM
-  agent loops — details and raw evidence in `docs/VALIDATION_REPORT.md` and
+  honggfuzz, llvm-cov, patch; sandbox probe fails in the Colab container as documented);
+  `pytest` **161 passed** (146 unit + 15 integration incl. clang-AST, semantic gate,
+  Python/Atheris, bisect, regression, fix L5); full validator **19/19 PASS, 0 SKIP**
+  (7 targets incl. `semantic_oracle` C and `python_semantic` Atheris); e2e verification
+  **19/19** (L4 + L5 fix with seed guard + out-of-scope patch rejection + all tampered
+  cases); triage clustering + SARIF 2.1.0 export; campaigns and three real open-weight
+  LLM agent loops — details and raw evidence in `docs/VALIDATION_REPORT.md` and
   `docs/validation/`.
 - **libpng_decode**: 511 instrumented functions, 233 in scope; seeds alone reach 81
-  in-scope functions (97/511 all functions = 19.0%). Static reachability: 397 defined
-  functions, 211 reachable, 186 unreachable; unreached in-scope = 98 statically
-  reachable-uncovered / 26 unreachable / 28 unknown. `look_here` ranks
-  `png_read_filter_row_*`, `png_decompress_chunk`, `png_inflate_read`; write API,
-  non-x86 SIMD, setters/getters are in `do_not_look`; unused public APIs (`png_read_png`,
-  file/stdio readers, ...) are in the `unreachable` bucket.
+  in-scope functions (97/511 all functions = 19.0%). Clang-AST static reachability:
+  20 TUs parsed, 422 defined, **246 reachable / 176 unreachable**, **0 dynamic/static
+  mismatches**, unreached in-scope = 116 reachable-uncovered / 36 unreachable / 0
+  unknown. `look_here` ranks `png_read_filter_row_*`, `png_decompress_chunk`,
+  `png_inflate_read`; write API, non-x86 SIMD, setters/getters are in `do_not_look`;
+  unused public APIs (`png_read_png`, file/stdio readers, ...) are in `unreachable`.
 - **Planting self-tests**: `kv_config` (heap overflow) and `chunked_format` (stack
   overflow) found and classified by libFuzzer, AFL++ and honggfuzz; `kv_config` claim
-  verified at **L4** with minimization (16 -> 10 bytes in the final e2e run) and
-  AFL++ same-class cross-check; a `fix` claim with a bounds-check patch reaches
-  **L5 fix_verified**.
+  verified at **L4** with minimization (35 -> 10 bytes in the final e2e run) and
+  AFL++ same-class cross-check; a `fix` claim with an in-scope bounds-check patch
+  reaches **L5 fix_verified** (patched build clean 3/3 + seed corpus clean).
 - **Real LLM:** Qwen2.5-Coder-3B-Instruct on the T4 generated a libpng simplified-API
-  harness accepted on iteration 1 (23.8 s, 661 bytes) with both declared target
-  functions reached (97/524 functions, 81/233 in-scope library functions, 0 symbol
+  harness accepted on iteration 1 (795 bytes, both target functions reached, both
+  return values checked; 97/524 functions, 81/233 in-scope library functions, 0 symbol
   collisions).
 
 ## Roadmap
 
-- Language adapters (Rust/cargo-fuzz, Python/Atheris, Java/Jazzer), Centipede.
-- Binary-only Windows lane (WinAFL/Jackalope) and hardened worker sandboxing.
-- Semantic/domain oracles for API misuse beyond target-function coverage.
-- CASR-style crash clustering, SARIF export and distributed workers.
+- Language adapters beyond C/C++ and Python/Atheris: Rust (cargo-fuzz), Java (Jazzer), Go.
+- Binary-only Windows lane (WinAFL/Jackalope) and AFL++ QEMU/Frida mode.
+- Distributed workers (queue + remote pool) and CI worker images with sandboxing.
+- Functional-test/variant-PoC fix verification (AIxCC/ARVO practice) and calibrated
+  clustering thresholds on labelled corpora.

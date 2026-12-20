@@ -85,6 +85,88 @@ def test_target_function_gate_rejects_vacuous_harness(tmp_path):
     assert t_good["coverage"]["gate"]["ok"] is True
 
 
+def test_semantic_return_check_gate(tmp_path):
+    root = tmp_path / "targets"
+    fuzz_cfg = "  target_functions: [target_fn]\n  require_checked_returns: [target_fn]\n"
+    _write_target(root, "unchecked", """
+    #include <stdint.h>
+    #include <stddef.h>
+    static int target_fn(const uint8_t *d, size_t n) { return (int)n + (d ? 0 : 1); }
+    int LLVMFuzzerTestOneInput(const uint8_t *d, size_t s) {
+      target_fn(d, s);
+      return 0;
+    }
+    """, manifest_fuzz=fuzz_cfg)
+    _write_target(root, "checked", """
+    #include <stdint.h>
+    #include <stddef.h>
+    static int target_fn(const uint8_t *d, size_t n) { return (int)n + (d ? 0 : 1); }
+    int LLVMFuzzerTestOneInput(const uint8_t *d, size_t s) {
+      if (target_fn(d, s) < 0) return 0;
+      return 0;
+    }
+    """, manifest_fuzz=fuzz_cfg)
+    r_bad, rep_bad = _run_check(root, "unchecked", tmp_path / "w-unchecked")
+    assert r_bad.returncode == 1, r_bad.stdout[-1500:]
+    t_bad = rep_bad["targets"][0]
+    assert t_bad["status"] == "fail"
+    sem = t_bad["coverage"].get("semantic") or {}
+    assert sem.get("available") is True
+    assert any(i["kind"] == "return_ignored" for i in sem.get("issues", []))
+    assert any("return value ignored" in x for x in t_bad["coverage"]["gate"]["reasons"])
+    r_good, rep_good = _run_check(root, "checked", tmp_path / "w-checked")
+    assert r_good.returncode == 0, r_good.stdout[-1500:]
+    t_good = rep_good["targets"][0]
+    assert t_good["status"] == "pass"
+    assert t_good["coverage"]["semantic"]["available"] is True
+    assert t_good["coverage"]["gate"]["ok"] is True
+
+
+def _has_atheris():
+    try:
+        r = subprocess.run([sys.executable, "-c", "import atheris"], capture_output=True, timeout=30)
+        return r.returncode == 0
+    except Exception:
+        return False
+
+
+@pytest.mark.skipif(not _has_atheris(), reason="atheris not installed")
+def test_python_atheris_target_validates_and_verifies(tmp_path):
+    import json
+    from aifuzz import verify as vf
+    from aifuzz.common import sha256_file
+    report = tmp_path / "report.json"
+    env = dict(os.environ)
+    env["PYTHONPATH"] = str(ROOT) + os.pathsep + env.get("PYTHONPATH", "")
+    r = subprocess.run(
+        [sys.executable, "-m", "aifuzz", "check", "--target", "python_semantic",
+         "--workdir", str(tmp_path / "work"), "--json", str(report),
+         "--crash-timeout", "20", "--smoke-box", "10"],
+        cwd=str(ROOT), env=env, capture_output=True, text=True, timeout=300)
+    assert r.returncode == 0, r.stdout[-2500:] + r.stderr[-1000:]
+    rep = json.loads(report.read_text(encoding="utf-8"))
+    t = rep["targets"][0]
+    assert t["status"] == "pass"
+    crash = None
+    for res in t["results"]:
+        hunt = (res.get("gates") or {}).get("crash_hunt") or {}
+        for c in hunt.get("crashes") or []:
+            crash = c
+    assert crash is not None and crash["class"] == "python-exception", t["results"]
+    claim = {
+        "schema": vf.CLAIM_SCHEMA, "type": "crash", "target": "python_semantic",
+        "artifact": crash["artifact"], "artifact_sha256": sha256_file(crash["artifact"]),
+        "claimed_class": crash["class"], "claimed_stack_hash": crash["stack_hash"],
+        "claimed_frames": crash["top_frames"],
+    }
+    verdict = vf.verify_claim_data(claim, opts=vf.VerifyOptions(workdir=str(tmp_path / "verify"),
+                                                               replays=3))
+    assert verdict["status"] == "verified", verdict.get("reasons")
+    assert verdict["observed"]["class"] == "python-exception"
+    assert verdict["observed"]["scope"]["ok"] is True
+    assert verdict["verification_level"] in ("L2", "L4")
+
+
 def test_regression_gate_clean_and_crashing(tmp_path):
     clean = regression_mod.regression_check(
         "kv_config", [ROOT / "harness" / "examples" / "kv_config" / "seeds"],

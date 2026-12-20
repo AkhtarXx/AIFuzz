@@ -20,12 +20,15 @@ harness_hint: |
       png_image_free(&image);
     }
   You MUST call both png_image_begin_read_from_memory and png_image_finish_read
-  (the validator checks coverage of these target functions; a harness that skips
-  them or returns early fails the target-fidelity gate).
+  with input-derived arguments and CHECK their return values (e.g.
+  `if (png_image_finish_read(...) == 0) { /* handle error */ }`) - the validator
+  checks target-function coverage and semantic usage; a harness that skips them,
+  returns early or ignores required return values fails the target-fidelity gate.
 fuzz:
   max_len: 8192
   timeout_sec: 10
   target_functions: [png_image_begin_read_from_memory, png_image_finish_read]
+  require_checked_returns: [png_image_begin_read_from_memory, png_image_finish_read]
   rss_limit_mb: 2048
   malloc_limit_mb: 2048
   allocator_may_return_null: true

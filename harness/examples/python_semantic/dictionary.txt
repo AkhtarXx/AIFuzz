@@ -1,0 +1,4 @@
+# tokens for the record codec semantic-oracle demo
+"\xff\xff"
+"\x00\x00"
+"\x01\x00"

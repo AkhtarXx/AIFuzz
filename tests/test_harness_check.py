@@ -188,6 +188,83 @@ def test_lint_catches_longjmp_and_exit_underscore(tmp_path):
     assert "longjmp" in msgs
 
 
+PY_MINIMAL = {
+    "name": "pyt", "description": "d", "language": "python",
+    "sources": ["fuzz_target.py"], "engines": ["libfuzzer"],
+    "sanitizers": ["python"],
+}
+
+
+def test_manifest_python_valid():
+    assert hc.validate_manifest(dict(PY_MINIMAL)) == []
+
+
+def test_manifest_python_rejects_c_only_options():
+    m = dict(PY_MINIMAL, sanitizers=["address"])
+    assert any("sanitizers: [python]" in e for e in hc.validate_manifest(m))
+    m = dict(PY_MINIMAL, engines=["aflplusplus"])
+    assert any("libfuzzer engine" in e for e in hc.validate_manifest(m))
+    m = dict(PY_MINIMAL, build={"cflags": ["-O2"], "ldflags": []})
+    assert any("must not set build.cflags" in e for e in hc.validate_manifest(m))
+    m = dict(PY_MINIMAL, fuzz={"target_functions": ["f"]})
+    assert any("not supported for python" in e for e in hc.validate_manifest(m))
+    m = dict(PY_MINIMAL, sources=["fuzz_target.c"])
+    assert any(".py source" in e for e in hc.validate_manifest(m))
+    m = dict(PY_MINIMAL, fuzz={"expected_crash": True})
+    assert hc.validate_manifest(m) == []
+
+
+def test_manifest_c_rejects_python_sanitizer():
+    m = dict(MINIMAL, sanitizers=["python"])
+    assert any("only valid for language: python" in e for e in hc.validate_manifest(m))
+
+
+def test_lint_python_target_rules_and_comments(tmp_path):
+    src = tmp_path / "fuzz_target.py"
+    src.write_text(
+        '"""docstring with sys.exit( and time.time( """\n'
+        "import atheris\n"
+        "def TestOneInput(data):\n"
+        "    # sys.exit( in comment\n"
+        "    if data == b'x': sys.exit(1)\n"
+        "    return\n"
+        "atheris.Setup([], TestOneInput)\n"
+        "atheris.Fuzz()\n", encoding="utf-8")
+    findings = hc.lint_python_target(tmp_path, {"sources": ["fuzz_target.py"]})
+    msgs = [f["message"] for f in findings]
+    assert any("sys.exit()" in m for m in msgs)
+    assert not any("docstring" in m for m in msgs)
+    assert len([f for f in findings if "sys.exit" in f["message"]]) == 1
+    assert not any("missing atheris" in m for m in msgs)
+    bad = tmp_path / "bad.py"
+    bad.write_text("import time\ndef f(d):\n    time.time()\n", encoding="utf-8")
+    msgs = [f["message"] for f in hc.lint_python_target(tmp_path, {"sources": ["bad.py"]})]
+    assert any("time.time()" in m for m in msgs)
+    assert any("missing atheris.Setup" in m for m in msgs)
+    assert any("missing atheris.Fuzz" in m for m in msgs)
+
+
+def test_classify_python_exception_and_frames():
+    out = (
+        " === Uncaught Python exception: ===\n"
+        "ValueError: boom\n"
+        "Traceback (most recent call last):\n"
+        '  File "/content/x/fuzz_target.py", line 10, in TestOneInput\n'
+        '  File "/content/x/fuzz_target.py", line 4, in helper\n'
+        "ValueError: boom\n"
+        "==1== ERROR: libFuzzer: fuzz target exited\n"
+        "SUMMARY: libFuzzer: fuzz target exited\n"
+    )
+    cls, frames = hc.classify_crash_output(out)
+    assert cls == "python-exception"
+    assert frames[0].startswith("helper /content/x/fuzz_target.py:4")
+    assert frames[1].startswith("TestOneInput /content/x/fuzz_target.py:10")
+    assert hc.classify_run(77, out) == "python-exception"
+    assert hc.achieved_runs("stat::number_of_executed_units: 406\n") == 406
+    assert hc.crash_tolerated("python-exception", True) is True
+    assert hc.crash_tolerated("python-exception", False) is False
+
+
 def _target_dir(tmp_path):
     d = tmp_path / "t"
     d.mkdir(exist_ok=True)

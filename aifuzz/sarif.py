@@ -78,7 +78,11 @@ def _root_cause_line(root_cause):
 def _location(artifact, start_line=None):
     physical = {"artifactLocation": {"uri": str(artifact) if artifact else ""}}
     if start_line:
-        physical["region"] = {"startLine": start_line}
+        line = max(1, int(start_line))
+        # GitHub code scanning's region table expects all four coordinates;
+        # columns default to 1 because crash frames only carry line numbers.
+        physical["region"] = {"startLine": line, "endLine": line,
+                              "startColumn": 1, "endColumn": 1}
     return [{"physicalLocation": physical}]
 
 

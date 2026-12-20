@@ -102,8 +102,10 @@ focus:
 limits:
   max_frames: 5
 static:
+  engine: auto                             # auto | clang-ast | heuristic
   source_dirs: ["$AIFUZZ_LIBPNG16_SRC"]   # env-expanded; enables static reachability
-  reachability_file: null                  # or JSON {reachable, unreachable} / fuzz-reachability dir
+  reachability_file: null                  # custom JSON {reachable, unreachable, unreachable_defined}
+                                           # or fuzz-reachability dir (reached.txt/not_reached.txt or reachability.json)
   max_files: 400
 ```
 
@@ -146,14 +148,23 @@ Output sections:
 * `already_covered` — reached in-scope functions (top by score, with hit counts).
 * `do_not_look` — out-of-scope rules aggregated with function counts, reached
   counts and example function names. This is the "where NOT to look" list.
-* `static` — reachability provenance: `available`, `method` (`heuristic-callgraph`,
-  `external:json`, `external:fuzz-reachability`), source/defined/reachable/unreachable
-  counts, unresolved calls, `unreachable_in_scope`, warnings and confidence.
-  The built-in analyzer is a comment/string-aware call-graph BFS over the target
-  sources + `scope.static.source_dirs`; indirect calls are unresolved so
-  "unreachable" is a deprioritization hint, not proof. External tools (Fuzz
-  Introspector-style JSON or AFL++ `fuzz-reachability` output directory) can be
-  imported via `static.reachability_file`.
+* `static` — reachability provenance: `available`, `method` (`clang-ast`,
+  `heuristic-callgraph`, `external:json`, `external:fuzz-reachability`,
+  `external:fuzz-reachability-json`), source/defined/reachable/unreachable counts,
+  unresolved calls, `unreachable_in_scope`, `dynamic_static_mismatches`, warnings and
+  confidence. `engine: auto` tries clang AST first (`clang -ast-dump=json` per TU;
+  direct calls + function-pointer/callback references + file-scope dispatch tables;
+  cached by file content + clang version + flags + header content hashes; headers are
+  folded into TUs; unparseable TUs are skipped with warnings) and falls back to the
+  heuristic call-graph analyzer. Clang AST JSON is explicitly unstable across clang
+  majors and may be incomplete/elide locations — cache entries are versioned and the
+  walker handles spelling/expansion locations. External reachability files override
+  both: custom JSON lists, AFL++ `fuzz-reachability` `fun:`/`src:` text lists, or
+  `reachability.json` v2 (`reachable` / `unreachable_defined`).
+  **Dynamic coverage is ground truth:** any dynamically reached function that static
+  analysis calls unreachable is overridden to reachable and listed in
+  `dynamic_static_mismatches` with a warning. "Unreachable" is a deprioritization
+  hint, never a verifier rejection.
 * `entry_points`, `oracles`, `known_bugs`, `warnings`.
 
 Coverage replay is crash-resilient and never silently empty: if a batch replay hits
@@ -198,6 +209,29 @@ The validator's coverage step now enforces non-vacuity (`aifuzz check`):
 * Coverage JSON includes `scope`, `target_functions`, `target_fidelity` and `gate`;
   target-level gate failures count as validator failures (exit 1) even when every
   engine lane passed.
+* **Semantic usage audit (clang AST, opt-in strictness):** `aifuzz/semantic.py` audits
+  call sites of declared `target_functions` in the harness: is the function called at
+  all, do any arguments derive from the fuzz input (`data`/`size` taint fixed point),
+  and are return values used or ignored (bare statement vs expression context).
+  `fuzz.require_checked_returns: [fn, ...]` (subset of `target_functions`) fails the
+  gate when a required return is ignored; `fuzz.require_input_derived: true` fails on
+  `no_input_derived_call`. Otherwise issues are recorded under `coverage.semantic` as
+  diagnostics only. This is a heuristic (QuartetFuzz P2.4-style return handling / Rust
+  Fuzz Book "validate references"): void or intentionally ignored returns, out-params,
+  macros and helpers can false-positive; assigned-but-unchecked returns and wrong
+  error branches can false-negative. Results are always in the report, never hidden.
+* **Python/Atheris adapter:** `language: python` targets are validated with Atheris on
+  the libFuzzer runtime (`sanitizers: [python]`, `engines: [libfuzzer]`, one `.py`
+  source, strict schema rules, Python-specific lint, `python-exception` crash class
+  with reversed traceback frames, `stat::number_of_executed_units` speed parsing,
+  coverage skipped). Verification supports `sanitizer: python`, skips AFL++ cross-check
+  (verified at L2+) and replays Python traceback frames through scope rules.
+  `harness/examples/python_semantic` is a working semantic-oracle demo.
+* **Fix-differential hardening (L5):** every patched file must be an in-scope target
+  source (`manifest.yaml`/`scope.yaml` and out-of-scope files forbidden), the patched
+  build must replay the verified artifact 3× clean AND replay at least one seed from
+  the target's seed corpus cleanly (no-seed fixes are rejected). Functional tests and
+  variant PoCs remain a documented limitation (AIxCC/ARVO best practice).
 
 Agent specs can also carry seed material into the generated target:
 `fuzz.seeds_from: ../path/to/seeds` (copied to `seeds/`) and `fuzz.seed_gen_from:
@@ -443,6 +477,16 @@ When several distinct `dedup_key`s share one `stack_hash`, the report lists them
 `dedup.collision_candidates` instead of silently collapsing them. Every artifact in a
 group is retained under `raw/` with its SHA-256 and listed in `artifacts`.
 
+**Stack-similarity clustering (CASR-inspired):** triage additionally clusters bugs with
+weighted-LCS alignment similarity (position decay 0.04, distance penalty 0.13, matching
+CASR `stacktrace.rs` constants) and **complete-linkage** merging at threshold 0.7
+(CASR merges at distance < 0.3). Each bug gets `cluster_id`; `report.clustering` lists
+clusters with members/artifacts/similarity_min. Differences from CASR are explicit:
+frames are matched by normalized function name (not file/line/module/offset tuples),
+the score is normalised by the maximum self-score, crashes of different class families
+are never merged (AIFuzz safety gate), and there is no ptrace/ASLR or exploitability
+severity class. Raw stacks are always retained.
+
 ## 6. Agent integration
 
 ### 6.1 MCP server (`aifuzz mcp`)
@@ -524,10 +568,20 @@ aifuzz bisect --target T --artifact A --good REV --bad REV [--repo R] [--json OU
 aifuzz regression --target T --corpus DIR [--md OUT] [--json OUT]  # exit 0 clean / 1 regression
 aifuzz corpus --target T --corpus D --out OUT   libFuzzer -merge=1 minimization
 aifuzz corpus --target T --corpus D --out OUT   libFuzzer -merge=1 minimization
-aifuzz report --input REPORT.json [--md OUT]    Markdown for validator/campaign/triage/verdict
+aifuzz report --input REPORT.json [--md OUT] [--sarif OUT]   Markdown / SARIF 2.1.0 export
+aifuzz sandbox --probe                          bwrap/unshare availability + probe
 aifuzz agent --spec S --llm-command C           LLM harness loop + verification
 aifuzz mcp                                      MCP stdio server
 ```
+
+`--sarif OUT` is available on `verify`, `triage`, `regression`, `bisect` and `report`
+(SARIF 2.1.0 with rules, message, locations/regions and `partialFingerprints`).
+Process sandboxing: `AIFUZZ_SANDBOX=1` wraps read-only replay commands with bubblewrap
+(preferred) or unshare (weaker); `AIFUZZ_SANDBOX=require` fails closed. Containers that
+block user namespaces (e.g. the Colab container: bwrap/unshare probes failed with
+`Operation not permitted`) must rely on Docker hardening (`--cap-drop=ALL --network
+none --read-only --tmpfs /tmp --security-opt no-new-privileges --pids-limit/--memory`,
+never `--privileged`).
 
 Legacy scripts (`tools/harness_check.py`, `tools/campaign.py`, `tools/harness_agent.py`,
 `tools/orchestrator.py`) are compatibility shims over the package and keep working.
@@ -555,25 +609,35 @@ Legacy scripts (`tools/harness_check.py`, `tools/campaign.py`, `tools/harness_ag
 
 ## 10. Known limitations / roadmap
 
-* **Static reachability is heuristic by default**: the built-in call-graph analyzer
-  resolves direct calls; indirect calls/function pointers are unresolved, so
-  "unreachable" is a deprioritization hint (never a verifier rejection). Import an
-  external truth file (`static.reachability_file`: Fuzz Introspector-style JSON or
-  AFL++ `fuzz-reachability` output dir) for high-confidence reachability. Functions
-  never linked/instrumented still do not appear in coverage.
-* **Dedup**: `dedup_key` + collision candidates reduce stack-hash risk but are not
-  full CASR-style clustering; known-bug registry is manual (stack_hash or dedup_key).
-* **Fix-differential** (`type: fix`, L5) applies a patch to a target copy and checks
-  the artifact on the patched build; it is not a semantic proof that the patch fixes
-  the root cause, and `bisect` requires the target files to live in the git repo.
-* **Semantic oracles**: target-function coverage + symbol-collision checks catch
-  vacuous/stub harnesses, but semantic misuse (e.g. wrong API arguments that still
-  call the function) still needs domain oracles/assertions.
-* **Languages**: validator is C/C++; manifest schema is the place for Rust/Python
-  adapters. Binary-only targets need a separate WinAFL/Jackalope adapter.
+* **Static reachability**: clang AST engine is the default when clang is available
+  (headers folded into TUs; unparseable TUs skipped with warnings → functions unknown);
+  heuristic fallback remains for environments without clang. Clang AST JSON is not a
+  stable format across clang majors and may be incomplete; cache keys include clang
+  version, file content, flags and header content hashes. "Unreachable" is a
+  deprioritization hint, never proof; dynamic coverage overrides it. External
+  `reachability_file` (Fuzz Introspector-style JSON / AFL++ `fuzz-reachability` v2)
+  remains the highest-confidence path.
+* **Clustering**: CASR-inspired weighted-LCS + complete linkage differs from CASR in
+  frame identity (function name vs file/line/module tuples), normalisation, class
+  gating and severity classes; threshold 0.7 is not calibrated on labelled corpora.
+* **Fix-differential** (`type: fix`, L5): requires all patched files in-scope, patch
+  applies, patched build builds, artifact clean 3/3 and at least one seed replays clean;
+  it is not a semantic proof of root-cause repair and lacks functional tests / variant
+  PoCs (AIxCC/ARVO practice).
+* **Semantic usage audit** is heuristic (return-used/input-derived taint; opt-in strict
+  gate); void/ignored returns, helpers, out-params and macros can false-positive;
+  assigned-but-unchecked returns/wrong error branches can false-negative. Domain
+  oracles/assertions remain the ground truth (`semantic_oracle` / `python_semantic`
+  examples show the pattern).
+* **Languages**: C/C++ and Python/Atheris adapters are implemented and tested; Rust
+  (cargo-fuzz), Java (Jazzer), Go and binary-only targets (WinAFL/Jackalope on Windows,
+  AFL++ QEMU/Frida) are not implemented in this environment.
 * **Scope coverage is seed/corpus-dependent**: pass `--corpus` with the latest
   campaign corpus for the most accurate look_here ranking.
 * **Severity is a heuristic**, not exploitability proof; LLM triage summaries must
   cite raw evidence and never replace the verifier verdict.
-* **Sandboxing** is deployment-level (container/VM), not enforced by the Python
-  process itself.
+* **Sandboxing**: wrapper exists (`bwrap` preferred, `unshare` weaker) but requires
+  user-namespace support; the Colab container blocks it (probe failed), so production
+  workers must use Docker hardening/VM isolation. Wrapper is opt-in (`AIFUZZ_SANDBOX`)
+  and applied to read-only replay paths, not to builds/campaigns.
+* **Distributed workers** remain roadmap (single-host orchestrator only).

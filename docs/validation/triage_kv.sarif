@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "AIFuzz",
+          "version": "0.2.0",
+          "rules": [
+            {
+              "id": "asan-heap-buffer-overflow",
+              "shortDescription": {
+                "text": "AIFuzz crash class: asan-heap-buffer-overflow"
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "asan-heap-buffer-overflow",
+          "level": "error",
+          "message": {
+            "text": "asan-heap-buffer-overflow; in kv_config; scope=in_scope; severity=high; artifacts=1"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "/root/.aifuzz/work/targets/kv_config/artifacts-libfuzzer-address/crash-d67b0f182ff5508b4599ed324604efca1bcdc6ae"
+                },
+                "region": {
+                  "startLine": 42,
+                  "endLine": 42,
+                  "startColumn": 1,
+                  "endColumn": 1
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "aifuzzStackHash/v1": "a8a67a2ce788a00d",
+            "aifuzzDedupKey/v1": "490aa3d22bd184ca"
+          },
+          "properties": {
+            "schema": "aifuzz.triage.v1",
+            "status": "new",
+            "scope": "in_scope",
+            "in_scope": true,
+            "severity": "high",
+            "class": "asan-heap-buffer-overflow",
+            "engine": "libfuzzer",
+            "artifact_count": 1,
+            "deterministic": true,
+            "target": "kv_config",
+            "dedup_key": "490aa3d22bd184ca"
+          }
+        }
+      ],
+      "properties": {
+        "schema": "aifuzz.triage.v1",
+        "target": "kv_config",
+        "generated": "2026-12-20T09:40:13.969152+00:00",
+        "summary": {
+          "artifacts_scanned": 1,
+          "unique_bugs": 1,
+          "confirmed_crashes": 1,
+          "non_crashes": 0,
+          "in_scope_bugs": 1,
+          "out_of_scope_bugs": 0,
+          "known_duplicates": 0,
+          "regressions": 0,
+          "truncated": false,
+          "budget_exhausted": false,
+          "stack_hash_collisions": 0,
+          "clusters": 1
+        }
+      }
+    }
+  ]
+}

@@ -6,6 +6,7 @@ import time
 from pathlib import Path
 
 from . import __version__
+from . import cluster as cluster_mod
 from . import dedup as dedup_mod
 from . import scope as scope_mod
 from . import validator as hc
@@ -97,6 +98,8 @@ def triage_artifacts(target_name, artifact_paths, workdir=None, max_artifacts=50
         raise ValueError("target not found: %s" % target_name)
     hc.load_env_file()
     manifest = hc.load_manifest(target_dir)
+    if sanitizer in (None, "auto"):
+        sanitizer = "python" if manifest.get("language") == "python" else "address"
     if sanitizer not in (manifest.get("sanitizers") or []):
         raise ValueError("manifest does not declare sanitizer %r" % sanitizer)
     fuzz = manifest["fuzz"]
@@ -246,6 +249,7 @@ def triage_artifacts(target_name, artifact_paths, workdir=None, max_artifacts=50
             bug["duplicate_of"] = match
             bug["regression_of"] = None
         report["bugs"].append(bug)
+    apply_clustering(report)
     report["summary"]["unique_bugs"] = len(report["bugs"])
     report["summary"]["non_crashes"] = len(report["non_crashes"])
     report["summary"]["in_scope_bugs"] = len([b for b in report["bugs"] if b["scope"]["ok"]])
@@ -253,6 +257,32 @@ def triage_artifacts(target_name, artifact_paths, workdir=None, max_artifacts=50
     report["summary"]["known_duplicates"] = len([b for b in report["bugs"] if b.get("duplicate_of")])
     report["summary"]["regressions"] = len([b for b in report["bugs"] if b.get("regression_of")])
     report["artifacts"]["triage_dir"] = str(work)
+    return report
+
+
+def apply_clustering(report):
+    """Attach CASR-style stack-similarity clusters to triage bugs (in place)."""
+    bugs = report.get("bugs") or []
+    if not bugs:
+        report["clustering"] = {"method": "casr-style-stack-similarity",
+                                "threshold": cluster_mod.DEFAULT_THRESHOLD, "clusters": []}
+        report.setdefault("summary", {})["clusters"] = 0
+        return report
+    entries = [{"class": b.get("class"), "frames": b.get("frames") or b.get("top_frames") or [],
+                "stack_hash": b.get("stack_hash"), "dedup_key": b.get("dedup_key"),
+                "artifact": b.get("artifact")} for b in bugs]
+    cl = cluster_mod.cluster_crashes(entries)
+    for i, b in enumerate(bugs):
+        b["cluster_id"] = cl["assignments"].get(i)
+    report["clustering"] = {
+        "method": cl["method"], "threshold": cl["threshold"],
+        "clusters": [{
+            "cluster_id": c["cluster_id"], "size": c["size"], "classes": c["classes"],
+            "dedup_keys": c["dedup_keys"], "artifacts": c["artifacts"],
+            "top_frames": c["top_frames"], "similarity_min": c["similarity_min"],
+        } for c in cl["clusters"]],
+    }
+    report.setdefault("summary", {})["clusters"] = len(cl["clusters"])
     return report
 
 
@@ -274,11 +304,15 @@ def render_triage_text(report):
     for col in (ded.get("collision_candidates") or []):
         lines.append("  collision candidate: stack %s -> dedup keys %s"
                      % (col.get("stack_hash"), ", ".join(col.get("dedup_keys", []))))
+    clu = report.get("clustering") or {}
+    if clu:
+        lines.append("clustering: %d stack-similarity cluster(s) (threshold %s)"
+                     % (len(clu.get("clusters", [])), clu.get("threshold")))
     for i, b in enumerate(report.get("bugs", []), 1):
         lines.append("")
-        lines.append("%d. [%s] %s  stack=%s dedup=%s artifacts=%d"
+        lines.append("%d. [%s] %s  stack=%s dedup=%s cluster=%s artifacts=%d"
                      % (i, b["severity_guess"]["severity"], b["class"], b["stack_hash"],
-                        b.get("dedup_key", "?"), b["artifact_count"]))
+                        b.get("dedup_key", "?"), b.get("cluster_id", "?"), b["artifact_count"]))
         lines.append("   scope: %s - %s" % ("IN" if b["scope"]["ok"] else "OUT", b["scope"]["reason"]))
         for f in b["frames"][:4]:
             lines.append("   frame: %s" % f)
@@ -318,12 +352,17 @@ def render_triage_markdown(report):
         for col in (ded.get("collision_candidates") or []):
             lines.append("  - collision candidate: stack `%s` maps to dedup keys `%s`"
                          % (col.get("stack_hash"), "`, `".join(col.get("dedup_keys", []))))
+    clu = report.get("clustering") or {}
+    if clu:
+        lines.append("- Stack-similarity clustering (CASR-style): **%d** cluster(s), threshold %s"
+                     % (len(clu.get("clusters", [])), clu.get("threshold")))
     lines.append("")
     for i, b in enumerate(report.get("bugs", []), 1):
         lines.append("## %d. `%s` - %s" % (i, b["class"], b["stack_hash"]))
         lines.append("")
         lines.append("- **Dedup key (class + top-8 source frames + fault location):** `%s`"
                      % b.get("dedup_key", "?"))
+        lines.append("- **Stack-similarity cluster:** `%s`" % b.get("cluster_id", "?"))
         lines.append("- **Severity guess:** %s - %s" % (
             b["severity_guess"]["severity"], b["severity_guess"]["rationale"]))
         lines.append("- **Scope:** %s - %s" % (

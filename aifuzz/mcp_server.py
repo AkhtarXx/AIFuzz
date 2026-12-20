@@ -104,7 +104,7 @@ TOOLS = [
                 "artifacts_dir": {"type": "string"},
                 "minimize": {"type": "boolean"},
                 "max_artifacts": {"type": "integer", "minimum": 1, "maximum": 500},
-                "sanitizer": {"enum": ["address", "undefined"]},
+                "sanitizer": {"enum": ["auto", "address", "undefined", "python"]},
             },
             "required": ["target", "artifacts_dir"],
             "additionalProperties": False,
@@ -208,7 +208,7 @@ def tool_triage(args):
         args["target"], [args["artifacts_dir"]],
         minimize=bool(args.get("minimize", True)),
         max_artifacts=int(args.get("max_artifacts", 50)),
-        sanitizer=args.get("sanitizer", "address"))
+        sanitizer=args.get("sanitizer", "auto"))
     return rep
 
 

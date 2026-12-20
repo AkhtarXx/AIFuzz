@@ -11,6 +11,7 @@ RUN apt-get update -qq && \
       libpng-dev binutils-dev libunwind-dev afl++ && \
     AIFUZZ_BUILD_HONGGFUZZ=1 bash scripts/setup_wsl.sh && \
     python3 -m pip install --break-system-packages --no-build-isolation --no-deps -e /opt/aifuzz && \
+    (python3 -c "import atheris" 2>/dev/null || python3 -m pip install --break-system-packages atheris || true) && \
     apt-get clean && rm -rf /var/lib/apt/lists/*
 
 CMD ["aifuzz", "check", "--crash-timeout", "30", "--smoke-box", "20"]

@@ -1,4 +1,4 @@
-import sys
+﻿import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -57,8 +57,8 @@ def test_identical_traces_cluster_together():
         _entry("asan-heap-buffer-overflow", list(frames), artifact="art2"),
     ]
     res = cl.cluster_crashes(entries)
-    assert res["method"] == "casr-style-stack-similarity"
-    assert res["threshold"] == 0.75
+    assert res["method"] == "casr-inspired-weighted-lcs-complete-linkage"
+    assert res["threshold"] == 0.7
     assert len(res["clusters"]) == 1
     c = res["clusters"][0]
     assert c["size"] == 2
@@ -154,8 +154,8 @@ def test_greedy_clustering_stability_and_assignments_cover_all():
 def test_empty_input_and_singleton_similarity_min():
     res = cl.cluster_crashes([])
     assert res == {
-        "method": "casr-style-stack-similarity",
-        "threshold": 0.75,
+        "method": "casr-inspired-weighted-lcs-complete-linkage",
+        "threshold": 0.7,
         "clusters": [],
         "assignments": {},
     }

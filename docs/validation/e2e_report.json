@@ -1,8 +1,8 @@
 {
   "schema": "aifuzz.e2e.v1",
-  "generated": "2026-12-20T08:20:00.332001+00:00",
+  "generated": "2026-12-20T09:40:39.959511+00:00",
   "elapsed_sec": null,
-  "passed": 18,
+  "passed": 19,
   "failed": 0,
   "results": [
     {
@@ -20,7 +20,7 @@
     {
       "check": "positive_minimized",
       "ok": true,
-      "detail": "minimized 16 -> 10 bytes"
+      "detail": "minimized 35 -> 10 bytes"
     },
     {
       "check": "positive_cross_engine",
@@ -44,7 +44,7 @@
     {
       "check": "reject_wrong_sha256",
       "ok": true,
-      "detail": "artifact sha256 mismatch (claim 0000000000000000000000000000000000000000000000000000000000000000 != actual e464bb7011629",
+      "detail": "artifact sha256 mismatch (claim 0000000000000000000000000000000000000000000000000000000000000000 != actual fe5518ae50204",
       "verdict_status": "rejected",
       "verdict_level": "L0"
     },
@@ -79,7 +79,7 @@
     {
       "check": "reject_non_deterministic",
       "ok": true,
-      "detail": "non-deterministic crash: 6/10 replays crashed",
+      "detail": "non-deterministic crash: 4/10 replays crashed",
       "verdict_status": "rejected",
       "verdict_level": "L0"
     },
@@ -93,7 +93,7 @@
     {
       "check": "positive_fix_differential",
       "ok": true,
-      "detail": "status=verified level=L5 ( fix verified: artifact no longer crashes on patched build (3/3 clean))",
+      "detail": "status=verified level=L5 ( fix verified: artifact clean 3/3 + seed corpus clean on patched build)",
       "verdict_status": "verified",
       "verdict_level": "L5"
     },
@@ -101,6 +101,13 @@
       "check": "reject_bad_fix_patch",
       "ok": true,
       "detail": "patched build still crashes (3/3)",
+      "verdict_status": "rejected",
+      "verdict_level": "L4"
+    },
+    {
+      "check": "reject_out_of_scope_fix_patch",
+      "ok": true,
+      "detail": "fix_patch must only modify in-scope target sources (out-of-scope/forbidden: README.md)",
       "verdict_status": "rejected",
       "verdict_level": "L4"
     },
