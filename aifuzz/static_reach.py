@@ -246,6 +246,8 @@ def load_external(path, target_dir):
             unreachable = _norm_list(data.get("unreachable")) + _norm_list(data.get("unreachable_defined"))
         else:
             return None, "reachability JSON must be an object with reachable/unreachable lists"
+    reachable = _with_demangled(reachable)
+    unreachable = _with_demangled(unreachable)
     return {
         "available": True, "method": method,
         "reachable": set(reachable), "unreachable": set(unreachable),
@@ -253,6 +255,78 @@ def load_external(path, target_dir):
         "source_files": [], "warnings": [],
         "functions": [], "unresolved_calls": [],
     }, None
+
+
+def _basic_demangle(name):
+    """Demangle simple Itanium C++ names when c++filt is unavailable."""
+    if not isinstance(name, str) or not name.startswith("_Z"):
+        return None
+    s = name[2:]
+    if not s:
+        return None
+    if s.startswith("N"):
+        s = s[1:]
+        parts = []
+        while s and s[0].isdigit():
+            m = re.match(r"(\d+)", s)
+            if not m:
+                break
+            n = int(m.group(1))
+            s = s[m.end():]
+            if n <= 0 or len(s) < n:
+                return None
+            parts.append(s[:n])
+            s = s[n:]
+            if s.startswith("E"):
+                break
+        return "::".join(parts) if parts else None
+    m = re.match(r"(\d+)", s)
+    if not m:
+        return None
+    n = int(m.group(1))
+    rest = s[m.end():]
+    if n <= 0 or len(rest) < n:
+        return None
+    return rest[:n]
+
+
+def _add_demangled(names, extras):
+    for n in names:
+        if not isinstance(n, str) or not n.startswith("_Z"):
+            continue
+        dem = _basic_demangle(n)
+        if not dem:
+            continue
+        for cand in (dem, dem.split("::")[-1]):
+            if cand and cand not in extras:
+                extras.append(cand)
+
+
+def _with_demangled(names):
+    """Add base demangled names for Itanium-mangled C++ symbols."""
+    import shutil
+    import subprocess
+    names = list(names or [])
+    mangled = [n for n in names if isinstance(n, str) and n.startswith("_Z")]
+    if not mangled:
+        return names
+    extra = []
+    _add_demangled(mangled, extra)
+    filt = shutil.which("c++filt")
+    if filt:
+        try:
+            r = subprocess.run([filt], input="\n".join(mangled), capture_output=True,
+                               text=True, timeout=20)
+            if r.returncode == 0:
+                out = r.stdout.splitlines()
+                if len(out) == len(mangled):
+                    for dem in out:
+                        base = dem.split("(", 1)[0].strip()
+                        if base and base not in names and base not in extra:
+                            extra.append(base)
+        except Exception:  # noqa: BLE001
+            pass
+    return names + extra
 
 
 def _analyze_heuristic(target_dir, manifest, scope, files, entries, warnings):
@@ -311,7 +385,7 @@ def _analyze_heuristic(target_dir, manifest, scope, files, entries, warnings):
     }
 
 
-def analyze(target_dir, manifest, scope):
+def analyze(target_dir, manifest, scope, coverage_files=None):
     """Return a static reachability info dict (never raises on source issues)."""
     st = scope.get("static") or {}
     warnings = []
@@ -319,6 +393,8 @@ def analyze(target_dir, manifest, scope):
         info, err = load_external(st["reachability_file"], target_dir)
         if info is not None:
             info["entry_functions"] = _entries(scope)
+            info.setdefault("partial", False)
+            info.setdefault("failed_files", [])
             return info
         warnings.append(err or "external reachability unavailable")
     files, w = resolve_sources(target_dir, manifest, scope)
@@ -331,18 +407,24 @@ def analyze(target_dir, manifest, scope):
         return _analyze_heuristic(target_dir, manifest, scope, files, entries, warnings)
     if engine == "clang-ast":
         from . import static_ast
-        info = static_ast.analyze_ast(target_dir, manifest, scope, files, entries)
+        info = static_ast.analyze_ast(target_dir, manifest, scope, files, entries,
+                                      coverage_files=coverage_files)
         info["warnings"] = list(warnings) + list(info.get("warnings") or [])
         return info
     clang_bin = shutil.which("clang")
     if files and clang_bin:
         from . import static_ast
-        info = static_ast.analyze_ast(target_dir, manifest, scope, files, entries)
-        if info.get("available"):
+        info = static_ast.analyze_ast(target_dir, manifest, scope, files, entries,
+                                      coverage_files=coverage_files)
+        if info.get("available") and not info.get("partial"):
             info["warnings"] = list(warnings) + list(info.get("warnings") or [])
             return info
-        reason = "; ".join(info.get("warnings") or []) or "clang AST analysis unavailable"
-        warnings.append("clang AST engine unavailable; fell back to heuristic: %s" % reason)
+        if info.get("available") and info.get("partial"):
+            warnings.append("clang AST partial parse (failed: %s); fell back to heuristic"
+                            % ", ".join(info.get("failed_files") or []))
+        else:
+            reason = "; ".join(info.get("warnings") or []) or "clang AST analysis unavailable"
+            warnings.append("clang AST engine unavailable; fell back to heuristic: %s" % reason)
         return _analyze_heuristic(target_dir, manifest, scope, files, entries, warnings)
     if not clang_bin:
         warnings.append("clang not found in PATH; static reachability fell back to heuristic")
@@ -370,15 +452,38 @@ def lookup(info, name, file=None):
     n = _norm_name(name)
     if not n:
         return None
+    candidates = [n]
+    dem = _basic_demangle(n)
+    if dem:
+        for cand in (dem, dem.split("::")[-1]):
+            if cand and cand not in candidates:
+                candidates.append(cand)
     method = info.get("method", "")
     if method.startswith("external"):
-        if n in (info.get("unreachable") or set()):
+        defined = info.get("defined") or set()
+        if not any(c in defined for c in candidates):
+            return None
+        if any(c in (info.get("unreachable") or set()) for c in candidates):
             return False
-        if n in (info.get("reachable") or set()):
+        if any(c in (info.get("reachable") or set()) for c in candidates):
             return True
         return None
-    if n in (info.get("defined") or set()):
-        return n in (info.get("reachable") or set())
+    defined = info.get("defined") or set()
+    matched = next((c for c in candidates if c in defined), None)
+    if matched is not None:
+        dfiles = (info.get("defined_files") or {}).get(matched)
+        if file and dfiles:
+            base = Path(str(file).replace("\\", "/")).name
+            if base not in dfiles:
+                return None
+        reachable = info.get("reachable") or set()
+        if matched in reachable:
+            return True
+        # If a TU failed to parse, a function not reached in the parsed subset
+        # may still be reachable from the failed TU: report unknown, not unreachable.
+        if info.get("partial"):
+            return None
+        return False
     return None
 
 
@@ -408,13 +513,35 @@ def static_fingerprint(scope, target_dir):
         except OSError:
             pass
         parts.append(hashlib.sha256("\n".join(items).encode()).hexdigest())
+    for p in st.get("extra_sources", []) or []:
+        q = _expand_path(p, target_dir)
+        if q is not None and q.is_file():
+            parts.append("extra:%s:%s" % (q, sha256_file(q)))
+        elif q is not None and q.is_dir():
+            items = []
+            try:
+                for child in sorted(q.rglob("*")):
+                    if child.is_file():
+                        try:
+                            if child.stat().st_size <= 2_000_000 and len(items) < 500:
+                                items.append("%s:%s" % (child.relative_to(q), sha256_file(child)))
+                            else:
+                                items.append("%s:large" % child.relative_to(q))
+                        except OSError:
+                            continue
+            except OSError:
+                pass
+            parts.append("extra-dir:%s:%s" % (
+                q, hashlib.sha256("\n".join(items).encode()).hexdigest()))
+        else:
+            parts.append("extra-missing:%s" % p)
     rf = st.get("reachability_file")
     if rf:
         q = _expand_path(rf, target_dir)
         if q and q.is_file():
             parts.append(sha256_file(q))
         elif q and q.is_dir():
-            for name in ("reached.txt", "not_reached.txt"):
+            for name in ("reached.txt", "not_reached.txt", "reachability.json"):
                 f = q / name
                 if f.is_file():
                     parts.append(sha256_file(f))

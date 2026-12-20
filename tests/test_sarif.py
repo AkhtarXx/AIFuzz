@@ -277,6 +277,58 @@ def test_bisect_sarif():
     assert "inconclusive" in r["message"]["text"]
 
 
+def test_sarif_region_columns_and_uri_normalization():
+    doc = sarif.to_sarif(_triage_report())
+    region = doc["runs"][0]["results"][0]["locations"][0]["physicalLocation"]["region"]
+    assert region["startColumn"] == 1 and region["endColumn"] == 2
+    assert region["endColumn"] > region["startColumn"]
+    assert sarif._artifact_uri("C:\\repo\\src\\a.c") == "file:///C:/repo/src/a.c"
+    assert sarif._artifact_uri("") == "aifuzz://unknown"
+    assert sarif._artifact_uri("/tmp/a b.c") == "/tmp/a%20b.c"
+    loc = sarif._location("C:\\repo\\src\\a.c", 7)[0]["physicalLocation"]
+    assert loc["artifactLocation"]["uri"] == "file:///C:/repo/src/a.c"
+
+
+def test_validator_and_campaign_reports_to_sarif():
+    validator_report = {
+        "schema_version": "1.0",
+        "generated": "2026-12-20T00:00:00Z",
+        "summary": {"pass": 1, "fail": 1, "skip": 0, "exit_code": 1},
+        "targets": [
+            {"name": "good", "path": "/tmp/good", "status": "pass",
+             "results": [{"engine": "libfuzzer", "sanitizer": "address",
+                          "status": "pass", "reason": ""}]},
+            {"name": "bad", "path": "/tmp/bad", "status": "fail",
+             "results": [{"engine": "libfuzzer", "sanitizer": "address",
+                          "status": "fail", "reason": "smoke failed"}]},
+        ],
+    }
+    doc = sarif.to_sarif(validator_report)
+    _assert_sarif_shape(doc)
+    run = doc["runs"][0]
+    assert run["properties"]["schema"] == sarif.VALIDATOR_SCHEMA
+    assert [r["ruleId"] for r in run["results"]] == ["aifuzz-validator", "aifuzz-validator"]
+    assert [r["level"] for r in run["results"]] == ["note", "error"]
+    assert "smoke failed" in run["results"][1]["message"]["text"]
+
+    campaign_report = {
+        "campaign": {"target": "kv_config", "run_id": "r1", "duration_min": 5},
+        "unique_bugs": [{
+            "class": "asan-heap-buffer-overflow", "artifact": "/tmp/crash",
+            "stack_hash": "stack1", "dedup_key": "dedup1", "engine": "libfuzzer",
+            "artifact_count": 2, "top_frames": ["fill_buffer fuzz_target.c:42"],
+        }],
+    }
+    doc2 = sarif.to_sarif(campaign_report)
+    _assert_sarif_shape(doc2)
+    r2 = doc2["runs"][0]["results"][0]
+    assert r2["ruleId"] == "asan-heap-buffer-overflow"
+    assert r2["level"] == "error"
+    assert r2["locations"][0]["physicalLocation"]["region"]["startLine"] == 42
+    assert doc2["runs"][0]["properties"]["schema"] == sarif.CAMPAIGN_SCHEMA
+    assert doc2["runs"][0]["properties"]["target"] == "kv_config"
+
+
 def test_invalid_schema_and_non_dict_raise_value_error():
     with pytest.raises(ValueError):
         sarif.to_sarif({"schema": "aifuzz.unknown.v9"})

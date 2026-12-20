@@ -4,8 +4,8 @@
 > high-RAM** runtimes (8 vCPU, 51.0 GB RAM, ~222 GB free disk, Tesla T4 15,360 MiB,
 > Ubuntu 24.04.5, Python 3.13.18, clang 18.1.3, AFL++ 4.09c, honggfuzz built from
 > source with clang 18.1.3, llvm-cov/llvm-profdata, GNU patch). Local Windows was used
-> only for editing and light unit tests (100 passed, 11 integration tests skipped).
-> No local fuzzing or heavy compilation was run on the user's PC.
+> only for editing and light unit tests (168 passed, 15 integration tests skipped by
+> design). No local fuzzing or heavy compilation was run on the user's PC.
 >
 > Three Colab passes were run: **Pass 1** validated the agent-harness hardening
 > (scope/verify/triage/MCP/agent/campaigns); **Pass 2** validated the gap-closing
@@ -21,31 +21,39 @@ instrumented libpng16 build; the script now also keeps the pristine libpng sourc
 `~/.aifuzz/src/libpng16` and exports `AIFUZZ_LIBPNG16_SRC` for static reachability, and
 installs `patch` for fix-differential verification).
 
-## 1. Test suite — 161 passed (final code, Pass 3)
+## 1. Test suite — 183 passed (post-remediation final code)
 
 Command: `cd /content/aifuzz && python3 -m pytest tests -q`
 
-Result: **161 passed in 31.63 s** (146 unit tests + 15 integration tests on the Colab
-toolchain; local Windows: 146 passed, 15 skipped). Integration tests build real targets
+Result: **183 passed in 40.73 s** (168 unit tests + 15 integration tests on the Colab
+toolchain; local Windows: 168 passed, 15 skipped). Integration tests build real targets
 with clang/ASan/Atheris and exercise:
 
 * planted `kv_config` crash hunting + positive/tampered claim verification (class/hash/
   SHA mismatch, non-crashing artifact, duplicate registry, out-of-scope frames);
-* **fix-differential** `type: fix` claim → L5 verified + bad-patch rejection;
+* **fix-differential** `type: fix` claim → L5 verified + bad-patch rejection, including
+  relative patch paths and C1 `---`/`+++` mismatch + `/dev/null` deletion rejection;
 * **target-function gate**: vacuous harness fails, harness that reaches `target_fn`
   passes;
 * **regression gate**: clean `kv_config` seeds pass, crashing input fails;
 * **bisection**: temporary git repo with a bug introduced in commit 2 → `aifuzz
   bisect` returns exactly commit 2 as `first_bad` (endpoint checks + `git bisect run`);
-* **clang-AST static reachability** (direct calls, callbacks, dispatch tables, cache);
-* **semantic usage gate** (unchecked return fails, checked return passes);
+* **clang-AST static reachability** (direct calls, callbacks, dispatch tables, project
+  header dispatch/inline callers, partial-parse fallback, cache version/corrupt-line
+  guards, cache reuse);
+* **semantic usage gate** (unchecked return fails, checked return passes; fail-closed
+  when coverage skipped/AST unavailable; bypass contexts, helper taint, C++ methods);
 * **Python/Atheris target** (`python_semantic` validates + crash claim verified);
-* SARIF export, sandbox wrapper, CASR-inspired clustering, external reachability import.
+  triage keeps `python-exception`; Python lint resolves import aliases;
+* SARIF export (including validator/campaign `report --sarif`), sandbox wrapper,
+  CASR-inspired clustering, external reachability import/demangling, path-traversal
+  manifest rejection.
 
-Pass 1 had 94 passed; Pass 2 had 111; Pass 3 has 161 (all unit + integration tests,
-including every previously skipped clang/Atheris test on the Colab toolchain).
+Pass 1 had 94 passed; Pass 2 had 111; Pass 3 pre-remediation had 161; post-remediation
+has **183 passed** (all unit + integration tests, including every previously skipped
+clang/Atheris test on the Colab toolchain).
 
-## 2. End-to-end verification self-test — 19/19 (Pass 3)
+## 2. End-to-end verification self-test — 19/19 (post-remediation)
 
 Command: `python3 scripts/e2e_verify.py --json /content/e2e_report3.json`
 
@@ -53,7 +61,7 @@ Command: `python3 scripts/e2e_verify.py --json /content/e2e_report3.json`
 |---|---|---|
 | positive_planted_crash | PASS | `status=verified level=L4 class=asan-heap-buffer-overflow` |
 | positive_has_provenance | PASS | binary + artifact SHA-256 present |
-| positive_minimized | PASS | delta-debugged **35 -> 10 bytes** |
+| positive_minimized | PASS | delta-debugged **34 -> 10 bytes** |
 | positive_cross_engine | PASS | AFL++ build 3/3 reproduced, same class |
 | reject_wrong_class | PASS | rejected: claimed class != observed |
 | reject_wrong_stack_hash | PASS | rejected: claimed hash != observed |
@@ -71,7 +79,7 @@ Command: `python3 scripts/e2e_verify.py --json /content/e2e_report3.json`
 | reject_fabricated_coverage | PASS | rejected: claimed delta 5 != measured 1 |
 | reject_no_coverage_gain | PASS | rejected: delta 0 |
 
-## 3. Full validator — 19/19 PASS, 0 SKIP (final code, Pass 3)
+## 3. Full validator — 19/19 PASS, 0 SKIP (post-remediation)
 
 Command: `python3 -m aifuzz check --crash-timeout 30 --smoke-box 20 --json /content/validator_report2.json`
 Result: exit 0, **PASS 19 FAIL 0 SKIP 0**; every target's coverage gate `ok: true`.
@@ -93,19 +101,26 @@ counted as a validator failure (exit 1) even when all engine lanes pass.
 
 ## 4. Scope maps — dynamic + static reachability (final code)
 
-Command: `python3 -m aifuzz scope --target libpng_decode --refresh --json /content/scope_libpng2.json`
+Command: `python3 -m aifuzz scope --target libpng_decode --refresh --json /content/scope_libpng3.json`
 
 * Coverage: 511 instrumented functions, **233 in scope** (81 reached, 152 unreached,
   34.8% in-scope coverage on seeds), 278 out of scope; 16 out-of-scope functions reached.
-* **Static reachability — clang AST engine (Pass 3 final)**: 20 libpng/harness
-  translation units parsed (5 intel helper files failed standalone clang parse and are
-  skipped as unknown with warnings), **422 defined functions, 246 statically
-  reachable, 176 statically unreachable**, confidence `high (clang AST)`,
-  `dynamic_static_mismatches: []` (every dynamically reached function is statically
-  reachable), 0 unknown. Engine `auto` selects `clang-ast`; scope run 2 s with cache.
+* **Static reachability — clang AST engine (post-remediation)**: 11 active
+  libpng/harness translation units parsed; 9 TUs with no coverage functions (e.g.
+  `pngpread.c`, intel/helper files not pulled into the linked binary or folded into
+  other TUs) are skipped with an explicit warning and treated as unknown, **403 defined
+  functions, 246 statically reachable, 157 statically unreachable**, confidence
+  `high (clang AST)`, `dynamic_static_mismatches: []` (every dynamically reached
+  function is statically reachable), 0 unknown, `partial: false`. Engine `auto` selects
+  `clang-ast`; scope run 2 s with cache. Project headers discovered via `clang -MM` are
+  folded into TU ASTs (header inline callers/dispatch tables contribute edges) and the
+  cache key includes source path, include dirs, flags, clang version, cache version and
+  transitive dependency contents.
 * Unreached in-scope breakdown: **116 statically reachable-uncovered**, 36 statically
   unreachable, 0 unknown. (Pass 2 heuristic had 98/26/28 and 9 dynamic/static
-  mismatches; Pass 3 AST removes the mismatches and unknown bucket.)
+  mismatches; Pass 3 AST removes the mismatches and unknown bucket; pre-remediation
+  Pass 3 reported 20 TUs/422 defined/176 unreachable before coverage-less TUs were
+  skipped explicitly.)
 * Top `look_here`: `png_read_filter_row_paeth_1byte_pixel` (65.0),
   `png_read_filter_row_paeth_multibyte_pixel` (65.0), `png_read_filter_row` (62.2),
   `png_read_filter_row_avg` (61.6), `png_read_filter_row_sub` (60.8),
@@ -131,7 +146,8 @@ Command: `aifuzz triage --target kv_config --artifacts ~/.aifuzz/work/targets/kv
 * 1 artifact → 1 unique bug, `asan-heap-buffer-overflow`, stack `a8a67a2ce788a00d`,
   **dedup key `490aa3d22bd184ca`**, severity **high**, scope **IN** (root frame
   `fill_buffer`, `fuzz_target.c:42`, source `buf[i] = (char)(i & 0xff);`), minimized
-  32 -> 10 bytes, raw artifact retained under `raw/0000-299c6fb1650a603f.bin`.
+  22 -> 10 bytes (`eaefa751c0d7ed53`), raw artifact retained under
+  `raw/0000-e47904bf80796bbd.bin`.
 * Dedup report: `1 dedup-key groups vs 1 stack-hash groups | collision candidates: 0`;
   grouping method = class + normalized top-8 source frames + fault location. Unit
   tests cover path/address/BuildId normalization, deeper-frame differences and
@@ -140,8 +156,12 @@ Command: `aifuzz triage --target kv_config --artifacts ~/.aifuzz/work/targets/kv
   cluster id `C-211b9de43abf`; method = CASR-inspired weighted-LCS + complete linkage
   (same-class-family gate).
 * SARIF 2.1.0 export from the same triage: `version 2.1.0`, 1 result, rule
-  `asan-heap-buffer-overflow`, partialFingerprints `aifuzzStackHash/v1` +
-  `aifuzzDedupKey/v1`; regression SARIF export validated too (`reg_clean.sarif`).
+  `asan-heap-buffer-overflow`, region `startLine 42 / endLine 42 / startColumn 1 /
+  endColumn 2`, partialFingerprints `aifuzzStackHash/v1` + `aifuzzDedupKey/v1`;
+  regression SARIF export validated too (`reg_clean.sarif`, 0 results clean). Post-
+  remediation `aifuzz report --input validator_report.json --sarif` also works:
+  `validator_report.sarif` is SARIF 2.1.0 with 19 `aifuzz-validator` results and
+  normalized URIs (`aifuzz://unknown` where validator targets have no artifact path).
 
 ## 6. Regression gate (`aifuzz regression`)
 
@@ -160,7 +180,12 @@ temperature 0.2, max 1200 tokens, stdin->stdout wrapper).
 Command: `python3 -m aifuzz agent --spec specs/libpng_harness.yaml --llm-command 'python3 /content/llm_local.py' --workdir /content/agent-libpng --crash-timeout 20 --max-iterations 3 --scope-target libpng_decode`
 
 Result (Pass 3, with `require_checked_returns` for both target functions): **accepted on
-iteration 1**, candidate 795 bytes, generation 20.1 s. The generated harness calls
+iteration 1**, candidate 795 bytes, generation 20.1 s. Post-remediation re-validation of
+the same generated harness (`aifuzz check --targets /content/agent-libpng/agent-targets
+--target libpng_llm`) also **PASS**: semantic audit `available: true`, both target
+functions called once with `return_checked_calls: 1` / `return_ignored_calls: 0`,
+coverage 97/524 (18.5%), gate ok (report refreshed as
+`docs/validation/agent-libpng/hcheck-report.json`). The generated harness calls
 `png_image_begin_read_from_memory` and `png_image_finish_read` and checks both return
 values (semantic audit: `call_count 1`, `return_checked_calls 1`,
 `return_ignored_calls 0` for each; `no_input_derived_call` for `png_image_finish_read`
@@ -234,10 +259,11 @@ python3 -m aifuzz agent --spec specs/libpng_harness.yaml --llm-command 'python3 
 python3 -m aifuzz orchestrate --plan specs/final_campaigns.yaml --workdir /tmp/campaigns --cov-sample 1
 ```
 
-Raw evidence in `docs/validation/`: `validator_report.json`, `e2e_report.json`,
-`scope_libpng.json`, `triage_kv.md`/`triage_kv.json`, `reg_clean.json`/`reg_bad.json`,
-`agent-libpng/` (agent result, transcript, generated harness, validator report),
-`agent-real/` (Pass 1 agent_demo), `campaigns_final/aggregate_report.json`,
+Raw evidence in `docs/validation/`: `validator_report.json`,
+`validator_report.sarif`, `e2e_report.json`, `scope_libpng.json`,
+`triage_kv.md`/`triage_kv.json`/`triage_kv.sarif`, `reg_clean.json`/`reg_clean.sarif`/
+`reg_bad.json`, `agent-libpng/` (agent result, transcript, generated harness, validator
+report), `agent-real/` (Pass 1 agent_demo), `campaigns_final/aggregate_report.json`,
 `final_campaign.log`.
 
 ## 11. Pass 3 — multi-agent worktrees, fact-check, sandbox reality check
@@ -257,10 +283,23 @@ Raw evidence in `docs/validation/`: `validator_report.json`, `e2e_report.json`,
   `Operation not permitted` (container blocks user namespaces) — wrapper is therefore
   unit-tested and opt-in, and production isolation relies on Docker/VM hardening as
   documented; no overclaim of sandboxing on Colab.
-* Adversarial expert review of the final code: see `docs/reviews/final_expert_review.md`
-  and remediation notes below (updated after the review).
+* Adversarial expert review of the final code: see `docs/reviews/final_expert_review.md`.
+  Its findings (C1, H1–H5, M1–M4, L1) and doc corrections were all remediated with
+  regression tests; finding-by-finding trace in
+  `docs/reviews/final_expert_review_remediation.md`. Post-remediation Colab reality
+  check: `pytest` **183 passed** (0 skipped), e2e **19/19**, full validator **19/19
+  PASS, 0 SKIP**, libpng clang-AST scope refreshed (11 active TUs, 9 coverage-less TUs
+  skipped with warning, 403 defined / 246 reachable / 157 unreachable, 0 unknown,
+  0 dynamic/static mismatches), triage clustering + SARIF 2.1.0 (valid 1-char regions,
+  normalized URIs), regression clean, and `report --sarif` on the validator report
+  (19 `aifuzz-validator` results). Sandbox CLI reality check on the Colab container
+  (which blocks user namespaces): `aifuzz sandbox --probe` exits **1** with
+  `bwrap: Creating new namespace failed: Operation not permitted`, and
+  `AIFUZZ_SANDBOX=require aifuzz doctor` exits **1** with
+  `NOT READY (AIFUZZ_SANDBOX=require but sandbox unusable)` (default `doctor` treats
+  the sandbox as optional).
 
-## 12. Honest remaining gaps (after Pass 3)
+## 12. Honest remaining gaps (after Pass 3 + remediation)
 
 * **Languages**: C/C++ (clang/AFL++/honggfuzz) and Python/Atheris are implemented and
   validated; Rust (cargo-fuzz), Java (Jazzer), Go and other adapters are not.
@@ -268,21 +307,26 @@ Raw evidence in `docs/validation/`: `validator_report.json`, `e2e_report.json`,
   binary-only mode are not implemented/tested here (Linux/Colab environment).
 * **Distributed workers**: single-host orchestrator only; no queue/remote worker pool.
 * **Static reachability**: clang AST engine is high-confidence but not a sound
-  over-approximation (indirect/computed calls, unparsed TUs, missing sources → unknown;
-  5 libpng intel helper TUs failed standalone parsing and stayed unknown). External
-  `reachability_file` remains the strongest option; "unreachable" is never proof.
-* **Semantic audit** is heuristic and opt-in strict (`require_checked_returns`,
-  `require_input_derived`); domain oracles/assertions remain ground truth (see the two
-  semantic-oracle demo targets). `no_input_derived_call` false-positives on derived
-  buffers (observed in the LLM libpng harness) and is diagnostic unless requested.
+  over-approximation (indirect/computed calls, unparsed/partial TUs, skipped TUs with no
+  coverage functions, missing sources → unknown; project headers are included via
+  `clang -MM` depfiles, system headers excluded). External `reachability_file` remains
+  the strongest option; "unreachable" is never proof.
+* **Semantic audit** is heuristic and fail-closed when declared gates cannot run
+  (`target_functions`, `require_checked_returns`, `require_input_derived`); domain
+  oracles/assertions remain ground truth (see the two semantic-oracle demo targets).
+  `no_input_derived_call` false-positives on derived buffers (observed in the LLM
+  libpng harness) and is diagnostic unless requested; macros/out-params/indirect calls
+  can still evade the heuristic.
 * **Clustering** is CASR-inspired (function-name frames, class gate, threshold 0.7 not
   calibrated on labelled corpora), not bit-for-bit CASR.
-* **Fix-differential L5** requires all patched files in-scope, artifact clean 3/3 and
-  >=1 seed clean, but has no functional-test suite or variant-PoC remediation
-  (AIxCC/ARVO practice); `bisect` requires target files to live in git.
+* **Fix-differential L5** checks both patch sides, rejects `/dev/null`/rename/copy/
+  binary/unsafe paths, requires the actual changed file set to match in-scope targets,
+  artifact clean 3/3 and >=1 seed clean, but has no functional-test suite or variant-PoC
+  remediation (AIxCC/ARVO practice); `bisect` requires target files to live in git.
 * **Sandbox wrapper** requires user namespaces; the Colab container blocks them
   (`bwrap`/`unshare` probes `Operation not permitted`). Wrapper is opt-in for read-only
-  replay; production isolation relies on Docker/VM hardening.
+  replay; bwrap's read-only root bind still exposes host `$HOME`/environment, so it is
+  not a secret-isolation boundary; production isolation relies on Docker/VM hardening.
 * **Persona reviews are synthetic AI role-plays** grounded in public sources, not live
   human interviews; the adversarial reviewer is also a fresh-context AI subagent.
 * Colab connection was intermittently flaky; all final numbers above are from clean

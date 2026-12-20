@@ -166,6 +166,8 @@ def test_dynamic_coverage_overrides_static_unreachable():
     assert smap["static"]["dynamic_static_mismatches"] == ["dynamic_fn"]
     assert any("missed 1 dynamically reached" in w for w in smap["warnings"])
     assert smap["summary"]["in_scope_static_unreachable"] == 0
+    assert smap["static"]["unreachable_functions"] == 0
+    assert smap["static"]["raw_unreachable_functions"] == 1
 
 
 def test_validate_scope_static_section():
@@ -189,3 +191,44 @@ def test_static_fingerprint_changes_with_source_files(tmp_path, monkeypatch):
     (lib / "y.c").write_text("int g(void){return 0;}\n", encoding="utf-8")
     b = sr.static_fingerprint(scope, tmp_path)
     assert a != b
+
+
+def test_static_fingerprint_extra_sources_and_reachability_json(tmp_path):
+    extra = tmp_path / "extra.c"
+    extra.write_text("int f(void){return 0;}\n", encoding="utf-8")
+    scope = _scope(static={"extra_sources": ["extra.c"]})
+    a = sr.static_fingerprint(scope, tmp_path)
+    extra.write_text("int f(void){return 1;}\n", encoding="utf-8")
+    b = sr.static_fingerprint(scope, tmp_path)
+    assert a != b
+    rdir = tmp_path / "rdir"
+    rdir.mkdir()
+    rj = rdir / "reachability.json"
+    rj.write_text(json.dumps({"reachable": ["f"], "unreachable": []}), encoding="utf-8")
+    scope2 = _scope(static={"reachability_file": "rdir"})
+    c = sr.static_fingerprint(scope2, tmp_path)
+    rj.write_text(json.dumps({"reachable": ["g"], "unreachable": []}), encoding="utf-8")
+    d = sr.static_fingerprint(scope2, tmp_path)
+    assert c != d
+
+
+def test_lookup_respects_file_and_demangles_external_names(tmp_path):
+    info = {
+        "available": True, "method": "heuristic-callgraph",
+        "reachable": {"reachable_fn"}, "unreachable": {"dead_fn"},
+        "defined": {"reachable_fn", "dead_fn"},
+        "defined_files": {"reachable_fn": {"a.c"}, "dead_fn": {"a.c"}},
+        "source_files": [], "functions": [], "unresolved_calls": [], "warnings": [],
+    }
+    assert sr.lookup(info, "reachable_fn", file="a.c") is True
+    assert sr.lookup(info, "reachable_fn", file="other.c") is None
+    assert sr.lookup(info, "dead_fn", file="a.c") is False
+    assert sr.lookup(info, "dead_fn", file="other.c") is None
+    rf = tmp_path / "mangled.json"
+    rf.write_text(json.dumps({"reachable": ["_Z3foov"], "unreachable": ["_Z4dead"]}),
+                  encoding="utf-8")
+    ext = sr.analyze(tmp_path, MIN_MANIFEST,
+                     _scope(static={"reachability_file": "mangled.json"}))
+    assert sr.lookup(ext, "foo") is True
+    assert sr.lookup(ext, "dead") is False
+    assert sr.lookup(ext, "_Z3foov") is True

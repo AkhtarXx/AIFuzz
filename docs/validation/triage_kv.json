@@ -2,7 +2,7 @@
   "schema": "aifuzz.triage.v1",
   "aifuzz_version": "0.2.0",
   "target": "kv_config",
-  "generated": "2026-12-20T09:40:13.969152+00:00",
+  "generated": "2026-12-20T10:23:45.337429+00:00",
   "summary": {
     "artifacts_scanned": 1,
     "unique_bugs": 1,
@@ -30,42 +30,42 @@
         "fault_location": "fill_buffer fuzz_target.c:42",
         "frame_count": 3
       },
-      "artifact": "/root/.aifuzz/work/targets/kv_config/artifacts-libfuzzer-address/crash-d67b0f182ff5508b4599ed324604efca1bcdc6ae",
-      "sha256": "4c2a75945035aeb69d2a97eae4e1807a1af5e95a97f5610f056cf462a470ca2e",
-      "size": 36,
-      "retained_path": "/root/.aifuzz/triage/kv_config-20261220T094013/raw/0000-4c2a75945035aeb6.bin",
+      "artifact": "/root/.aifuzz/work/targets/kv_config/artifacts-libfuzzer-address/crash-ce0ddd60922adf5a3cc5a7c53b772e5fc01a250a",
+      "sha256": "e47904bf80796bbd69f252f4653a78c75de1a58fe490317464bd14a2c1bee5f4",
+      "size": 22,
+      "retained_path": "/root/.aifuzz/triage/kv_config-20261220T102345/raw/0000-e47904bf80796bbd.bin",
       "class": "asan-heap-buffer-overflow",
       "frames": [
         "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
         "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
         "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
-        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/root/.aifuzz/triage/kv_config-20261220T094013/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
-        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/root/.aifuzz/triage/kv_config-20261220T094013/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
+        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/root/.aifuzz/triage/kv_config-20261220T102345/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
+        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/root/.aifuzz/triage/kv_config-20261220T102345/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
       ],
       "stack_hash": "a8a67a2ce788a00d",
       "deterministic": true,
       "artifact_count": 1,
       "artifacts": [
         {
-          "path": "/root/.aifuzz/work/targets/kv_config/artifacts-libfuzzer-address/crash-d67b0f182ff5508b4599ed324604efca1bcdc6ae",
-          "sha256": "4c2a75945035aeb69d2a97eae4e1807a1af5e95a97f5610f056cf462a470ca2e",
-          "size": 36,
-          "retained_path": "/root/.aifuzz/triage/kv_config-20261220T094013/raw/0000-4c2a75945035aeb6.bin"
+          "path": "/root/.aifuzz/work/targets/kv_config/artifacts-libfuzzer-address/crash-ce0ddd60922adf5a3cc5a7c53b772e5fc01a250a",
+          "sha256": "e47904bf80796bbd69f252f4653a78c75de1a58fe490317464bd14a2c1bee5f4",
+          "size": 22,
+          "retained_path": "/root/.aifuzz/triage/kv_config-20261220T102345/raw/0000-e47904bf80796bbd.bin"
         }
       ],
-      "replays_tail": "uffer-overflow /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12 in fill_buffer\nShadow bytes around the buggy address:\n  0x502fffffff00: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n  0x502fffffff80: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n  0x503000000000: fa fa 00 00 00 fa fa fa 00 00 00 fa fa fa 00 00\n  0x503000000080: 03 fa fa fa 00 00 06 fa fa fa 00 00 00 00 fa fa\n  0x503000000100: 00 00 00 fa fa fa 00 00 00 00 fa fa 00 00 00 00\n=>0x503000000180: fa fa 00 00 00 00[fa]fa fa fa fa fa fa fa fa fa\n  0x503000000200: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa\n  0x503000000280: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa\n  0x503000000300: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa\n  0x503000000380: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa\n  0x503000000400: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa\nShadow byte legend (one shadow byte represents 8 application bytes):\n  Addressable:           00\n  Partially addressable: 01 02 03 04 05 06 07 \n  Heap left redzone:       fa\n  Freed heap region:       fd\n  Stack left redzone:      f1\n  Stack mid redzone:       f2\n  Stack right redzone:     f3\n  Stack after return:      f5\n  Stack use after scope:   f8\n  Global redzone:          f9\n  Global init order:       f6\n  Poisoned by user:        f7\n  Container overflow:      fc\n  Array cookie:            ac\n  Intra object redzone:    bb\n  ASan internal:           fe\n  Left alloca redzone:     ca\n  Right alloca redzone:    cb\n==41355==ABORTING\n",
+      "replays_tail": "uffer-overflow /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12 in fill_buffer\nShadow bytes around the buggy address:\n  0x502fffffff80: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n  0x503000000000: fa fa 00 00 00 fa fa fa 00 00 00 fa fa fa 00 00\n  0x503000000080: 03 fa fa fa 00 00 06 fa fa fa 00 00 00 00 fa fa\n  0x503000000100: 00 00 00 fa fa fa 00 00 00 00 fa fa 00 00 00 00\n  0x503000000180: fa fa 00 00 06 fa fa fa 00 00 06 fa fa fa 00 00\n=>0x503000000200: 00 00[fa]fa fa fa fa fa fa fa fa fa fa fa fa fa\n  0x503000000280: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa\n  0x503000000300: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa\n  0x503000000380: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa\n  0x503000000400: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa\n  0x503000000480: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa\nShadow byte legend (one shadow byte represents 8 application bytes):\n  Addressable:           00\n  Partially addressable: 01 02 03 04 05 06 07 \n  Heap left redzone:       fa\n  Freed heap region:       fd\n  Stack left redzone:      f1\n  Stack mid redzone:       f2\n  Stack right redzone:     f3\n  Stack after return:      f5\n  Stack use after scope:   f8\n  Global redzone:          f9\n  Global init order:       f6\n  Poisoned by user:        f7\n  Container overflow:      fc\n  Array cookie:            ac\n  Intra object redzone:    bb\n  ASan internal:           fe\n  Left alloca redzone:     ca\n  Right alloca redzone:    cb\n==64408==ABORTING\n",
       "minimized": {
         "attempted": true,
         "ok": true,
-        "path": "/root/.aifuzz/triage/kv_config-20261220T094013/min-0",
+        "path": "/root/.aifuzz/triage/kv_config-20261220T102345/min-0",
         "sha256": "eaefa751c0d7ed53d598b49898fb4b47067cacbabec62754a152b8cdfd73943f",
         "size": 10,
-        "original_size": 36,
-        "attempts": 32,
+        "original_size": 22,
+        "attempts": 22,
         "reduced": true
       },
-      "repro_artifact": "/root/.aifuzz/triage/kv_config-20261220T094013/min-0",
-      "repro_cmd": "/root/.aifuzz/triage/kv_config-20261220T094013/build-libfuzzer/fuzz_target /root/.aifuzz/triage/kv_config-20261220T094013/min-0",
+      "repro_artifact": "/root/.aifuzz/triage/kv_config-20261220T102345/min-0",
+      "repro_cmd": "/root/.aifuzz/triage/kv_config-20261220T102345/build-libfuzzer/fuzz_target /root/.aifuzz/triage/kv_config-20261220T102345/min-0",
       "scope": {
         "ok": true,
         "verdict": "in_scope",
@@ -110,8 +110,8 @@
   "artifacts": {
     "scanned": 1,
     "truncated_by_cap": false,
-    "raw_dir": "/root/.aifuzz/triage/kv_config-20261220T094013/raw",
-    "triage_dir": "/root/.aifuzz/triage/kv_config-20261220T094013"
+    "raw_dir": "/root/.aifuzz/triage/kv_config-20261220T102345/raw",
+    "triage_dir": "/root/.aifuzz/triage/kv_config-20261220T102345"
   },
   "provenance": {
     "tools": {
@@ -121,7 +121,7 @@
       "sha": "unknown",
       "dirty": null
     },
-    "workdir": "/root/.aifuzz/triage/kv_config-20261220T094013",
+    "workdir": "/root/.aifuzz/triage/kv_config-20261220T102345",
     "sanitizer": "address",
     "binary_sha256": "ccd81856bc9e76d33757263c7ed8d078e2162b7ba2f398e33e7df366ccc8e521",
     "manifest_sha256": "dcc07bd15d4ea40b0334ab37704c8235df7828f28d8ab36e1b37e552c0b543de"
@@ -146,14 +146,14 @@
           "490aa3d22bd184ca"
         ],
         "artifacts": [
-          "/root/.aifuzz/work/targets/kv_config/artifacts-libfuzzer-address/crash-d67b0f182ff5508b4599ed324604efca1bcdc6ae"
+          "/root/.aifuzz/work/targets/kv_config/artifacts-libfuzzer-address/crash-ce0ddd60922adf5a3cc5a7c53b772e5fc01a250a"
         ],
         "top_frames": [
           "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
           "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
           "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
-          "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/root/.aifuzz/triage/kv_config-20261220T094013/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
-          "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/root/.aifuzz/triage/kv_config-20261220T094013/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
+          "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/root/.aifuzz/triage/kv_config-20261220T102345/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
+          "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/root/.aifuzz/triage/kv_config-20261220T102345/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
         ],
         "similarity_min": 1.0
       }

@@ -14,7 +14,7 @@
       "properties": {
         "schema": "aifuzz.regression.v1",
         "target": "kv_config",
-        "generated": "2026-12-20T09:40:17.456974+00:00",
+        "generated": "2026-12-20T10:23:48.114469+00:00",
         "ok": true,
         "clean": 2,
         "unique_crashes": 0,

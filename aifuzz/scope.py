@@ -480,7 +480,11 @@ def build_scope_map(manifest, scope, functions, limit=None, coverage_source="non
             "source_files_count": len(static_info.get("source_files", [])),
             "defined_functions": len(static_info.get("defined", set())),
             "reachable_functions": len(static_info.get("reachable", set())),
-            "unreachable_functions": len(static_info.get("unreachable", set())),
+            "unreachable_functions": len((static_info.get("unreachable") or set())
+                                         - set(static_mismatches)),
+            "raw_unreachable_functions": len(static_info.get("unreachable", set())),
+            "partial": bool(static_info.get("partial")),
+            "failed_files": list(static_info.get("failed_files") or []),
             "unresolved_calls": static_info.get("unresolved_calls", [])[:30],
             "unreachable_in_scope": [e["name"] for e in unreachable][:50],
             "dynamic_static_mismatches": static_mismatches[:50],
@@ -644,16 +648,33 @@ def _scope_cache_path(name):
 
 def _dir_fingerprint(path):
     path = Path(path)
+    if path.is_file():
+        try:
+            if path.stat().st_size <= 2_000_000:
+                return "file:" + sha256_file(path)
+            st = path.stat()
+            return "file:%d:%d" % (st.st_size, st.st_mtime_ns)
+        except OSError:
+            return "missing"
     if not path.is_dir():
         return "missing"
     h = []
-    for p in sorted(path.iterdir()):
-        if p.is_file():
-            try:
+    try:
+        items = sorted(path.rglob("*"))
+    except OSError:
+        items = []
+    for p in items:
+        if not p.is_file():
+            continue
+        try:
+            rel = str(p.relative_to(path)).replace("\\", "/")
+            if p.stat().st_size <= 2_000_000 and len(h) < 5000:
+                h.append("%s:%s" % (rel, sha256_file(p)))
+            else:
                 st = p.stat()
-                h.append("%s:%d:%d" % (p.name, st.st_size, st.st_mtime_ns))
-            except OSError:
-                continue
+                h.append("%s:%d:%d" % (rel, st.st_size, st.st_mtime_ns))
+        except OSError:
+            continue
     return sha256_file_text("\n".join(h))
 
 
@@ -680,7 +701,10 @@ def _scope_fingerprint(target_dir, manifest, scope, corpus_dir=None):
     else:
         seeds = manifest.get("fuzz", {}).get("seeds")
         if seeds:
-            parts.append("seeds:" + _dir_fingerprint(target_dir / seeds))
+            seeds_path = Path(seeds)
+            if not seeds_path.is_absolute():
+                seeds_path = target_dir / seeds_path
+            parts.append("seeds:" + _dir_fingerprint(seeds_path))
         gen = manifest.get("fuzz", {}).get("seed_gen")
         if gen and (target_dir / gen).is_file():
             parts.append("seedgen:" + sha256_file(target_dir / gen))
@@ -718,7 +742,10 @@ def generate_scope_map(target_name, workdir=None, refresh=False, limit=None,
     if err:
         warnings_extra.append("coverage collection failed: %s" % err)
         funcs = []
-    static_info = static_reach.analyze(target_dir, manifest, scope)
+    coverage_files = ({Path(f["file"]).name for f in funcs if f.get("file")}
+                      if funcs else None)
+    static_info = static_reach.analyze(target_dir, manifest, scope,
+                                       coverage_files=coverage_files)
     smap = build_scope_map(manifest, scope, funcs, limit=limit, coverage_source=source,
                            static_info=static_info)
     smap["warnings"].extend(warnings_extra)

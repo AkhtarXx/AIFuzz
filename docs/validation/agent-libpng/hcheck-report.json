@@ -1,8 +1,8 @@
 {
   "schema_version": 2,
   "aifuzz_version": "0.2.0",
-  "run_id": "20261220T094207Z-4c42829d",
-  "generated": "2026-12-20T09:42:07.781534+00:00",
+  "run_id": "20261220T102643Z-e96d0033",
+  "generated": "2026-12-20T10:26:43.077274+00:00",
   "host": {
     "platform": "Linux-6.6.159+-x86_64-with-glibc2.39",
     "machine": "x86_64"
@@ -188,7 +188,7 @@
               "early_crash": false
             },
             "speed": {
-              "exec_per_sec": 11798,
+              "exec_per_sec": 11892,
               "ok": true,
               "issue": null,
               "early_crash": false
@@ -207,7 +207,7 @@
             "rss_limit_mb": 2048,
             "malloc_limit_mb": 2048
           },
-          "binary": "/content/agent-libpng/hcheck/targets/libpng_llm/build-libfuzzer-address/fuzz_target",
+          "binary": "/root/.aifuzz/work/targets/libpng_llm/build-libfuzzer-address/fuzz_target",
           "status": "pass"
         }
       ],

@@ -61,6 +61,12 @@ def test_cli_report_renders_validator_report(tmp_path):
     assert r.returncode == 0
     md = out.read_text(encoding="utf-8")
     assert "AIFuzz Validator Report" in md and "kv_config" in md and "libfuzzer" in md
+    sarif_out = tmp_path / "report.sarif"
+    r2 = _run("report", "--input", str(p), "--sarif", str(sarif_out))
+    assert r2.returncode == 0, r2.stderr
+    doc = json.loads(sarif_out.read_text(encoding="utf-8"))
+    assert doc["version"] == "2.1.0"
+    assert doc["runs"][0]["results"][0]["ruleId"] == "aifuzz-validator"
 
 
 def test_cli_verify_invalid_claim_returns_nonzero(tmp_path):

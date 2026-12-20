@@ -153,6 +153,29 @@ def test_scope_fingerprint_changes_with_corpus_and_sources(tmp_path):
     assert sc._scope_fingerprint(td, MIN_MANIFEST, scope, corpus_dir=c1) != f1
 
 
+def test_scope_fingerprint_hashes_corpus_content_and_nested_files(tmp_path):
+    import os
+    td = tmp_path / "t"
+    td.mkdir()
+    (td / "manifest.yaml").write_text("name: t\n", encoding="utf-8")
+    (td / "fuzz_target.c").write_text("int x;\n", encoding="utf-8")
+    scope = _scope()
+    c = tmp_path / "corpus"
+    (c / "nested").mkdir(parents=True)
+    f = c / "nested" / "seed"
+    f.write_bytes(b"AAAA")
+    st = f.stat()
+    fp1 = sc._scope_fingerprint(td, MIN_MANIFEST, scope, corpus_dir=c)
+    # Same size and mtime, different content: fingerprint must still change.
+    f.write_bytes(b"BBBB")
+    os.utime(f, ns=(st.st_atime_ns, st.st_mtime_ns))
+    fp2 = sc._scope_fingerprint(td, MIN_MANIFEST, scope, corpus_dir=c)
+    assert fp1 != fp2
+    (c / "nested" / "seed2").write_bytes(b"CCCC")
+    fp3 = sc._scope_fingerprint(td, MIN_MANIFEST, scope, corpus_dir=c)
+    assert fp2 != fp3
+
+
 def test_build_scope_map_ranks_look_here_and_aggregates_do_not_look():
     s = _scope()
     funcs = [

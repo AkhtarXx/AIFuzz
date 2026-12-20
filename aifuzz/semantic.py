@@ -30,7 +30,7 @@ from pathlib import Path
 from . import validator as hc
 from .common import sha256_file
 
-SEM_CACHE_SCHEMA = 1
+SEM_CACHE_SCHEMA = 2
 _CALLEE_WRAPPERS = {
     "ImplicitCastExpr", "ParenExpr", "CStyleCastExpr", "ExprWithCleanups",
 }
@@ -180,12 +180,23 @@ def _callee_name(call):
         kind = node.get("kind")
         if kind == "DeclRefExpr":
             ref = node.get("referencedDecl")
-            if isinstance(ref, dict) and ref.get("kind") == "FunctionDecl":
+            if isinstance(ref, dict) and ref.get("kind") in ("FunctionDecl", "CXXMethodDecl"):
                 name = ref.get("name")
                 if isinstance(name, str) and name:
                     return name
             return None
-        if kind in _CALLEE_WRAPPERS:
+        if kind == "MemberExpr":
+            ref = node.get("referencedDecl")
+            if isinstance(ref, dict) and ref.get("kind") in ("FunctionDecl", "CXXMethodDecl"):
+                name = ref.get("name")
+                if isinstance(name, str) and name:
+                    return name
+            children = _inner(node)
+            if children:
+                node = children[0]
+                continue
+            return None
+        if kind in _CALLEE_WRAPPERS or kind in ("MemberExpr", "CXXMemberCallExpr"):
             children = _inner(node)
             if not children:
                 return None
@@ -195,7 +206,43 @@ def _callee_name(call):
     return None
 
 
-def _find_entry_params(ast):
+def _decl_ref_key(node):
+    ref = node.get("referencedDecl")
+    if isinstance(ref, dict):
+        rid = ref.get("id")
+        if isinstance(rid, str) and rid:
+            return "id:" + rid
+        name = ref.get("name")
+    else:
+        name = None
+    if not name:
+        name = node.get("name")
+    if isinstance(name, str) and name:
+        return "name:" + name
+    return None
+
+
+def _var_decl_key(node):
+    did = node.get("id")
+    if isinstance(did, str) and did:
+        return "id:" + did
+    name = node.get("name")
+    if isinstance(name, str) and name:
+        return "name:" + name
+    return None
+
+
+def _param_keys(fn_node):
+    keys = []
+    for ch in _inner(fn_node):
+        if isinstance(ch, dict) and ch.get("kind") == "ParmVarDecl":
+            k = _var_decl_key(ch)
+            if k:
+                keys.append(k)
+    return keys
+
+
+def _find_entry_param_keys(ast):
     best = None
     stack = [ast]
     while stack:
@@ -203,26 +250,23 @@ def _find_entry_params(ast):
         if not isinstance(node, dict):
             continue
         if node.get("kind") == "FunctionDecl" and node.get("name") == "LLVMFuzzerTestOneInput":
-            params = []
-            has_body = False
-            for ch in _inner(node):
-                if not isinstance(ch, dict):
-                    continue
-                k = ch.get("kind")
-                if k == "ParmVarDecl":
-                    nm = ch.get("name")
-                    if isinstance(nm, str) and nm:
-                        params.append(nm)
-                elif k == "CompoundStmt":
-                    has_body = True
-            if params:
+            keys = _param_keys(node)
+            has_body = any(isinstance(ch, dict) and ch.get("kind") == "CompoundStmt"
+                           for ch in _inner(node))
+            if keys:
                 if has_body:
-                    return params
+                    return keys
                 if best is None:
-                    best = params
+                    best = keys
         for ch in _inner(node):
             stack.append(ch)
     return best
+
+
+def _find_entry_params(ast):
+    """Backward-compatible helper returning entry parameter names."""
+    keys = _find_entry_param_keys(ast) or []
+    return [k.split(":", 1)[1] for k in keys if k.startswith("name:")]
 
 
 def _references_tainted(node, tainted):
@@ -233,11 +277,8 @@ def _references_tainted(node, tainted):
     if not isinstance(node, dict):
         return False
     if node.get("kind") == "DeclRefExpr":
-        ref = node.get("referencedDecl")
-        name = ref.get("name") if isinstance(ref, dict) else None
-        if not name:
-            name = node.get("name")
-        if name in tainted:
+        key = _decl_ref_key(node)
+        if key and key in tainted:
             return True
     for ch in _inner(node):
         if _references_tainted(ch, tainted):
@@ -249,12 +290,9 @@ def _first_declref_name(node):
     if not isinstance(node, dict):
         return None
     if node.get("kind") == "DeclRefExpr":
-        ref = node.get("referencedDecl")
-        name = ref.get("name") if isinstance(ref, dict) else None
-        if not name:
-            name = node.get("name")
-        if isinstance(name, str) and name:
-            return name
+        key = _decl_ref_key(node)
+        if key:
+            return key
     for ch in _inner(node):
         found = _first_declref_name(ch)
         if found:
@@ -263,6 +301,7 @@ def _first_declref_name(node):
 
 
 def _lhs_var_name(node):
+    """Return the declaration key of the base variable of an lvalue expression."""
     if not isinstance(node, dict):
         return None
     kind = node.get("kind")
@@ -270,11 +309,7 @@ def _lhs_var_name(node):
         children = _inner(node)
         return _lhs_var_name(children[0]) if children else None
     if kind == "DeclRefExpr":
-        ref = node.get("referencedDecl")
-        name = ref.get("name") if isinstance(ref, dict) else None
-        if not name:
-            name = node.get("name")
-        return name if isinstance(name, str) and name else None
+        return _decl_ref_key(node)
     if kind in ("MemberExpr", "ArraySubscriptExpr", "UnaryOperator"):
         children = _inner(node)
         if children:
@@ -283,6 +318,10 @@ def _lhs_var_name(node):
                 return base
         return None
     return _first_declref_name(node)
+
+
+_COPY_CALLS = {"memcpy", "memmove", "strcpy", "strncpy", "strcat", "strncat",
+               "sprintf", "snprintf"}
 
 
 def _compute_taint(body, seed):
@@ -294,24 +333,35 @@ def _compute_taint(body, seed):
             return
         kind = node.get("kind")
         if kind == "VarDecl":
-            name = node.get("name")
-            if isinstance(name, str) and name:
-                init_nodes = _inner(node)
-                if init_nodes:
-                    edges.append((name, init_nodes))
-        elif kind == "BinaryOperator" and node.get("opcode") == "=":
-            children = _inner(node)
-            if len(children) >= 2:
-                lhs = _lhs_var_name(children[0])
-                if lhs:
-                    edges.append((lhs, children[1:]))
+            key = _var_decl_key(node)
+            init_nodes = _inner(node)
+            if key and init_nodes:
+                edges.append((key, init_nodes))
+        elif kind == "BinaryOperator":
+            op = node.get("opcode") or ""
+            if op == "=" or op.endswith("=") and op not in ("==", "!=", "<=", ">="):
+                children = _inner(node)
+                if len(children) >= 2:
+                    lhs = _lhs_var_name(children[0])
+                    if lhs:
+                        edges.append((lhs, children[1:]))
+        elif kind == "CallExpr":
+            name = _callee_name(node)
+            if name in _COPY_CALLS:
+                args = _inner(node)[1:]
+                if len(args) >= 2:
+                    dst = _lhs_var_name(args[0])
+                    if dst:
+                        edges.append((dst, args[1:]))
         for ch in _inner(node):
             visit(ch)
 
     visit(body)
     changed = True
-    while changed:
+    guard = 0
+    while changed and guard < 200:
         changed = False
+        guard += 1
         for lhs, exprs in edges:
             if lhs in tainted:
                 continue
@@ -327,13 +377,13 @@ def _collect_function_defs(ast):
     def visit(node):
         if not isinstance(node, dict):
             return
-        if node.get("kind") == "FunctionDecl":
+        if node.get("kind") in ("FunctionDecl", "CXXMethodDecl"):
             body = None
             for ch in _inner(node):
                 if isinstance(ch, dict) and ch.get("kind") == "CompoundStmt":
                     body = ch
                     break
-            if body is not None:
+            if body is not None and isinstance(node.get("name"), str) and node.get("name"):
                 funcs.append((node, body))
                 return
         for ch in _inner(node):
@@ -343,50 +393,137 @@ def _collect_function_defs(ast):
     return funcs
 
 
+_UNWRAP_FOR_RETURN = {"ParenExpr", "ImplicitCastExpr", "ExprWithCleanups",
+                      "ConstantExpr", "MaterializeTemporaryExpr"}
+
+
+def _is_return_used(node, ancestors):
+    """Classify whether a CallExpr's return value is used/checked (heuristic).
+
+    Explicitly treats bare statements, unbraced control bodies, ``(void)`` casts
+    and comma-expression LHS as ignored.
+    """
+    for parent, idx in reversed(ancestors):
+        if not isinstance(parent, dict):
+            return True
+        pkind = parent.get("kind")
+        if pkind == "CStyleCastExpr":
+            t = parent.get("type")
+            qt = t.get("qualType") if isinstance(t, dict) else ""
+            return not (isinstance(qt, str) and qt.strip().startswith("void"))
+        if pkind in _UNWRAP_FOR_RETURN:
+            continue
+        if pkind == "BinaryOperator":
+            if parent.get("opcode") == ",":
+                if idx == 0:
+                    return False  # comma LHS value is discarded
+                continue
+            continue
+        if pkind in ("UnaryOperator", "ConditionalOperator",
+                     "ArraySubscriptExpr", "MemberExpr"):
+            continue
+        if pkind in ("CallExpr", "CXXMemberCallExpr", "VarDecl", "ReturnStmt"):
+            return True
+        if pkind == "CompoundStmt":
+            return False
+        children = _inner(parent)
+        if pkind == "IfStmt":
+            return idx == 0  # condition used; then/else statement bodies ignored
+        if pkind == "WhileStmt":
+            return idx == 0
+        if pkind == "ForStmt":
+            return idx != len(children) - 1
+        if pkind == "SwitchStmt":
+            return idx == 0
+        if pkind == "DoStmt":
+            return idx == len(children) - 1
+        if pkind in ("LabelStmt", "CaseStmt", "DefaultStmt"):
+            return idx != len(children) - 1
+        return True
+    return False
+
+
 def _extract_calls_from_body(body, tainted, calls):
-    def walk(node, parent_kind):
+    def walk(node, ancestors):
         if not isinstance(node, dict):
             return
         kind = node.get("kind")
-        if kind == "CallExpr":
+        if kind in ("CallExpr", "CXXMemberCallExpr"):
             name = _callee_name(node)
             if name:
                 args = _inner(node)[1:]
                 input_derived = _references_tainted(args, tainted)
-                return_used = parent_kind != "CompoundStmt"
                 calls.append({
                     "function": name,
                     "line": _loc_line(node),
                     "input_derived": bool(input_derived),
-                    "return_used": bool(return_used),
+                    "return_used": bool(_is_return_used(node, ancestors)),
                 })
         for ch in _inner(node):
-            walk(ch, kind)
+            walk(ch, ancestors + [(node, _inner(node).index(ch))])
 
-    walk(body, None)
+    walk(body, [])
 
 
 def extract_calls(ast):
-    """Extract direct FunctionDecl call sites from a clang AST JSON object."""
+    """Extract call sites from a clang AST JSON object (interprocedural taint)."""
     calls = []
     if not isinstance(ast, dict):
         return calls
-    entry_params = _find_entry_params(ast)
-    entry_found = bool(entry_params)
-    default_params = set(entry_params) if entry_params else {"data", "size"}
+    entry_keys = _find_entry_param_keys(ast)
+    entry_found = bool(entry_keys)
+    default_keys = set(entry_keys) if entry_keys else {"name:data", "name:size"}
     funcs = _collect_function_defs(ast)
-    if funcs:
-        for fn_node, body in funcs:
-            fn_name = fn_node.get("name")
-            if fn_name == "LLVMFuzzerTestOneInput" or not entry_found:
-                seed = set(default_params)
-            else:
-                seed = set()
-            tainted = _compute_taint(body, seed)
-            _extract_calls_from_body(body, tainted, calls)
-    else:
-        tainted = set(default_params) if not entry_found else set()
+    if not funcs:
+        tainted = set(default_keys) if not entry_found else set()
         _extract_calls_from_body(ast, tainted, calls)
+        return calls
+    func_map = {}
+    for fn_node, body in funcs:
+        name = fn_node.get("name")
+        func_map.setdefault(name, []).append((fn_node, body))
+    tainted_by_func = {}
+    for name, items in func_map.items():
+        tainted_by_func[name] = set()
+    if entry_found:
+        for fn_node, body in func_map.get("LLVMFuzzerTestOneInput", []):
+            tainted_by_func["LLVMFuzzerTestOneInput"] |= set(entry_keys)
+    else:
+        for name in func_map:
+            tainted_by_func[name] = set(default_keys)
+    # Interprocedural fixed point: propagate taint through harness helper calls.
+    changed = True
+    guard = 0
+    while changed and guard < 50:
+        changed = False
+        guard += 1
+        for name, items in func_map.items():
+            for fn_node, body in items:
+                local = _compute_taint(body, tainted_by_func[name])
+                tainted_by_func[name] = local
+                # direct AST walk for propagation
+                def propagate(node, tainted):
+                    nonlocal changed
+                    if not isinstance(node, dict):
+                        return
+                    if node.get("kind") in ("CallExpr", "CXXMemberCallExpr"):
+                        callee = _callee_name(node)
+                        if callee in func_map:
+                            args = _inner(node)[1:]
+                            for target_fn, target_body in func_map[callee]:
+                                params = _param_keys(target_fn)
+                                for i, pk in enumerate(params):
+                                    if i < len(args) and _references_tainted(args[i], tainted):
+                                        if pk not in tainted_by_func[callee]:
+                                            tainted_by_func[callee].add(pk)
+                                            changed = True
+                    for ch in _inner(node):
+                        propagate(ch, tainted)
+                propagate(body, local)
+    for fn_node, body in funcs:
+        name = fn_node.get("name")
+        local = _compute_taint(body, tainted_by_func.get(name, set()))
+        _extract_calls_from_body(body, local, calls)
     return calls
 
 
@@ -541,17 +678,20 @@ def analyze_harness_usage(target_dir, manifest, cache_dir=None):
         sources = manifest.get("sources") if isinstance(manifest.get("sources"), list) else []
         all_calls = []
         parsed_any = False
+        failed_any = False
         for src in sources:
             if not isinstance(src, str) or not src.strip():
                 continue
             src_path = target_dir / src
             if not src_path.is_file():
                 warnings.append("harness source missing: %s" % src)
+                failed_any = True
                 continue
             try:
                 file_sha = sha256_file(src_path)
             except OSError as e:
                 warnings.append("cannot read harness source %s: %s" % (src, e))
+                failed_any = True
                 continue
             cache_path = cache_root / ("sem-%s.json" % _cache_key(
                 file_sha, flags, clang_ver))
@@ -560,11 +700,13 @@ def analyze_harness_usage(target_dir, manifest, cache_dir=None):
                 ast, err = _clang_ast(cc, src_path, flags)
                 if ast is None:
                     warnings.append("clang AST parse failed for %s: %s" % (src, err))
+                    failed_any = True
                     continue
                 try:
                     calls = extract_calls(ast)
                 except Exception as e:  # noqa: BLE001
                     warnings.append("AST analysis failed for %s: %s" % (src, e))
+                    failed_any = True
                     continue
                 _save_cache(cache_path, calls)
             parsed_any = True
@@ -572,8 +714,11 @@ def analyze_harness_usage(target_dir, manifest, cache_dir=None):
                 item = dict(c)
                 item["file"] = src
                 all_calls.append(item)
-        if not parsed_any:
-            warnings.append("no harness source could be parsed with clang AST dump")
+        if not parsed_any or failed_any:
+            if not parsed_any:
+                warnings.append("no harness source could be parsed with clang AST dump")
+            else:
+                warnings.append("semantic audit incomplete: at least one harness source failed to parse")
             return {
                 "available": False,
                 "method": "clang-ast",

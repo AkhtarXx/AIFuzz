@@ -8,14 +8,19 @@ isolation should require the bwrap backend.
 
 On non-Linux platforms (including win32) the sandbox is reported unavailable
 and ``wrap_command`` returns the original command unless ``require=True``.
+
+Limitations: bwrap's ``--ro-bind / /`` still exposes the host filesystem
+read-only, including ``$HOME`` and environment variables; it is not a secret
+isolation boundary. Use a hardened container/VM for untrusted code or secrets.
 """
 from __future__ import annotations
 
 import shutil
 import subprocess
 import sys
+from pathlib import Path
 
-_PROBE_CACHE: dict[str, dict] = {}
+_PROBE_CACHE: dict = {}
 
 
 def detect():
@@ -83,17 +88,27 @@ def build_wrapped_command(cmd, workdir=None, network=False, backend=None):
     raise ValueError("unknown sandbox backend: %r" % (backend,))
 
 
-def probe(backend=None, timeout=10):
+def probe(backend=None, timeout=10, workdir=None):
     """Run a trivial command under the sandbox wrapper and cache the result.
 
-    Returns ``{"ok": bool, "backend": str|None, "detail": str}``. On failure the
-    detail carries the stderr tail (or the launch/timeout error).
+    The cache key includes both backend and resolved workdir, because bwrap
+    bind-mounts/chdirs into the workdir and a probe without it can succeed while
+    a probe with an unusable workdir fails. Returns
+    ``{"ok": bool, "backend": str|None, "detail": str}``.
     """
     resolved = backend or detect().get("backend") or "bwrap"
-    cached = _PROBE_CACHE.get(resolved)
+    wd = None
+    if workdir:
+        try:
+            wd = str(Path(workdir).resolve())
+        except (OSError, ValueError):
+            wd = str(workdir)
+    cache_key = (resolved, wd)
+    cached = _PROBE_CACHE.get(cache_key)
     if cached is not None:
         return dict(cached)
-    cmd = build_wrapped_command([sys.executable, "-c", "print(1)"], backend=resolved)
+    cmd = build_wrapped_command([sys.executable, "-c", "print(1)"],
+                                workdir=wd, backend=resolved)
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
     except FileNotFoundError as e:
@@ -112,7 +127,7 @@ def probe(backend=None, timeout=10):
             tail = ((r.stderr or "") or (r.stdout or "")).strip()[-500:]
             result = {"ok": False, "backend": resolved,
                       "detail": tail or ("wrapper exited with code %s" % r.returncode)}
-    _PROBE_CACHE[resolved] = result
+    _PROBE_CACHE[cache_key] = result
     return dict(result)
 
 
@@ -123,7 +138,7 @@ def wrap_command(cmd, workdir=None, network=False, require=False):
     ``require`` is True, raises RuntimeError; otherwise returns the original
     command with the probe ``info`` dict.
     """
-    info = probe()
+    info = probe(workdir=workdir)
     if not info.get("ok"):
         if require:
             raise RuntimeError("process sandbox unavailable: %s"

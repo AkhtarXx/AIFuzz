@@ -125,8 +125,10 @@ def test_verify_fix_differential_l5(kv_crash, tmp_path):
         "     buf[i] = (char)(i & 0xff);\n"
         "   }\n"
         " }\n", encoding="utf-8")
-    claim = _claim(kv_crash, type="fix", fix_patch=str(patch))
-    verdict = vf.verify_claim_data(claim, opts=vf.VerifyOptions(workdir=str(tmp_path), replays=3))
+    # Relative fix_patch path resolved against base_dir (not the patched cwd).
+    claim = _claim(kv_crash, type="fix", fix_patch="fix.patch")
+    verdict = vf.verify_claim_data(claim, base_dir=str(tmp_path),
+                                   opts=vf.VerifyOptions(workdir=str(tmp_path), replays=3))
     assert verdict["status"] == "verified", verdict.get("reasons")
     assert verdict["verification_level"] == "L5"
     assert verdict["observed"]["fix_differential"]["ok"] is True
@@ -139,10 +141,36 @@ def test_verify_fix_differential_l5(kv_crash, tmp_path):
         " #include <stdint.h>\n"
         " #include <stddef.h>\n"
         " #include <stdlib.h>\n", encoding="utf-8")
-    claim2 = _claim(kv_crash, type="fix", fix_patch=str(bad))
-    verdict2 = vf.verify_claim_data(claim2, opts=vf.VerifyOptions(workdir=str(tmp_path), replays=3))
+    claim2 = _claim(kv_crash, type="fix", fix_patch="bad.patch")
+    verdict2 = vf.verify_claim_data(claim2, base_dir=str(tmp_path),
+                                    opts=vf.VerifyOptions(workdir=str(tmp_path), replays=3))
     assert verdict2["status"] == "rejected"
     assert any("still crashes" in r for r in verdict2["reasons"])
+    # C1 regression: old/new mismatch cannot smuggle out-of-scope manifest edits
+    # or deletions into L5.
+    evil = tmp_path / "evil.patch"
+    evil.write_text(
+        "--- a/manifest.yaml\n"
+        "+++ b/fuzz_target.c\n"
+        "@@ -1,2 +1,2 @@\n"
+        "-name: kv_config\n"
+        "+name: kv_config\n", encoding="utf-8")
+    claim3 = _claim(kv_crash, type="fix", fix_patch="evil.patch")
+    verdict3 = vf.verify_claim_data(claim3, base_dir=str(tmp_path),
+                                    opts=vf.VerifyOptions(workdir=str(tmp_path), replays=3))
+    assert verdict3["status"] == "rejected"
+    assert any("fix_patch scope check failed" in r for r in verdict3["reasons"])
+    deletion = tmp_path / "delete.patch"
+    deletion.write_text(
+        "--- a/manifest.yaml\n"
+        "+++ /dev/null\n"
+        "@@ -1,2 +0,0 @@\n"
+        "-name: kv_config\n", encoding="utf-8")
+    claim4 = _claim(kv_crash, type="fix", fix_patch="delete.patch")
+    verdict4 = vf.verify_claim_data(claim4, base_dir=str(tmp_path),
+                                    opts=vf.VerifyOptions(workdir=str(tmp_path), replays=3))
+    assert verdict4["status"] == "rejected"
+    assert any("fix_patch scope check failed" in r for r in verdict4["reasons"])
 
 
 def test_verify_rejects_out_of_scope_crash(kv_crash, tmp_path):

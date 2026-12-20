@@ -173,11 +173,13 @@ def test_clang_ast_integration_and_cache(tmp_path, monkeypatch):
     real_cmd = hc.run_cmd
 
     def counting_gate(cmd, *a, **kw):
-        counts["clang"] += 1
+        if any(str(x) == "-ast-dump=json" for x in cmd):
+            counts["clang"] += 1
         return real_gate(cmd, *a, **kw)
 
     def counting_cmd(cmd, *a, **kw):
-        counts["clang"] += 1
+        if any(str(x) == "-ast-dump=json" for x in cmd):
+            counts["clang"] += 1
         return real_cmd(cmd, *a, **kw)
 
     monkeypatch.setattr(hc, "run_gate", counting_gate)
@@ -203,6 +205,97 @@ def test_clang_ast_integration_and_cache(tmp_path, monkeypatch):
     assert info2["unreachable"] == info["unreachable"]
     assert counts["clang"] == 0  # served entirely from the AST cache
     assert cache_files[0].stat().st_mtime_ns == mtime
+
+
+def test_ast_includes_project_header_dispatch_and_inline_callers():
+    hdr = "/tmp/proj/hdr.h"
+    src = "/tmp/proj/sample.c"
+    ast = {
+        "kind": "TranslationUnitDecl",
+        "inner": [
+            # System header function remains excluded.
+            {"kind": "FunctionDecl", "name": "sys_fn",
+             "loc": {"file": "/usr/include/sys.h", "line": 1},
+             "inner": [{"kind": "CompoundStmt", "inner": []}]},
+            # Project header dispatch table references a source callback.
+            {"kind": "VarDecl", "name": "hdr_table", "loc": {"file": hdr, "line": 2},
+             "inner": [{"kind": "InitListExpr", "inner": [
+                 {"kind": "ImplicitCastExpr", "castKind": "FunctionToPointerDecay",
+                  "inner": [_decl_ref("FunctionDecl", "cb_from_header_table")]}]}]},
+            # Project header inline caller calls a source function.
+            {"kind": "FunctionDecl", "name": "hdr_caller", "loc": {"file": hdr, "line": 3},
+             "inner": [{"kind": "CompoundStmt", "inner": [
+                 _call(_decl_ref("FunctionDecl", "called_from_hdr_inline"))]}]},
+            {"kind": "FunctionDecl", "name": "cb_from_header_table",
+             "loc": {"file": src, "line": 4},
+             "inner": [{"kind": "CompoundStmt", "inner": []}]},
+            {"kind": "FunctionDecl", "name": "called_from_hdr_inline",
+             "loc": {"file": src, "line": 5},
+             "inner": [{"kind": "CompoundStmt", "inner": []}]},
+            {"kind": "FunctionDecl", "name": "entry", "loc": {"file": src, "line": 6},
+             "inner": [{"kind": "CompoundStmt", "inner": [
+                 _call(_decl_ref("FunctionDecl", "hdr_caller"))]}]},
+        ],
+    }
+    parsed = static_ast.parse_ast_json(ast, src, project_files=[src, hdr])
+    funcs = {f["name"] for f in parsed["functions"]}
+    assert "hdr_caller" in funcs and "sys_fn" not in funcs
+    assert "cb_from_header_table" in parsed["global_refs"]
+    info = static_ast._aggregate([(Path(src), parsed)], ["entry"], [], [Path(src)])
+    assert {"entry", "hdr_caller", "called_from_hdr_inline",
+            "cb_from_header_table"} <= info["reachable"]
+    assert "sys_fn" not in info["defined"]
+    assert info["defined_files"]["hdr_caller"] == {"hdr.h"}
+    assert info["defined_files"]["called_from_hdr_inline"] == {"sample.c"}
+    assert sr.lookup(info, "hdr_caller", file="hdr.h") is True
+    assert sr.lookup(info, "hdr_caller", file="other.c") is None
+
+
+def test_ast_partial_failure_is_conservative_and_auto_falls_back(tmp_path, monkeypatch):
+    parsed = {
+        "functions": [{"name": "entry", "line": 1, "calls": [], "refs": []},
+                      {"name": "dead", "line": 2, "calls": [], "refs": []}],
+        "global_refs": [],
+    }
+    info = static_ast._aggregate([(Path("a.c"), parsed)], ["entry"], [],
+                                 [Path("a.c")], failed_files=["b.c"])
+    assert info["available"] is True and info["partial"] is True
+    assert info["failed_files"] == ["b.c"]
+    assert sr.lookup(info, "entry") is True
+    assert sr.lookup(info, "dead") is None  # unknown, not a false "unreachable"
+
+    (tmp_path / "a.c").write_text(C_SOURCE, encoding="utf-8")
+    monkeypatch.setattr(shutil, "which", lambda name: "/usr/bin/clang" if name == "clang" else None)
+    monkeypatch.setattr(static_ast, "analyze_ast", lambda *a, **k: {
+        "available": True, "partial": True, "failed_files": ["b.c"],
+        "method": "clang-ast", "reachable": {"LLVMFuzzerTestOneInput"},
+        "unreachable": {"leaf"}, "defined": {"LLVMFuzzerTestOneInput", "leaf"},
+        "defined_files": {}, "source_files": ["a.c"], "functions": [],
+        "unresolved_calls": [], "warnings": [], "entry_functions": [],
+    })
+    out = sr.analyze(tmp_path, MIN_MANIFEST, _scope(static={"engine": "auto"}))
+    assert out["method"] == "heuristic-callgraph"
+    assert any("partial parse" in w for w in out["warnings"])
+
+
+def test_ast_cache_version_and_corrupt_line_guards(tmp_path):
+    key = "k1"
+    path = tmp_path / ("ast-%s.json" % key)
+    good = {"version": 999, "key": key, "functions": [], "global_refs": []}
+    path.write_text(__import__("json").dumps(good), encoding="utf-8")
+    assert static_ast._load_cache(path, key) is None
+    good["version"] = static_ast.CACHE_VERSION
+    good["functions"] = [{"name": "f", "line": "not-a-number",
+                          "calls": [], "refs": []}]
+    path.write_text(__import__("json").dumps(good), encoding="utf-8")
+    loaded = static_ast._load_cache(path, key)
+    assert loaded is not None and loaded["functions"][0]["line"] == 0
+    ast = {"kind": "TranslationUnitDecl", "inner": [
+        {"kind": "FunctionDecl", "name": "f",
+         "loc": {"file": "/tmp/x.c", "line": "bad"},
+         "inner": [{"kind": "CompoundStmt", "inner": []}]}]}
+    parsed = static_ast.parse_ast_json(ast, "/tmp/x.c")
+    assert parsed["functions"][0]["line"] == 0
 
 
 def test_scope_static_engine_validation():

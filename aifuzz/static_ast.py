@@ -26,7 +26,7 @@ from pathlib import Path
 from . import validator as hc
 
 CLANG_TIMEOUT = 90
-CACHE_VERSION = 1
+CACHE_VERSION = 3
 _VERSION_CACHE = {}
 
 
@@ -44,6 +44,15 @@ def _same_file(a, b):
         return str(a) == str(b)
 
 
+def _safe_int(value, default=0):
+    try:
+        if isinstance(value, bool):
+            return default
+        return int(value)
+    except (TypeError, ValueError):
+        return default
+
+
 def _read_loc(d, ctx):
     """Extract explicit (file, line) from a clang JSON location object."""
     if not isinstance(d, dict):
@@ -57,7 +66,7 @@ def _read_loc(d, ctx):
                 ctx["file"] = f
             return f, line
     f = d.get("file")
-    line = int(d.get("line") or 0)
+    line = _safe_int(d.get("line") or 0, 0)
     if f:
         ctx["file"] = f
     return f, line
@@ -112,14 +121,42 @@ def _callee_name(node):
     return None
 
 
-def parse_ast_json(ast_data, source_path):
+def _project_file_set(project_files, source_path):
+    out = set()
+    for p in list(project_files or []) + [source_path]:
+        if not p:
+            continue
+        s = str(p)
+        out.add(os.path.normcase(os.path.abspath(s)))
+        try:
+            out.add(os.path.normcase(os.path.realpath(s)))
+        except OSError:
+            pass
+    return out
+
+
+def _in_project(node_file, project_set):
+    if not node_file:
+        return True
+    try:
+        cand = {os.path.normcase(os.path.abspath(str(node_file)))}
+        cand.add(os.path.normcase(os.path.realpath(str(node_file))))
+    except (OSError, ValueError):
+        cand = {str(node_file)}
+    return bool(cand & project_set)
+
+
+def parse_ast_json(ast_data, source_path, project_files=None):
     """Walk a clang AST JSON dump and return the per-file function graph.
 
-    Result: ``{"functions": [{"name", "line", "calls", "refs"}], "global_refs": [...]}``
+    Result: ``{"functions": [{"name", "line", "file", "calls", "refs"}], "global_refs": [...]}``
     where ``calls`` are direct CallExpr targets, ``refs`` are all FunctionDecl
     references inside the body (including calls and function-pointer uses), and
     ``global_refs`` are FunctionDecl references outside function bodies
-    (file-scope dispatch tables / initializers).
+    (file-scope dispatch tables / initializers). Functions and global references
+    from project headers (``project_files``) are included so header inline
+    callers and header dispatch tables contribute edges; system-header
+    declarations are ignored.
     """
     if isinstance(ast_data, list):
         roots = ast_data
@@ -128,6 +165,7 @@ def parse_ast_json(ast_data, source_path):
     else:
         raise ValueError("unexpected clang AST JSON root")
     source_path = str(source_path)
+    project_set = _project_file_set(project_files, source_path)
     ctx = {"file": source_path}
     functions = []
     global_refs = set()
@@ -138,7 +176,7 @@ def parse_ast_json(ast_data, source_path):
         kind = node.get("kind")
         node_file, line = _loc_info(node, ctx)
 
-        if kind == "FunctionDecl":
+        if kind in ("FunctionDecl", "CXXMethodDecl"):
             fname = node.get("name")
             inner = node.get("inner") or []
             has_body = any(isinstance(ch, dict) and ch.get("kind") == "CompoundStmt"
@@ -147,9 +185,10 @@ def parse_ast_json(ast_data, source_path):
                 return
             if node.get("isImplicit"):
                 return
-            if node_file and not _same_file(node_file, source_path):
+            if node_file and not _in_project(node_file, project_set):
                 return
-            rec = {"name": fname, "line": int(line or 0),
+            rec = {"name": fname, "line": _safe_int(line, 0),
+                   "file": Path(str(node_file or source_path).replace("\\", "/")).name,
                    "calls": set(), "refs": set()}
             functions.append(rec)
             for ch in inner:
@@ -157,9 +196,10 @@ def parse_ast_json(ast_data, source_path):
                     walk(ch, rec)
             return
 
-        # Skip file-scope declarations that come from included headers so their
-        # initializers do not pollute this file's dispatch-table references.
-        if current is None and node_file and not _same_file(node_file, source_path):
+        # Skip file-scope declarations from system headers so their initializers
+        # do not pollute this file's dispatch-table references. Project headers
+        # ARE included (header dispatch tables/inline functions).
+        if current is None and node_file and not _in_project(node_file, project_set):
             return
 
         refname = _referenced_function(node)
@@ -188,6 +228,7 @@ def parse_ast_json(ast_data, source_path):
         out_funcs.append({
             "name": rec["name"],
             "line": int(rec["line"] or 0),
+            "file": rec.get("file", ""),
             "calls": sorted(rec["calls"]),
             "refs": sorted(rec["refs"]),
         })
@@ -231,27 +272,32 @@ def _load_cache(path, key):
         obj = json.loads(path.read_text(encoding="utf-8"))
     except Exception:  # noqa: BLE001
         return None
-    if not isinstance(obj, dict) or obj.get("key") != key:
+    if (not isinstance(obj, dict) or obj.get("key") != key
+            or obj.get("version") != CACHE_VERSION):
         return None
     funcs = obj.get("functions")
     grefs = obj.get("global_refs")
     if not isinstance(funcs, list) or not isinstance(grefs, list):
         return None
     clean_funcs = []
-    for fn in funcs:
-        if not isinstance(fn, dict) or not isinstance(fn.get("name"), str):
-            return None
-        calls = fn.get("calls") or []
-        refs = fn.get("refs") or []
-        if not isinstance(calls, list) or not isinstance(refs, list):
-            return None
-        clean_funcs.append({
-            "name": fn["name"],
-            "line": int(fn.get("line") or 0),
-            "calls": [str(x) for x in calls if isinstance(x, str)],
-            "refs": [str(x) for x in refs if isinstance(x, str)],
-        })
-    clean_grefs = [str(x) for x in grefs if isinstance(x, str)]
+    try:
+        for fn in funcs:
+            if not isinstance(fn, dict) or not isinstance(fn.get("name"), str):
+                return None
+            calls = fn.get("calls") or []
+            refs = fn.get("refs") or []
+            if not isinstance(calls, list) or not isinstance(refs, list):
+                return None
+            clean_funcs.append({
+                "name": fn["name"],
+                "line": _safe_int(fn.get("line") or 0, 0),
+                "file": fn.get("file") if isinstance(fn.get("file"), str) else "",
+                "calls": [str(x) for x in calls if isinstance(x, str)],
+                "refs": [str(x) for x in refs if isinstance(x, str)],
+            })
+        clean_grefs = [str(x) for x in grefs if isinstance(x, str)]
+    except Exception:  # noqa: BLE001
+        return None
     return {"functions": clean_funcs, "global_refs": clean_grefs}
 
 
@@ -284,10 +330,13 @@ def _unavailable(entries, files, warnings):
         "functions": [],
         "unresolved_calls": [],
         "warnings": warnings,
+        "partial": False,
+        "failed_files": [],
     }
 
 
-def _aggregate(per_file, entries, warnings, source_files):
+def _aggregate(per_file, entries, warnings, source_files, failed_files=None):
+    failed_files = list(failed_files or [])
     defined = set()
     defined_files = {}
     functions_out = []
@@ -299,7 +348,7 @@ def _aggregate(per_file, entries, warnings, source_files):
         for fn in parsed.get("functions") or []:
             name = fn["name"]
             defined.add(name)
-            defined_files.setdefault(name, set()).add(base)
+            defined_files.setdefault(name, set()).add(fn.get("file") or base)
 
     for path, parsed in per_file:
         global_refs = set(parsed.get("global_refs") or [])
@@ -351,15 +400,66 @@ def _aggregate(per_file, entries, warnings, source_files):
         "functions": functions_out,
         "unresolved_calls": sorted(unresolved)[:100],
         "warnings": warnings,
+        "partial": bool(failed_files),
+        "failed_files": failed_files,
     }
 
 
-def analyze_ast(target_dir, manifest, scope, files, entries, cache_dir=None):
+def _deps_files(clang_bin, target_dir, f, flags):
+    """Return project dependency files reported by `clang -MM` for one TU."""
+    cmd = ([clang_bin, "-MM", "-w", "-fsyntax-only",
+            "-I" + str(target_dir), "-I" + str(f.parent)]
+           + list(flags) + [str(f)])
+    try:
+        r = hc.run_gate(cmd, timeout=30)
+    except Exception:  # noqa: BLE001
+        return []
+    if r.returncode != 0:
+        return []
+    text = (r.stdout or "").replace("\\\n", " ")
+    if ":" not in text:
+        return []
+    deps = text.split(":", 1)[1].split()
+    out = []
+    for dep in deps:
+        p = Path(dep)
+        try:
+            if p.is_file():
+                out.append(p.resolve())
+        except OSError:
+            continue
+    return sorted(set(out), key=str)
+
+
+def _deps_hash(dep_files):
+    """Hash dependency file contents (source + transitive project headers)."""
+    h = hashlib.sha256()
+    for p in sorted(set(dep_files or []), key=str):
+        try:
+            h.update(str(p).encode("utf-8", "replace"))
+            h.update(b"\0")
+            if p.stat().st_size <= 2_000_000:
+                with open(p, "rb") as fh:
+                    h.update(fh.read())
+            else:
+                h.update(b"large")
+            h.update(b"\0")
+        except OSError:
+            continue
+    return h.hexdigest()
+
+
+def analyze_ast(target_dir, manifest, scope, files, entries, cache_dir=None,
+                coverage_files=None):
     """Build static reachability from clang AST JSON dumps.
 
     Returns a dict with the same schema as ``static_reach.analyze`` (method
-    ``clang-ast``).  Any per-file failure/timeout marks the result unavailable
-    and records a warning; failed parses are never cached.
+    ``clang-ast``). Per-file failures/timeouts set ``partial: True`` and list
+    ``failed_files`` (failed parses are never cached); ``static_reach.analyze`` in
+    ``auto`` mode falls back to the heuristic on partial results, while explicit
+    ``clang-ast`` keeps the partial graph and reports non-reached names as unknown.
+    TUs with no coverage functions (when ``coverage_files`` is provided) and not
+    declared manifest sources are skipped with a warning; their functions stay unknown.
     """
     warnings = []
     entries = list(entries or [])
@@ -380,6 +480,9 @@ def analyze_ast(target_dir, manifest, scope, files, entries, cache_dir=None):
     active_files = []
     header_sig_parts = []
     tu_exts = {".c", ".cc", ".cpp", ".cxx"}
+    manifest_src_names = {Path(s).name for s in (manifest.get("sources") or []) if isinstance(s, str)}
+    cov_names = set(coverage_files or []) if coverage_files else None
+    skipped_no_coverage = []
     for f in files:
         try:
             size = f.stat().st_size
@@ -400,7 +503,16 @@ def analyze_ast(target_dir, manifest, scope, files, entries, cache_dir=None):
         if size > max_bytes:
             warnings.append("skipped large source file: %s" % f.name)
             continue
+        if cov_names is not None and f.name not in cov_names and f.name not in manifest_src_names:
+            # A TU that contributes no instrumented/coverage functions and is not
+            # a harness source (e.g. compiler helper files) cannot contain code
+            # reachable in this binary; skipping avoids spurious parse failures.
+            skipped_no_coverage.append(f.name)
+            continue
         active_files.append(f)
+    if skipped_no_coverage:
+        warnings.append("skipped %d TU(s) with no coverage functions: %s"
+                        % (len(skipped_no_coverage), ", ".join(sorted(skipped_no_coverage)[:8])))
 
     if not active_files:
         if files:
@@ -414,15 +526,26 @@ def analyze_ast(target_dir, manifest, scope, files, entries, cache_dir=None):
     if header_sig_parts:
         cache_flags.append("header-sig:" + hashlib.sha256(
             "|".join(sorted(header_sig_parts)).encode("utf-8", "replace")).hexdigest())
+    project_files = [str(f) for f in files]
 
     per_file = []
+    failed_files = []
     for f in active_files:
         try:
             data = f.read_bytes()
         except OSError as e:
             warnings.append("cannot read source file %s: %s" % (f.name, e))
+            failed_files.append(f.name)
             continue
-        key = _cache_key(data, clang_version, cache_flags)
+        file_cache_flags = list(cache_flags) + [
+            "source:" + str(f.resolve()),
+            "target:" + str(Path(target_dir).resolve()),
+            "include:" + str(f.parent.resolve()),
+        ]
+        dep_files = _deps_files(clang_bin, target_dir, f, flags)
+        if dep_files:
+            file_cache_flags.append("deps:" + _deps_hash(dep_files))
+        key = _cache_key(data, clang_version, file_cache_flags)
         cache_path = cache_root / ("ast-%s.json" % key)
         cached = _load_cache(cache_path, key)
         if cached is not None:
@@ -435,27 +558,34 @@ def analyze_ast(target_dir, manifest, scope, files, entries, cache_dir=None):
             r = hc.run_gate(cmd, timeout=CLANG_TIMEOUT)
         except Exception as e:  # noqa: BLE001
             warnings.append("clang AST invocation failed for %s: %s" % (f.name, e))
+            failed_files.append(f.name)
             continue
         stderr = r.stderr or ""
         if r.returncode == -124 or "AIFUZZ-TIMEOUT" in stderr:
             warnings.append("clang AST timed out for %s after %ss"
                             % (f.name, CLANG_TIMEOUT))
+            failed_files.append(f.name)
             continue
         if r.returncode != 0:
             lines = [ln.strip() for ln in stderr.splitlines() if ln.strip()]
             tail = lines[-1] if lines else "exit code %s" % r.returncode
             warnings.append("clang AST failed for %s (file skipped, functions unknown): %s"
                             % (f.name, tail[:300]))
+            failed_files.append(f.name)
             continue
         try:
             ast_data = json.loads(r.stdout or "")
         except Exception as e:  # noqa: BLE001
             warnings.append("clang AST JSON parse failed for %s (file skipped): %s" % (f.name, e))
+            failed_files.append(f.name)
             continue
         try:
-            parsed = parse_ast_json(ast_data, f)
+            parsed = parse_ast_json(
+                ast_data, f,
+                project_files=project_files + [str(p) for p in dep_files])
         except Exception as e:  # noqa: BLE001
             warnings.append("clang AST walk failed for %s (file skipped): %s" % (f.name, e))
+            failed_files.append(f.name)
             continue
         _write_cache(cache_path, {
             "version": CACHE_VERSION,
@@ -471,4 +601,4 @@ def analyze_ast(target_dir, manifest, scope, files, entries, cache_dir=None):
         warnings.append("clang AST engine parsed no translation units")
         return _unavailable(entries, files, warnings)
 
-    return _aggregate(per_file, entries, warnings, active_files)
+    return _aggregate(per_file, entries, warnings, active_files, failed_files=failed_files)

@@ -131,7 +131,8 @@ expected for out-of-tree builds.
 `aifuzz scope --target <name>` builds the coverage-instrumented binary, replays the
 seed corpus (or `--corpus DIR`), exports per-function counts with `llvm-cov export`,
 joins them with the scope rules, and caches the result under
-`~/.aifuzz/scope/<target>.json` (keyed by manifest + scope + rule fingerprint).
+`~/.aifuzz/scope/<target>.json` (keyed by manifest, scope, source hashes, env.sh,
+static inputs/fingerprints, version and recursive corpus/seed content hashes).
 
 Output sections:
 
@@ -153,18 +154,25 @@ Output sections:
   `external:fuzz-reachability-json`), source/defined/reachable/unreachable counts,
   unresolved calls, `unreachable_in_scope`, `dynamic_static_mismatches`, warnings and
   confidence. `engine: auto` tries clang AST first (`clang -ast-dump=json` per TU;
-  direct calls + function-pointer/callback references + file-scope dispatch tables;
-  cached by file content + clang version + flags + header content hashes; headers are
-  folded into TUs; unparseable TUs are skipped with warnings) and falls back to the
-  heuristic call-graph analyzer. Clang AST JSON is explicitly unstable across clang
-  majors and may be incomplete/elide locations — cache entries are versioned and the
-  walker handles spelling/expansion locations. External reachability files override
+  direct calls + function-pointer/callback/method references + file-scope dispatch
+  tables; project headers discovered via `clang -MM` are folded into TU ASTs so header
+  inline callers/dispatch tables contribute edges; cached by source path + include
+  dirs + file content + clang version + flags + cache version + resolved/transitive
+  project-header contents; system headers ignored) and falls back to the heuristic
+  call-graph analyzer when AST parsing fails or is partial (explicit `clang-ast` marks
+  partial results with `partial`/`failed_files` and treats non-reached names as
+  unknown; TUs with no coverage functions and not manifest sources are skipped with a
+  warning and remain unknown). Clang AST JSON is explicitly unstable across clang majors and may be
+  incomplete/elide locations — cache entries carry and validate `CACHE_VERSION`, and
+  the walker handles spelling/expansion locations. External reachability files override
   both: custom JSON lists, AFL++ `fuzz-reachability` `fun:`/`src:` text lists, or
-  `reachability.json` v2 (`reachable` / `unreachable_defined`).
+  `reachability.json` v2 (`reachable` / `unreachable_defined`); mangled C++ names are
+  demangled with `c++filt` or a built-in basic demangler.
   **Dynamic coverage is ground truth:** any dynamically reached function that static
-  analysis calls unreachable is overridden to reachable and listed in
-  `dynamic_static_mismatches` with a warning. "Unreachable" is a deprioritization
-  hint, never a verifier rejection.
+  analysis calls unreachable is overridden to reachable, listed in
+  `dynamic_static_mismatches` with a warning, and excluded from the effective
+  `unreachable_functions` count (raw count kept separately). "Unreachable" is a
+  deprioritization hint, never a verifier rejection.
 * `entry_points`, `oracles`, `known_bugs`, `warnings`.
 
 Coverage replay is crash-resilient and never silently empty: if a batch replay hits
@@ -575,13 +583,19 @@ aifuzz mcp                                      MCP stdio server
 ```
 
 `--sarif OUT` is available on `verify`, `triage`, `regression`, `bisect` and `report`
-(SARIF 2.1.0 with rules, message, locations/regions and `partialFingerprints`).
-Process sandboxing: `AIFUZZ_SANDBOX=1` wraps read-only replay commands with bubblewrap
-(preferred) or unshare (weaker); `AIFUZZ_SANDBOX=require` fails closed. Containers that
-block user namespaces (e.g. the Colab container: bwrap/unshare probes failed with
-`Operation not permitted`) must rely on Docker hardening (`--cap-drop=ALL --network
-none --read-only --tmpfs /tmp --security-opt no-new-privileges --pids-limit/--memory`,
-never `--privileged`).
+(SARIF 2.1.0 with rules, message, normalized URIs, valid line regions
+`startColumn:1/endColumn:2`, and `partialFingerprints`). `report --sarif` supports
+triage, regression, verification, bisect, validator and campaign reports. Process
+sandboxing: `AIFUZZ_SANDBOX=1` wraps read-only replay commands with bubblewrap
+(preferred) or unshare (weaker); `AIFUZZ_SANDBOX=require` fails closed. `aifuzz sandbox
+--probe` exits nonzero when unusable, and `aifuzz doctor` fails when
+`AIFUZZ_SANDBOX=require` but the sandbox is unusable (probe cache keyed by backend +
+workdir). Caveat: bwrap `--ro-bind / /` still exposes host files read-only (including
+`$HOME`/environment), so it is not a secret-isolation boundary. Containers that block
+user namespaces (e.g. the Colab container: bwrap/unshare probes failed with `Operation
+not permitted`) must rely on Docker hardening (`--cap-drop=ALL --network none
+--read-only --tmpfs /tmp --security-opt no-new-privileges --pids-limit/--memory`, never
+`--privileged`).
 
 Legacy scripts (`tools/harness_check.py`, `tools/campaign.py`, `tools/harness_agent.py`,
 `tools/orchestrator.py`) are compatibility shims over the package and keep working.
@@ -610,25 +624,31 @@ Legacy scripts (`tools/harness_check.py`, `tools/campaign.py`, `tools/harness_ag
 ## 10. Known limitations / roadmap
 
 * **Static reachability**: clang AST engine is the default when clang is available
-  (headers folded into TUs; unparseable TUs skipped with warnings → functions unknown);
-  heuristic fallback remains for environments without clang. Clang AST JSON is not a
-  stable format across clang majors and may be incomplete; cache keys include clang
-  version, file content, flags and header content hashes. "Unreachable" is a
-  deprioritization hint, never proof; dynamic coverage overrides it. External
-  `reachability_file` (Fuzz Introspector-style JSON / AFL++ `fuzz-reachability` v2)
-  remains the highest-confidence path.
+  (project headers discovered via `clang -MM` are folded into TUs; partial/failed TU
+  parses fall back to the heuristic in `auto`, while explicit `clang-ast` marks partial
+  results and returns unknown for non-reached names); heuristic fallback remains for
+  environments without clang. Clang AST JSON is not a stable format across clang majors
+  and may be incomplete; cache keys include source path, include dirs, clang version,
+  file content, flags, cache version, and resolved/transitive dependency contents.
+  "Unreachable" is a deprioritization hint, never proof; dynamic coverage overrides it.
+  External `reachability_file` (Fuzz Introspector-style JSON / AFL++ `fuzz-reachability`
+  v2) remains the highest-confidence path.
 * **Clustering**: CASR-inspired weighted-LCS + complete linkage differs from CASR in
   frame identity (function name vs file/line/module tuples), normalisation, class
   gating and severity classes; threshold 0.7 is not calibrated on labelled corpora.
-* **Fix-differential** (`type: fix`, L5): requires all patched files in-scope, patch
-  applies, patched build builds, artifact clean 3/3 and at least one seed replays clean;
-  it is not a semantic proof of root-cause repair and lacks functional tests / variant
-  PoCs (AIxCC/ARVO practice).
-* **Semantic usage audit** is heuristic (return-used/input-derived taint; opt-in strict
-  gate); void/ignored returns, helpers, out-params and macros can false-positive;
-  assigned-but-unchecked returns/wrong error branches can false-negative. Domain
-  oracles/assertions remain the ground truth (`semantic_oracle` / `python_semantic`
-  examples show the pattern).
+* **Fix-differential** (`type: fix`, L5): requires both `---`/`+++`/`diff --git` patch
+  paths in-scope, rejects `/dev/null`, rename/copy, binary and absolute/`..` paths,
+  compares the actual changed files after `patch -p1` with the checked targets, and
+  requires the patched build to build, artifact clean 3/3 and at least one seed clean;
+  relative paths resolve against the claim base directory. It is not a semantic proof
+  of root-cause repair and lacks functional tests / variant PoCs (AIxCC/ARVO practice).
+* **Semantic usage audit** is heuristic (return-used/input-derived taint; fail-closed
+  when `target_functions`/`require_*` gates are declared and coverage/AST cannot run);
+  unbraced control bodies, `(void)` casts, comma LHS, helper taint, copy calls,
+  compound assignments, declaration-ID shadowing and C++ methods are handled, but
+  macros, out-params, indirect calls and unusual control flow can still false-positive/
+  false-negative. Domain oracles/assertions remain the ground truth (`semantic_oracle`
+  / `python_semantic` examples show the pattern).
 * **Languages**: C/C++ and Python/Atheris adapters are implemented and tested; Rust
   (cargo-fuzz), Java (Jazzer), Go and binary-only targets (WinAFL/Jackalope on Windows,
   AFL++ QEMU/Frida) are not implemented in this environment.
@@ -639,5 +659,7 @@ Legacy scripts (`tools/harness_check.py`, `tools/campaign.py`, `tools/harness_ag
 * **Sandboxing**: wrapper exists (`bwrap` preferred, `unshare` weaker) but requires
   user-namespace support; the Colab container blocks it (probe failed), so production
   workers must use Docker hardening/VM isolation. Wrapper is opt-in (`AIFUZZ_SANDBOX`)
-  and applied to read-only replay paths, not to builds/campaigns.
+  and applied to read-only replay paths, not to builds/campaigns. bwrap's read-only
+  root bind still exposes host files (including `$HOME`) and environment variables, so
+  it is not a secret-isolation boundary.
 * **Distributed workers** remain roadmap (single-host orchestrator only).

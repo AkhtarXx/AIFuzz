@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import re
+from urllib.parse import quote
 
 from . import scope as scope_mod
 
@@ -18,17 +19,23 @@ TRIAGE_SCHEMA = "aifuzz.triage.v1"
 REGRESSION_SCHEMA = "aifuzz.regression.v1"
 VERIFICATION_SCHEMA = "aifuzz.verification.v1"
 BISECT_SCHEMA = "aifuzz.bisect.v1"
+VALIDATOR_SCHEMA = "aifuzz.validator.v1"
+CAMPAIGN_SCHEMA = "aifuzz.campaign.v1"
 
 SUPPORTED_SCHEMAS = {
     TRIAGE_SCHEMA,
     REGRESSION_SCHEMA,
     VERIFICATION_SCHEMA,
     BISECT_SCHEMA,
+    VALIDATOR_SCHEMA,
+    CAMPAIGN_SCHEMA,
 }
 
 _VERIFICATION_RULE = "aifuzz-verification"
 _BISECT_RULE = "aifuzz-bisect"
+_VALIDATOR_RULE = "aifuzz-validator"
 _LINE_RE = re.compile(r":(\d+)\b")
+_UNKNOWN_URI = "aifuzz://unknown"
 
 
 def _positive_int(value):
@@ -75,14 +82,35 @@ def _root_cause_line(root_cause):
     return None
 
 
+def _artifact_uri(artifact):
+    """Normalize an artifact path into a non-empty SARIF URI reference.
+
+    POSIX absolute paths are already valid path-absolute URI references and are
+    kept (percent-encoded where needed). Windows drive paths become file:///C:/...
+    Relative paths are normalized to forward slashes. Missing artifacts map to a
+    synthetic aifuzz://unknown URI so locations remain valid.
+    """
+    s = str(artifact or "").strip()
+    if not s:
+        return _UNKNOWN_URI
+    s = s.replace("\\", "/")
+    if "://" in s:
+        return s
+    if re.match(r"^[A-Za-z]:/", s):
+        return "file:///" + quote(s, safe="/:")
+    if s.startswith("/"):
+        return quote(s, safe="/:")
+    return quote(s, safe="/:@!$&'()*+,;=-._~")
+
+
 def _location(artifact, start_line=None):
-    physical = {"artifactLocation": {"uri": str(artifact) if artifact else ""}}
+    physical = {"artifactLocation": {"uri": _artifact_uri(artifact)}}
     if start_line:
         line = max(1, int(start_line))
-        # GitHub code scanning's region table expects all four coordinates;
-        # columns default to 1 because crash frames only carry line numbers.
+        # SARIF 2.1.0 requires endColumn > startColumn when both are on the same
+        # line; crash frames only carry line numbers, so use a 1-char region.
         physical["region"] = {"startLine": line, "endLine": line,
-                              "startColumn": 1, "endColumn": 1}
+                              "startColumn": 1, "endColumn": 2}
     return [{"physicalLocation": physical}]
 
 
@@ -307,6 +335,79 @@ def _bisect_results(report):
         _fingerprints(report.get("stack_hash"), report.get("dedup_key")), props)]
 
 
+def _validator_results(report):
+    results = []
+    for target in report.get("targets") or []:
+        if not isinstance(target, dict):
+            continue
+        name = str(target.get("name") or "unknown")
+        rows = target.get("results")
+        if not isinstance(rows, list) or not rows:
+            rows = [{"engine": None, "sanitizer": None,
+                     "status": target.get("status"), "reason": target.get("reason")}]
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            status = str(row.get("status") or target.get("status") or "unknown")
+            level = {"fail": "error", "skip": "warning",
+                     "pass": "note"}.get(status.lower(), "warning")
+            engine = row.get("engine")
+            sanitizer = row.get("sanitizer")
+            msg = "validator target=%s" % name
+            if engine:
+                msg += " engine=%s" % engine
+            if sanitizer:
+                msg += " sanitizer=%s" % sanitizer
+            msg += " status=%s" % status
+            reason = row.get("reason") or target.get("reason")
+            if reason:
+                msg += ": %s" % reason
+            props = {
+                "schema": VALIDATOR_SCHEMA,
+                "target": name,
+                "status": status,
+                "engine": engine,
+                "sanitizer": sanitizer,
+                "coverage": row.get("coverage") or target.get("coverage"),
+            }
+            results.append(_result(
+                _VALIDATOR_RULE, level, msg,
+                _location(target.get("path") or target.get("target_dir") or ""),
+                None, props))
+    return results
+
+
+def _campaign_results(report):
+    campaign = report.get("campaign") if isinstance(report.get("campaign"), dict) else {}
+    target = campaign.get("target") or report.get("target") or ""
+    results = []
+    for bug in report.get("unique_bugs") or []:
+        if not isinstance(bug, dict):
+            continue
+        cls = str(bug.get("class") or "unknown")
+        parts = [cls]
+        if target:
+            parts.append("in %s" % target)
+        if bug.get("engine"):
+            parts.append("engine=%s" % bug.get("engine"))
+        if bug.get("artifact_count") is not None:
+            parts.append("artifacts=%s" % bug.get("artifact_count"))
+        props = {
+            "schema": CAMPAIGN_SCHEMA,
+            "target": target or None,
+            "status": "new",
+            "class": cls,
+            "engine": bug.get("engine"),
+            "artifact_count": bug.get("artifact_count"),
+            "dedup_key": bug.get("dedup_key"),
+        }
+        results.append(_result(
+            cls, "error", "; ".join(parts),
+            _location(bug.get("artifact") or "", _first_frame_line(bug.get("top_frames"))),
+            _fingerprints(bug.get("stack_hash"), bug.get("dedup_key")), props))
+    return results
+
+
 def _run_properties(report, schema):
     props = {"schema": schema}
     target = report.get("target")
@@ -337,6 +438,19 @@ def _run_properties(report, schema):
             "ok": report.get("ok"),
             "first_bad": report.get("first_bad"),
         }))
+    elif schema == VALIDATOR_SCHEMA:
+        if isinstance(report.get("summary"), dict):
+            props["summary"] = report.get("summary")
+        if report.get("run_id"):
+            props["run_id"] = report.get("run_id")
+    elif schema == CAMPAIGN_SCHEMA:
+        campaign = report.get("campaign") if isinstance(report.get("campaign"), dict) else {}
+        if campaign.get("target") and not props.get("target"):
+            props["target"] = campaign.get("target")
+        if campaign.get("run_id"):
+            props["run_id"] = campaign.get("run_id")
+        if campaign.get("duration_min") is not None:
+            props["duration_min"] = campaign.get("duration_min")
     return _compact(props)
 
 
@@ -345,17 +459,31 @@ def _rule_description(rule_id):
         return "AIFuzz independent verification verdict"
     if rule_id == _BISECT_RULE:
         return "AIFuzz regression bisect result"
+    if rule_id == _VALIDATOR_RULE:
+        return "AIFuzz harness validator lane result"
     return "AIFuzz crash class: %s" % rule_id
+
+
+def _resolve_schema(report):
+    schema = report.get("schema")
+    if schema in SUPPORTED_SCHEMAS:
+        return schema
+    if schema is None and isinstance(report.get("targets"), list):
+        return VALIDATOR_SCHEMA
+    if schema is None and isinstance(report.get("campaign"), dict):
+        return CAMPAIGN_SCHEMA
+    return schema
 
 
 def to_sarif(report):
     """Convert an AIFuzz report dict into a SARIF 2.1.0 document.
 
-    Raises ValueError for non-dict input or an unsupported/missing schema.
+    Supports triage, regression, verification, bisect, validator and campaign
+    reports. Raises ValueError for non-dict input or an unsupported schema.
     """
     if not isinstance(report, dict):
         raise ValueError("report must be a dict, got %s" % type(report).__name__)
-    schema = report.get("schema")
+    schema = _resolve_schema(report)
     if schema not in SUPPORTED_SCHEMAS:
         raise ValueError("unsupported report schema: %r" % (schema,))
 
@@ -365,6 +493,10 @@ def to_sarif(report):
         results = _regression_results(report)
     elif schema == VERIFICATION_SCHEMA:
         results = _verification_results(report)
+    elif schema == VALIDATOR_SCHEMA:
+        results = _validator_results(report)
+    elif schema == CAMPAIGN_SCHEMA:
+        results = _campaign_results(report)
     else:
         results = _bisect_results(report)
 

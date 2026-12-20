@@ -151,6 +151,15 @@ def test_greedy_clustering_stability_and_assignments_cover_all():
     assert sorted(first["assignments"]) == [0, 1, 2]
 
 
+def test_invalid_threshold_and_bare_runtime_names():
+    import math
+    import pytest
+    for bad in (float("nan"), float("inf"), -0.1, 1.5, True):
+        with pytest.raises(ValueError):
+            cl.cluster_crashes([], threshold=bad)
+    assert cl._normalize_for_similarity(["__asan_memcpy", "fill_buffer fuzz_target.c:42"]) == ["fill_buffer"]
+
+
 def test_empty_input_and_singleton_similarity_min():
     res = cl.cluster_crashes([])
     assert res == {

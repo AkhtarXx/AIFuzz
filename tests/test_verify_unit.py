@@ -107,10 +107,26 @@ def test_claim_validate_rejects_empty_frames_and_bad_fields():
 
 def test_patch_target_files_parses_unified_diff_headers():
     txt = ("--- a/fuzz_target.c\n+++ b/fuzz_target.c\n@@ -1 +1 @@\n-x\n+y\n"
-           "--- /dev/null\n+++ b/new_file.c\n")
-    assert vf._patch_target_files(txt) == ["fuzz_target.c", "new_file.c"]
+           "--- a/other.c\n+++ b/other.c\n")
+    assert vf._patch_target_files(txt) == ["fuzz_target.c", "other.c"]
     assert vf._patch_target_files("no headers here") == []
     assert vf._patch_target_files("+++ b/a.c\n+++ b/a.c\n") == ["a.c"]
+
+
+def test_patch_paths_checks_both_sides_and_forbidden_forms():
+    trick = "--- a/fuzz_target.c\n+++ b/pngread.c\n@@ -1 +1 @@\n-x\n+y\n"
+    p = vf._patch_paths(trick)
+    assert p["old"] == ["fuzz_target.c"] and p["new"] == ["pngread.c"]
+    assert set(p["files"]) == {"fuzz_target.c", "pngread.c"}
+    assert p["forbidden"] == []
+    d = vf._patch_paths("--- a/fuzz_target.c\n+++ /dev/null\n@@ -1 +0,0 @@\n-x\n")
+    assert d["devnull"] is True and any("/dev/null" in r for r in d["forbidden"])
+    r = vf._patch_paths("diff --git a/a.c b/b.c\nrename from a.c\nrename to b.c\n")
+    assert any("rename" in x for x in r["forbidden"])
+    u = vf._patch_paths("--- a/../evil.c\n+++ b/../evil.c\n")
+    assert any("unsafe patch path" in x for x in u["forbidden"])
+    b = vf._patch_paths("GIT binary patch\n")
+    assert any("binary" in x for x in b["forbidden"])
 
 
 def test_claim_validate_fix_requires_patch():

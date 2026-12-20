@@ -1,0 +1,1033 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "AIFuzz",
+          "version": "0.2.0",
+          "rules": [
+            {
+              "id": "aifuzz-validator",
+              "shortDescription": {
+                "text": "AIFuzz harness validator lane result"
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "aifuzz-validator",
+          "level": "note",
+          "message": {
+            "text": "validator target=chunked_format engine=libfuzzer sanitizer=address status=pass"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "aifuzz://unknown"
+                }
+              }
+            }
+          ],
+          "properties": {
+            "schema": "aifuzz.validator.v1",
+            "target": "chunked_format",
+            "status": "pass",
+            "engine": "libfuzzer",
+            "sanitizer": "address",
+            "coverage": {
+              "harness": {
+                "reached": 6,
+                "total": 6,
+                "pct": 100.0
+              },
+              "all_functions": {
+                "reached": 12,
+                "total": 19,
+                "pct": 63.2
+              },
+              "scope": {
+                "in_scope_functions": 6,
+                "in_scope_reached": 6,
+                "in_scope_unreached": 0,
+                "library_in_scope_functions": 0,
+                "library_in_scope_reached": 0,
+                "default_scope": false,
+                "error": null
+              },
+              "target_fidelity": {
+                "harness_objects": 1,
+                "harness_defined_symbols": 2,
+                "symbol_collisions": [],
+                "symbol_check_available": true
+              },
+              "gate": {
+                "ok": true,
+                "reasons": []
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "aifuzz-validator",
+          "level": "note",
+          "message": {
+            "text": "validator target=chunked_format engine=aflplusplus sanitizer=address status=pass"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "aifuzz://unknown"
+                }
+              }
+            }
+          ],
+          "properties": {
+            "schema": "aifuzz.validator.v1",
+            "target": "chunked_format",
+            "status": "pass",
+            "engine": "aflplusplus",
+            "sanitizer": "address",
+            "coverage": {
+              "harness": {
+                "reached": 6,
+                "total": 6,
+                "pct": 100.0
+              },
+              "all_functions": {
+                "reached": 12,
+                "total": 19,
+                "pct": 63.2
+              },
+              "scope": {
+                "in_scope_functions": 6,
+                "in_scope_reached": 6,
+                "in_scope_unreached": 0,
+                "library_in_scope_functions": 0,
+                "library_in_scope_reached": 0,
+                "default_scope": false,
+                "error": null
+              },
+              "target_fidelity": {
+                "harness_objects": 1,
+                "harness_defined_symbols": 2,
+                "symbol_collisions": [],
+                "symbol_check_available": true
+              },
+              "gate": {
+                "ok": true,
+                "reasons": []
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "aifuzz-validator",
+          "level": "note",
+          "message": {
+            "text": "validator target=chunked_format engine=honggfuzz sanitizer=address status=pass"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "aifuzz://unknown"
+                }
+              }
+            }
+          ],
+          "properties": {
+            "schema": "aifuzz.validator.v1",
+            "target": "chunked_format",
+            "status": "pass",
+            "engine": "honggfuzz",
+            "sanitizer": "address",
+            "coverage": {
+              "harness": {
+                "reached": 6,
+                "total": 6,
+                "pct": 100.0
+              },
+              "all_functions": {
+                "reached": 12,
+                "total": 19,
+                "pct": 63.2
+              },
+              "scope": {
+                "in_scope_functions": 6,
+                "in_scope_reached": 6,
+                "in_scope_unreached": 0,
+                "library_in_scope_functions": 0,
+                "library_in_scope_reached": 0,
+                "default_scope": false,
+                "error": null
+              },
+              "target_fidelity": {
+                "harness_objects": 1,
+                "harness_defined_symbols": 2,
+                "symbol_collisions": [],
+                "symbol_check_available": true
+              },
+              "gate": {
+                "ok": true,
+                "reasons": []
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "aifuzz-validator",
+          "level": "note",
+          "message": {
+            "text": "validator target=kv_config engine=libfuzzer sanitizer=address status=pass"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "aifuzz://unknown"
+                }
+              }
+            }
+          ],
+          "properties": {
+            "schema": "aifuzz.validator.v1",
+            "target": "kv_config",
+            "status": "pass",
+            "engine": "libfuzzer",
+            "sanitizer": "address",
+            "coverage": {
+              "harness": {
+                "reached": 4,
+                "total": 4,
+                "pct": 100.0
+              },
+              "all_functions": {
+                "reached": 4,
+                "total": 17,
+                "pct": 23.5
+              },
+              "scope": {
+                "in_scope_functions": 4,
+                "in_scope_reached": 4,
+                "in_scope_unreached": 0,
+                "library_in_scope_functions": 0,
+                "library_in_scope_reached": 0,
+                "default_scope": false,
+                "error": null
+              },
+              "target_fidelity": {
+                "harness_objects": 1,
+                "harness_defined_symbols": 2,
+                "symbol_collisions": [],
+                "symbol_check_available": true
+              },
+              "gate": {
+                "ok": true,
+                "reasons": []
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "aifuzz-validator",
+          "level": "note",
+          "message": {
+            "text": "validator target=kv_config engine=aflplusplus sanitizer=address status=pass"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "aifuzz://unknown"
+                }
+              }
+            }
+          ],
+          "properties": {
+            "schema": "aifuzz.validator.v1",
+            "target": "kv_config",
+            "status": "pass",
+            "engine": "aflplusplus",
+            "sanitizer": "address",
+            "coverage": {
+              "harness": {
+                "reached": 4,
+                "total": 4,
+                "pct": 100.0
+              },
+              "all_functions": {
+                "reached": 4,
+                "total": 17,
+                "pct": 23.5
+              },
+              "scope": {
+                "in_scope_functions": 4,
+                "in_scope_reached": 4,
+                "in_scope_unreached": 0,
+                "library_in_scope_functions": 0,
+                "library_in_scope_reached": 0,
+                "default_scope": false,
+                "error": null
+              },
+              "target_fidelity": {
+                "harness_objects": 1,
+                "harness_defined_symbols": 2,
+                "symbol_collisions": [],
+                "symbol_check_available": true
+              },
+              "gate": {
+                "ok": true,
+                "reasons": []
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "aifuzz-validator",
+          "level": "note",
+          "message": {
+            "text": "validator target=kv_config engine=honggfuzz sanitizer=address status=pass"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "aifuzz://unknown"
+                }
+              }
+            }
+          ],
+          "properties": {
+            "schema": "aifuzz.validator.v1",
+            "target": "kv_config",
+            "status": "pass",
+            "engine": "honggfuzz",
+            "sanitizer": "address",
+            "coverage": {
+              "harness": {
+                "reached": 4,
+                "total": 4,
+                "pct": 100.0
+              },
+              "all_functions": {
+                "reached": 4,
+                "total": 17,
+                "pct": 23.5
+              },
+              "scope": {
+                "in_scope_functions": 4,
+                "in_scope_reached": 4,
+                "in_scope_unreached": 0,
+                "library_in_scope_functions": 0,
+                "library_in_scope_reached": 0,
+                "default_scope": false,
+                "error": null
+              },
+              "target_fidelity": {
+                "harness_objects": 1,
+                "harness_defined_symbols": 2,
+                "symbol_collisions": [],
+                "symbol_check_available": true
+              },
+              "gate": {
+                "ok": true,
+                "reasons": []
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "aifuzz-validator",
+          "level": "note",
+          "message": {
+            "text": "validator target=python_semantic engine=libfuzzer sanitizer=python status=pass"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "aifuzz://unknown"
+                }
+              }
+            }
+          ],
+          "properties": {
+            "schema": "aifuzz.validator.v1",
+            "target": "python_semantic",
+            "status": "pass",
+            "engine": "libfuzzer",
+            "sanitizer": "python",
+            "coverage": {
+              "skipped": "coverage measurement is not supported for python targets (clang/llvm-cov)"
+            }
+          }
+        },
+        {
+          "ruleId": "aifuzz-validator",
+          "level": "note",
+          "message": {
+            "text": "validator target=semantic_oracle engine=libfuzzer sanitizer=address status=pass"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "aifuzz://unknown"
+                }
+              }
+            }
+          ],
+          "properties": {
+            "schema": "aifuzz.validator.v1",
+            "target": "semantic_oracle",
+            "status": "pass",
+            "engine": "libfuzzer",
+            "sanitizer": "address",
+            "coverage": {
+              "harness": {
+                "reached": 4,
+                "total": 5,
+                "pct": 80.0
+              },
+              "all_functions": {
+                "reached": 9,
+                "total": 18,
+                "pct": 50.0
+              },
+              "scope": {
+                "in_scope_functions": 5,
+                "in_scope_reached": 4,
+                "in_scope_unreached": 1,
+                "library_in_scope_functions": 0,
+                "library_in_scope_reached": 0,
+                "default_scope": false,
+                "error": null
+              },
+              "target_fidelity": {
+                "harness_objects": 1,
+                "harness_defined_symbols": 1,
+                "symbol_collisions": [],
+                "symbol_check_available": true
+              },
+              "gate": {
+                "ok": true,
+                "reasons": []
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "aifuzz-validator",
+          "level": "note",
+          "message": {
+            "text": "validator target=semver engine=libfuzzer sanitizer=address status=pass"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "aifuzz://unknown"
+                }
+              }
+            }
+          ],
+          "properties": {
+            "schema": "aifuzz.validator.v1",
+            "target": "semver",
+            "status": "pass",
+            "engine": "libfuzzer",
+            "sanitizer": "address",
+            "coverage": {
+              "harness": {
+                "reached": 3,
+                "total": 3,
+                "pct": 100.0
+              },
+              "all_functions": {
+                "reached": 3,
+                "total": 16,
+                "pct": 18.8
+              },
+              "scope": {
+                "in_scope_functions": 3,
+                "in_scope_reached": 3,
+                "in_scope_unreached": 0,
+                "library_in_scope_functions": 0,
+                "library_in_scope_reached": 0,
+                "default_scope": false,
+                "error": null
+              },
+              "target_fidelity": {
+                "harness_objects": 1,
+                "harness_defined_symbols": 2,
+                "symbol_collisions": [],
+                "symbol_check_available": true
+              },
+              "gate": {
+                "ok": true,
+                "reasons": []
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "aifuzz-validator",
+          "level": "note",
+          "message": {
+            "text": "validator target=semver engine=libfuzzer sanitizer=undefined status=pass"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "aifuzz://unknown"
+                }
+              }
+            }
+          ],
+          "properties": {
+            "schema": "aifuzz.validator.v1",
+            "target": "semver",
+            "status": "pass",
+            "engine": "libfuzzer",
+            "sanitizer": "undefined",
+            "coverage": {
+              "harness": {
+                "reached": 3,
+                "total": 3,
+                "pct": 100.0
+              },
+              "all_functions": {
+                "reached": 3,
+                "total": 16,
+                "pct": 18.8
+              },
+              "scope": {
+                "in_scope_functions": 3,
+                "in_scope_reached": 3,
+                "in_scope_unreached": 0,
+                "library_in_scope_functions": 0,
+                "library_in_scope_reached": 0,
+                "default_scope": false,
+                "error": null
+              },
+              "target_fidelity": {
+                "harness_objects": 1,
+                "harness_defined_symbols": 2,
+                "symbol_collisions": [],
+                "symbol_check_available": true
+              },
+              "gate": {
+                "ok": true,
+                "reasons": []
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "aifuzz-validator",
+          "level": "note",
+          "message": {
+            "text": "validator target=semver engine=aflplusplus sanitizer=address status=pass"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "aifuzz://unknown"
+                }
+              }
+            }
+          ],
+          "properties": {
+            "schema": "aifuzz.validator.v1",
+            "target": "semver",
+            "status": "pass",
+            "engine": "aflplusplus",
+            "sanitizer": "address",
+            "coverage": {
+              "harness": {
+                "reached": 3,
+                "total": 3,
+                "pct": 100.0
+              },
+              "all_functions": {
+                "reached": 3,
+                "total": 16,
+                "pct": 18.8
+              },
+              "scope": {
+                "in_scope_functions": 3,
+                "in_scope_reached": 3,
+                "in_scope_unreached": 0,
+                "library_in_scope_functions": 0,
+                "library_in_scope_reached": 0,
+                "default_scope": false,
+                "error": null
+              },
+              "target_fidelity": {
+                "harness_objects": 1,
+                "harness_defined_symbols": 2,
+                "symbol_collisions": [],
+                "symbol_check_available": true
+              },
+              "gate": {
+                "ok": true,
+                "reasons": []
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "aifuzz-validator",
+          "level": "note",
+          "message": {
+            "text": "validator target=semver engine=aflplusplus sanitizer=undefined status=pass"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "aifuzz://unknown"
+                }
+              }
+            }
+          ],
+          "properties": {
+            "schema": "aifuzz.validator.v1",
+            "target": "semver",
+            "status": "pass",
+            "engine": "aflplusplus",
+            "sanitizer": "undefined",
+            "coverage": {
+              "harness": {
+                "reached": 3,
+                "total": 3,
+                "pct": 100.0
+              },
+              "all_functions": {
+                "reached": 3,
+                "total": 16,
+                "pct": 18.8
+              },
+              "scope": {
+                "in_scope_functions": 3,
+                "in_scope_reached": 3,
+                "in_scope_unreached": 0,
+                "library_in_scope_functions": 0,
+                "library_in_scope_reached": 0,
+                "default_scope": false,
+                "error": null
+              },
+              "target_fidelity": {
+                "harness_objects": 1,
+                "harness_defined_symbols": 2,
+                "symbol_collisions": [],
+                "symbol_check_available": true
+              },
+              "gate": {
+                "ok": true,
+                "reasons": []
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "aifuzz-validator",
+          "level": "note",
+          "message": {
+            "text": "validator target=semver engine=honggfuzz sanitizer=address status=pass"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "aifuzz://unknown"
+                }
+              }
+            }
+          ],
+          "properties": {
+            "schema": "aifuzz.validator.v1",
+            "target": "semver",
+            "status": "pass",
+            "engine": "honggfuzz",
+            "sanitizer": "address",
+            "coverage": {
+              "harness": {
+                "reached": 3,
+                "total": 3,
+                "pct": 100.0
+              },
+              "all_functions": {
+                "reached": 3,
+                "total": 16,
+                "pct": 18.8
+              },
+              "scope": {
+                "in_scope_functions": 3,
+                "in_scope_reached": 3,
+                "in_scope_unreached": 0,
+                "library_in_scope_functions": 0,
+                "library_in_scope_reached": 0,
+                "default_scope": false,
+                "error": null
+              },
+              "target_fidelity": {
+                "harness_objects": 1,
+                "harness_defined_symbols": 2,
+                "symbol_collisions": [],
+                "symbol_check_available": true
+              },
+              "gate": {
+                "ok": true,
+                "reasons": []
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "aifuzz-validator",
+          "level": "note",
+          "message": {
+            "text": "validator target=semver engine=honggfuzz sanitizer=undefined status=pass"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "aifuzz://unknown"
+                }
+              }
+            }
+          ],
+          "properties": {
+            "schema": "aifuzz.validator.v1",
+            "target": "semver",
+            "status": "pass",
+            "engine": "honggfuzz",
+            "sanitizer": "undefined",
+            "coverage": {
+              "harness": {
+                "reached": 3,
+                "total": 3,
+                "pct": 100.0
+              },
+              "all_functions": {
+                "reached": 3,
+                "total": 16,
+                "pct": 18.8
+              },
+              "scope": {
+                "in_scope_functions": 3,
+                "in_scope_reached": 3,
+                "in_scope_unreached": 0,
+                "library_in_scope_functions": 0,
+                "library_in_scope_reached": 0,
+                "default_scope": false,
+                "error": null
+              },
+              "target_fidelity": {
+                "harness_objects": 1,
+                "harness_defined_symbols": 2,
+                "symbol_collisions": [],
+                "symbol_check_available": true
+              },
+              "gate": {
+                "ok": true,
+                "reasons": []
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "aifuzz-validator",
+          "level": "note",
+          "message": {
+            "text": "validator target=structure_demo engine=libfuzzer sanitizer=address status=pass"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "aifuzz://unknown"
+                }
+              }
+            }
+          ],
+          "properties": {
+            "schema": "aifuzz.validator.v1",
+            "target": "structure_demo",
+            "status": "pass",
+            "engine": "libfuzzer",
+            "sanitizer": "address",
+            "coverage": {
+              "harness": {
+                "reached": 1,
+                "total": 3,
+                "pct": 33.3
+              },
+              "all_functions": {
+                "reached": 6,
+                "total": 16,
+                "pct": 37.5
+              },
+              "scope": {
+                "in_scope_functions": 3,
+                "in_scope_reached": 1,
+                "in_scope_unreached": 2,
+                "library_in_scope_functions": 0,
+                "library_in_scope_reached": 0,
+                "default_scope": false,
+                "error": null
+              },
+              "target_fidelity": {
+                "harness_objects": 1,
+                "harness_defined_symbols": 3,
+                "symbol_collisions": [],
+                "symbol_check_available": true
+              },
+              "gate": {
+                "ok": true,
+                "reasons": []
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "aifuzz-validator",
+          "level": "note",
+          "message": {
+            "text": "validator target=structure_demo engine=libfuzzer sanitizer=undefined status=pass"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "aifuzz://unknown"
+                }
+              }
+            }
+          ],
+          "properties": {
+            "schema": "aifuzz.validator.v1",
+            "target": "structure_demo",
+            "status": "pass",
+            "engine": "libfuzzer",
+            "sanitizer": "undefined",
+            "coverage": {
+              "harness": {
+                "reached": 1,
+                "total": 3,
+                "pct": 33.3
+              },
+              "all_functions": {
+                "reached": 6,
+                "total": 16,
+                "pct": 37.5
+              },
+              "scope": {
+                "in_scope_functions": 3,
+                "in_scope_reached": 1,
+                "in_scope_unreached": 2,
+                "library_in_scope_functions": 0,
+                "library_in_scope_reached": 0,
+                "default_scope": false,
+                "error": null
+              },
+              "target_fidelity": {
+                "harness_objects": 1,
+                "harness_defined_symbols": 3,
+                "symbol_collisions": [],
+                "symbol_check_available": true
+              },
+              "gate": {
+                "ok": true,
+                "reasons": []
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "aifuzz-validator",
+          "level": "note",
+          "message": {
+            "text": "validator target=libpng_decode engine=libfuzzer sanitizer=address status=pass"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "aifuzz://unknown"
+                }
+              }
+            }
+          ],
+          "properties": {
+            "schema": "aifuzz.validator.v1",
+            "target": "libpng_decode",
+            "status": "pass",
+            "engine": "libfuzzer",
+            "sanitizer": "address",
+            "coverage": {
+              "harness": {
+                "reached": 1,
+                "total": 1,
+                "pct": 100.0
+              },
+              "all_functions": {
+                "reached": 97,
+                "total": 511,
+                "pct": 19.0
+              },
+              "scope": {
+                "in_scope_functions": 233,
+                "in_scope_reached": 81,
+                "in_scope_unreached": 152,
+                "library_in_scope_functions": 233,
+                "library_in_scope_reached": 81,
+                "default_scope": false,
+                "error": null
+              },
+              "target_fidelity": {
+                "harness_objects": 1,
+                "harness_defined_symbols": 1,
+                "symbol_collisions": [],
+                "symbol_check_available": true
+              },
+              "gate": {
+                "ok": true,
+                "reasons": []
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "aifuzz-validator",
+          "level": "note",
+          "message": {
+            "text": "validator target=libpng_decode engine=aflplusplus sanitizer=address status=pass"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "aifuzz://unknown"
+                }
+              }
+            }
+          ],
+          "properties": {
+            "schema": "aifuzz.validator.v1",
+            "target": "libpng_decode",
+            "status": "pass",
+            "engine": "aflplusplus",
+            "sanitizer": "address",
+            "coverage": {
+              "harness": {
+                "reached": 1,
+                "total": 1,
+                "pct": 100.0
+              },
+              "all_functions": {
+                "reached": 97,
+                "total": 511,
+                "pct": 19.0
+              },
+              "scope": {
+                "in_scope_functions": 233,
+                "in_scope_reached": 81,
+                "in_scope_unreached": 152,
+                "library_in_scope_functions": 233,
+                "library_in_scope_reached": 81,
+                "default_scope": false,
+                "error": null
+              },
+              "target_fidelity": {
+                "harness_objects": 1,
+                "harness_defined_symbols": 1,
+                "symbol_collisions": [],
+                "symbol_check_available": true
+              },
+              "gate": {
+                "ok": true,
+                "reasons": []
+              }
+            }
+          }
+        },
+        {
+          "ruleId": "aifuzz-validator",
+          "level": "note",
+          "message": {
+            "text": "validator target=libpng_decode engine=honggfuzz sanitizer=address status=pass"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "aifuzz://unknown"
+                }
+              }
+            }
+          ],
+          "properties": {
+            "schema": "aifuzz.validator.v1",
+            "target": "libpng_decode",
+            "status": "pass",
+            "engine": "honggfuzz",
+            "sanitizer": "address",
+            "coverage": {
+              "harness": {
+                "reached": 1,
+                "total": 1,
+                "pct": 100.0
+              },
+              "all_functions": {
+                "reached": 97,
+                "total": 511,
+                "pct": 19.0
+              },
+              "scope": {
+                "in_scope_functions": 233,
+                "in_scope_reached": 81,
+                "in_scope_unreached": 152,
+                "library_in_scope_functions": 233,
+                "library_in_scope_reached": 81,
+                "default_scope": false,
+                "error": null
+              },
+              "target_fidelity": {
+                "harness_objects": 1,
+                "harness_defined_symbols": 1,
+                "symbol_collisions": [],
+                "symbol_check_available": true
+              },
+              "gate": {
+                "ok": true,
+                "reasons": []
+              }
+            }
+          }
+        }
+      ],
+      "properties": {
+        "schema": "aifuzz.validator.v1",
+        "generated": "2026-12-20T10:18:26.029377+00:00",
+        "summary": {
+          "pass": 19,
+          "fail": 0,
+          "skip": 0,
+          "exit_code": 0
+        },
+        "run_id": "20261220T101826Z-aa92063a"
+      }
+    }
+  ]
+}

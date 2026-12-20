@@ -154,6 +154,106 @@ def test_ast_walker_counts_input_derivation_and_return_checks():
     assert not any(i["function"] == "target_assign" for i in issues)
 
 
+def _declref_id(name, kind, decl_id):
+    return {"kind": "DeclRefExpr",
+            "referencedDecl": {"kind": kind, "name": name, "id": decl_id}}
+
+
+def _call_id(name, args, line):
+    return {"kind": "CallExpr", "loc": {"line": line},
+            "inner": [_declref_id(name, "FunctionDecl", "f-" + name)] + list(args)}
+
+
+def test_semantic_return_used_bypass_contexts():
+    arg = _declref_id("data", "ParmVarDecl", "p-data")
+    call_if_body = _call_id("target_fn", [arg], 5)
+    call_void = {"kind": "CStyleCastExpr", "type": {"qualType": "void"},
+                 "inner": [_call_id("target_fn", [arg], 6)]}
+    call_comma = {"kind": "BinaryOperator", "opcode": ",",
+                  "inner": [_call_id("target_fn", [arg], 7), _int_lit(0)]}
+    body = {"kind": "CompoundStmt", "inner": [
+        {"kind": "IfStmt", "inner": [_declref_id("cond", "VarDecl", "v-cond"), call_if_body]},
+        call_void, call_comma,
+    ]}
+    entry = {"kind": "FunctionDecl", "name": "LLVMFuzzerTestOneInput", "inner": [
+        {"kind": "ParmVarDecl", "name": "data", "id": "p-data"}, body]}
+    ast = {"kind": "TranslationUnitDecl", "inner": [entry]}
+    res = sem.analyze_ast(ast, ["target_fn"])
+    fn = res["functions"]["target_fn"]
+    assert fn["call_count"] == 3
+    assert fn["return_ignored_calls"] == 3
+    assert fn["return_checked_calls"] == 0
+
+
+def test_semantic_interprocedural_taint_memcpy_compound_and_shadowing():
+    # helper(buf, len) { return target_fn(buf, len); } called from entry with (data, size)
+    helper_call = _call_id("target_fn", [
+        _declref_id("buf", "ParmVarDecl", "hp-buf"),
+        _declref_id("len", "ParmVarDecl", "hp-len")], 20)
+    helper_body = {"kind": "CompoundStmt", "inner": [
+        {"kind": "ReturnStmt", "inner": [helper_call]}]}
+    helper = {"kind": "FunctionDecl", "name": "helper", "inner": [
+        {"kind": "ParmVarDecl", "name": "buf", "id": "hp-buf"},
+        {"kind": "ParmVarDecl", "name": "len", "id": "hp-len"}, helper_body]}
+    entry_body = {"kind": "CompoundStmt", "inner": [
+        # target_buf(buf) where buf is tainted by memcpy(buf, data, size)
+        {"kind": "VarDecl", "name": "buf", "id": "v-buf"},
+        _call_id("memcpy", [_declref_id("buf", "VarDecl", "v-buf"),
+                            _declref_id("data", "ParmVarDecl", "ep-data"),
+                            _declref_id("size", "ParmVarDecl", "ep-size")], 21),
+        _call_id("target_buf", [_declref_id("buf", "VarDecl", "v-buf")], 22),
+        # x += data[0]; target_x(&x)
+        {"kind": "VarDecl", "name": "x", "id": "v-x"},
+        {"kind": "BinaryOperator", "opcode": "+=", "inner": [
+            _declref_id("x", "VarDecl", "v-x"),
+            {"kind": "ArraySubscriptExpr", "inner": [
+                _declref_id("data", "ParmVarDecl", "ep-data"), _int_lit(0)]}]},
+        _call_id("target_x", [{"kind": "UnaryOperator", "opcode": "&", "inner": [
+            _declref_id("x", "VarDecl", "v-x")]}], 23),
+        # local shadowing: int data = 0; target_shadow(&data)
+        {"kind": "VarDecl", "name": "data", "id": "v-shadow", "inner": [_int_lit(0)]},
+        _call_id("target_shadow", [{"kind": "UnaryOperator", "opcode": "&", "inner": [
+            _declref_id("data", "VarDecl", "v-shadow")]}], 24),
+        _call_id("helper", [_declref_id("data", "ParmVarDecl", "ep-data"),
+                            _declref_id("size", "ParmVarDecl", "ep-size")], 25),
+    ]}
+    entry = {"kind": "FunctionDecl", "name": "LLVMFuzzerTestOneInput", "inner": [
+        {"kind": "ParmVarDecl", "name": "data", "id": "ep-data"},
+        {"kind": "ParmVarDecl", "name": "size", "id": "ep-size"}, entry_body]}
+    ast = {"kind": "TranslationUnitDecl", "inner": [entry, helper]}
+    res = sem.analyze_ast(ast, ["target_buf", "target_x", "target_shadow", "target_fn"])
+    f = res["functions"]
+    assert f["target_buf"]["input_derived_calls"] == 1
+    assert f["target_x"]["input_derived_calls"] == 1
+    assert f["target_shadow"]["input_derived_calls"] == 0
+    assert f["target_fn"]["input_derived_calls"] == 1
+
+
+def test_semantic_cpp_methods_and_member_calls():
+    arg = _declref_id("data", "ParmVarDecl", "p-data")
+    method_call = {
+        "kind": "CXXMemberCallExpr", "loc": {"line": 30},
+        "inner": [
+            {"kind": "MemberExpr", "referencedDecl": {
+                "kind": "CXXMethodDecl", "name": "parse", "id": "m-parse"}},
+            arg,
+        ],
+    }
+    entry_body = {"kind": "CompoundStmt", "inner": [
+        {"kind": "ReturnStmt", "inner": [method_call]}]}
+    entry = {"kind": "FunctionDecl", "name": "LLVMFuzzerTestOneInput", "inner": [
+        {"kind": "ParmVarDecl", "name": "data", "id": "p-data"}, entry_body]}
+    method = {"kind": "CXXMethodDecl", "name": "parse", "inner": [
+        {"kind": "ParmVarDecl", "name": "data", "id": "mp-data"},
+        {"kind": "CompoundStmt", "inner": []}]}
+    ast = {"kind": "TranslationUnitDecl", "inner": [entry, method]}
+    res = sem.analyze_ast(ast, ["parse"])
+    fn = res["functions"]["parse"]
+    assert fn["called"] is True
+    assert fn["input_derived_calls"] == 1
+    assert fn["return_checked_calls"] == 1
+
+
 def test_semantic_missing_clang_falls_back(monkeypatch, tmp_path):
     monkeypatch.setattr(sem.shutil, "which", lambda name: None)
     manifest = {

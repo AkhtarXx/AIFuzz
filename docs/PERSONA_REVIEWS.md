@@ -59,13 +59,13 @@ The gaps named in the first validation report were then closed:
 
 | Gap | What shipped (branch/commit) | Verification |
 |---|---|---|
-| Heuristic static reachability | `aifuzz/static_ast.py` clang-AST engine (per-TU `-ast-dump=json`, direct calls + function-pointer refs + file-scope dispatch tables, content/flags/clang-version/header-hash cache, unparseable TUs skipped as unknown), `engine: auto|clang-ast|heuristic`, external `fuzz-reachability` `fun:`/`src:` + `reachability.json` v2 import, dynamic-vs-static consistency override (`dynamic_static_mismatches`) | Colab libpng scope: method `clang-ast`, 20 TUs parsed, 422 defined, 246 reachable / 176 unreachable, 36 in-scope unreachable, 116 reachable-uncovered, **0 unknown, 0 dynamic mismatches**; AST tests on Colab |
-| No similarity clustering | `aifuzz/cluster.py`: CASR-inspired weighted-LCS alignment (a=0.04, r=0.13) + complete-linkage at threshold 0.7 + same-class-family gate; integrated into triage (`cluster_id`, `clustering` report) | 11 unit tests + triage unit test; corrected per fact-check (`docs/research/04_gap_closing_factcheck.md`) from initial Levenshtein/greedy design |
-| Semantic API misuse | `aifuzz/semantic.py` clang-AST harness usage audit (input-derived taint, return-value-used heuristic); manifest `require_checked_returns` / `require_input_derived`; semantic-oracle examples `semantic_oracle` (C) and `python_semantic` (Python/Atheris) | pytest integration (unchecked fails, checked passes); Colab validator both examples PASS; real-LLM libpng spec with required return checks |
-| Python/Atheris language adapter | `language: python` in validator: Atheris launcher, strict schema (libfuzzer+python sanitizer only), Python lint, `python-exception` crash class + reversed traceback frames, `stat::number_of_executed_units` speed parsing, verify/triage/regression support, coverage reported skipped | pytest integration on Colab: `python_semantic` validator lane PASS + crash claim verified L2+; Python unit tests |
-| L5 fix verification too weak | All patched files must be in-scope (manifest/scope/out-of-scope forbidden), patched build artifact clean 3/3 **and** >=1 seed replays clean (no-seed fixes rejected) | e2e 19/19 incl. out-of-scope patch rejection; pytest fix integration |
-| No SARIF export | `aifuzz/sarif.py` SARIF 2.1.0 for triage/regression/verdict/bisect, 4-coordinate regions, partialFingerprints; `--sarif` on verify/triage/regression/bisect/report | 7 unit tests + CLI tests |
-| No process sandboxing | `aifuzz/sandbox.py` (bwrap preferred, unshare weaker fallback, probe, fail-closed `AIFUZZ_SANDBOX=require`), `aifuzz sandbox --probe`, replay paths wrapped when `AIFUZZ_SANDBOX=1`, Docker hardening docs | 8 unit tests; Colab probe reality check: bwrap + unshare both `Operation not permitted` in the Colab container (documented; Docker/VM isolation required there) |
+| Heuristic static reachability | `aifuzz/static_ast.py` clang-AST engine (per-TU `-ast-dump=json`, direct calls + function-pointer/method refs + file-scope dispatch tables, project headers via `clang -MM` folded into TUs including header inline callers/dispatch tables, cache keyed by source path/include dirs/content/clang-version/flags/cache-version/transitive project-header contents, partial TU failures fall back in `auto` and stay conservative in explicit `clang-ast`), `engine: auto|clang-ast|heuristic`, external `fuzz-reachability` `fun:`/`src:` + `reachability.json` v2 import with demangling, file-aware lookup, dynamic-vs-static consistency override (`dynamic_static_mismatches`, effective unreachable count recomputed) | AST unit tests incl. header dispatch/inline, partial fallback, cache version/corrupt-line guards, fingerprint/lookup/demangle tests; Colab libpng scope refreshed post-remediation (see validation report) |
+| No similarity clustering | `aifuzz/cluster.py`: CASR-inspired weighted-LCS alignment (a=0.04, r=0.13) + complete-linkage at threshold 0.7 + same-class-family gate; finite [0,1] threshold validation; runtime-frame bare-name filtering; integrated into triage (`cluster_id`, `clustering` report) | unit tests + triage unit test; corrected per fact-check (`docs/research/04_gap_closing_factcheck.md`) from initial Levenshtein/greedy design |
+| Semantic API misuse | `aifuzz/semantic.py` clang-AST harness usage audit (fail-closed when required gate cannot run; unbraced control/void-cast/comma-LHS return-used handling; interprocedural helper taint, copy calls, compound assignments, declaration-ID shadowing, C++ methods); manifest `require_checked_returns` / `require_input_derived` require `target_functions`; semantic-oracle examples `semantic_oracle` (C) and `python_semantic` (Python/Atheris) | unit tests for bypass contexts/taint/C++ methods + fail-closed gate tests; pytest integration (unchecked fails, checked passes); Colab validator both examples PASS; real-LLM libpng spec with required return checks |
+| Python/Atheris language adapter | `language: python` in validator: Atheris launcher, strict schema (libfuzzer+python sanitizer only), AST-based Python lint with import-alias resolution, `python-exception` crash class + reversed traceback frames treated as crash-like by triage, `stat::number_of_executed_units` speed parsing, verify/triage/regression support, coverage reported skipped; POSIX `/bin/sh` requirement documented | pytest integration on Colab: `python_semantic` validator lane PASS + crash claim verified L2+; triage unit test; lint alias tests; Python unit tests |
+| L5 fix verification too weak | Patch scope checks both `---`/`+++` and `diff --git` paths; rejects `/dev/null` create/delete, rename/copy, binary, absolute/`..` paths, manifest/scope/out-of-scope edits; actual changed files after `patch -p1` must equal checked targets; relative `fix_patch`/artifact/corpus paths resolve against base dir; patched build artifact clean 3/3 **and** >=1 seed replays clean (no-seed fixes rejected); L5 requires L2+ (L4 with AFL++) | unit + integration tests incl. `---`/`+++` mismatch and deletion rejection, relative patch path; e2e 19/19 incl. out-of-scope patch rejection |
+| No SARIF export | `aifuzz/sarif.py` SARIF 2.1.0 for triage/regression/verdict/bisect/validator/campaign, valid 4-coordinate regions (`startColumn:1/endColumn:2`), normalized non-empty URIs, partialFingerprints; `--sarif` on verify/triage/regression/bisect/report | SARIF unit tests + CLI tests incl. `report --sarif` on validator report |
+| No process sandboxing | `aifuzz/sandbox.py` (bwrap preferred, unshare weaker fallback, probe cache keyed by backend+workdir, fail-closed `AIFUZZ_SANDBOX=require`), `aifuzz sandbox --probe` exits nonzero on failed probe, `doctor` fails under `require` if unusable, replay paths wrapped when `AIFUZZ_SANDBOX=1`, Docker hardening docs, bwrap read-only host-FS/`$HOME`/env caveat documented | unit tests incl. workdir cache and CLI exit codes; Colab probe reality check: bwrap + unshare both `Operation not permitted` in the Colab container (documented; Docker/VM isolation required there) |
 
 Fact-check corrections applied: cluster algorithm changed to weighted-LCS + complete
 linkage; external reachability parsers handle real fuzz-reachability formats; AST JSON
@@ -73,6 +73,12 @@ instability/incompleteness/location elision/pointer-ID caveats and header-hash c
 keys documented; sandbox claims distinguish bwrap vs unshare and record the Colab
 userns failure; semantic audit documented as heuristic/opt-in strict; L5 tightened;
 SARIF regions completed.
+
+**Final expert review remediation (2026-12-20):** the fresh-context adversarial review
+(`docs/reviews/final_expert_review.md`) found C1 + H1–H5 + M1–M4 + L1; all were fixed
+in `main` with regression tests and are traced finding-by-finding in
+`docs/reviews/final_expert_review_remediation.md`. Docs were corrected to match the
+implemented fail-closed/scope/cache/fingerprint/SARIF/sandbox behavior.
 
 ## Remaining open items (accepted, documented)
 
@@ -107,11 +113,10 @@ SARIF regions completed.
 - **NEW:** setup is distro/path agnostic, no-clang commands documented, dead links
   resolved, first "it is real" demo is `scripts/e2e_verify.py`; Python targets use the
   documented Atheris adapter (`harness/examples/python_semantic`).
-- **ADVERSARIAL:** all Critical/High findings fixed and covered by tests; final Colab
-  verification: **161 passed** (146 unit + 15 integration), e2e **19/19**, full
-  validator **19/19 PASS, 0 SKIP** (7 targets incl. semantic-oracle C + Python/Atheris),
-  clang-AST libpng scope with **0 dynamic/static mismatches**, real-LLM libpng harness
-  accepted iteration 1 with both return values checked, and a final fresh-context
-  expert review (`docs/reviews/final_expert_review.md`) with its findings remediated
-  (see validation report). Two coverage-replay bugs found during campaigns were also
-  fixed (`_coverage_export` per-file fallback + `%m` profile merging).
+- **ADVERSARIAL:** all Critical/High/Medium/Low findings from both adversarial reviews
+  fixed and covered by regression tests (final expert review remediation tracked in
+  `docs/reviews/final_expert_review_remediation.md`); post-remediation Colab verification
+  numbers and raw evidence are recorded in `docs/VALIDATION_REPORT.md` and
+  `docs/validation/`. Clang-AST libpng scope was refreshed after the header/cache/
+  fingerprint fixes; real-LLM libpng harness acceptance and two campaign coverage-replay
+  fixes remain as previously validated.

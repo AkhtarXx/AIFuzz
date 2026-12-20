@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import platform
 import shutil
 import sys
@@ -58,10 +59,14 @@ def cmd_doctor(args):
         "env_file_present": (Path.home() / ".aifuzz" / "env.sh").is_file(),
     }
     sb_detect = sandbox_mod.detect()
-    sb_probe = sandbox_mod.probe() if sb_detect.get("available") else {"ok": False, "detail": "unavailable"}
-    info["sandbox"] = {"detect": sb_detect, "probe": sb_probe}
+    sb_probe = sandbox_mod.probe() if sb_detect.get("available") else {
+        "ok": False, "detail": sb_detect.get("detail", "unavailable")}
+    sandbox_required = os.environ.get("AIFUZZ_SANDBOX", "").strip().lower() == "require"
+    info["sandbox"] = {"detect": sb_detect, "probe": sb_probe,
+                       "required": sandbox_required,
+                       "ok": bool(sb_probe.get("ok"))}
     core_ok = bool(info["python_ok"] and engines.get("libfuzzer") and targets)
-    info["ok"] = core_ok
+    info["ok"] = core_ok and (not sandbox_required or bool(sb_probe.get("ok")))
     if args.json:
         print(json.dumps(info, indent=2, default=str))
     else:
@@ -73,15 +78,19 @@ def cmd_doctor(args):
                                             for k, v in info["llvm_tools"].items()))
         print("  targets: %d (%s)" % (info["targets"], ", ".join(info["target_names"]) or "none"))
         print("  env.sh: %s" % ("present" if info["env_file_present"] else "absent"))
-        print("  sandbox: %s" % ("%s (probe %s)" % (sb_detect.get("backend"), "ok" if sb_probe.get("ok") else "failed: " + str(sb_probe.get("detail", ""))[:60])
-                                 if sb_detect.get("available") else sb_detect.get("detail")))
-        print("  status: %s" % ("READY" if core_ok else "NOT READY (need python>=3.10, clang/libFuzzer, targets)"))
+        print("  sandbox: %s%s" % ("%s (probe %s)" % (sb_detect.get("backend"), "ok" if sb_probe.get("ok") else "failed: " + str(sb_probe.get("detail", ""))[:60])
+                                   if sb_detect.get("available") else sb_detect.get("detail"),
+                                   " [REQUIRED]" if sandbox_required else " [optional]"))
+        status_line = "READY" if info["ok"] else (
+            "NOT READY (AIFUZZ_SANDBOX=require but sandbox unusable)" if core_ok
+            else "NOT READY (need python>=3.10, clang/libFuzzer, targets)")
+        print("  status: %s" % status_line)
         if not core_ok:
             print("  next: install the toolchain with `bash scripts/setup_wsl.sh` inside WSL/Linux,")
             print("        then run `aifuzz doctor` again (see README Quickstart).")
             print("  note: `aifuzz list` and `aifuzz scope-check` work without a toolchain;")
             print("        `scope`, `check`, `fuzz`, `triage` and `verify` need clang/llvm-cov.")
-    return 0 if core_ok else 1
+    return 0 if info["ok"] else 1
 
 
 def cmd_list(args):
@@ -425,8 +434,17 @@ def cmd_report(args):
 def cmd_sandbox(args):
     info = {"detect": sandbox_mod.detect()}
     if args.probe:
-        info["probe"] = sandbox_mod.probe()
+        if info["detect"].get("available"):
+            info["probe"] = sandbox_mod.probe()
+        else:
+            info["probe"] = {
+                "ok": False,
+                "backend": info["detect"].get("backend"),
+                "detail": info["detect"].get("detail", "sandbox unavailable"),
+            }
     print(json.dumps(info, indent=2, default=str))
+    if args.probe and not info["probe"].get("ok"):
+        return 1
     return 0
 
 

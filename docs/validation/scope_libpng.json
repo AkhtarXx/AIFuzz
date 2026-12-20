@@ -2,7 +2,7 @@
   "schema": "aifuzz.scopemap.v1",
   "aifuzz_version": "0.2.0",
   "target": "libpng_decode",
-  "generated": "2026-12-20T09:26:27.684423+00:00",
+  "generated": "2026-12-20T10:23:44.713505+00:00",
   "coverage_source": "seeds",
   "description": "libpng16 simplified-API decode pipeline. In scope: the decoder/transform core that consumes attacker-controlled PNG bytes (including x86_64 SIMD filter fast paths that are compiled into this build). Out of scope: tests, contributed code, non-x86 architecture SIMD paths, the write API (not exercised by this decode harness) and pure setter/getter APIs.",
   "summary": {
@@ -1613,10 +1613,13 @@
       "LLVMFuzzerTestOneInput",
       "png_image_begin_read_from_memory"
     ],
-    "source_files_count": 20,
-    "defined_functions": 422,
+    "source_files_count": 11,
+    "defined_functions": 403,
     "reachable_functions": 246,
-    "unreachable_functions": 176,
+    "unreachable_functions": 157,
+    "raw_unreachable_functions": 157,
+    "partial": false,
+    "failed_files": [],
     "unresolved_calls": [
       "__errno_location",
       "_setjmp",
@@ -1689,11 +1692,7 @@
     ],
     "dynamic_static_mismatches": [],
     "warnings": [
-      "clang AST failed for intprefix.c (file skipped, functions unknown): 20 errors generated.",
-      "clang AST failed for prefix.c (file skipped, functions unknown): 1 error generated.",
-      "clang AST failed for sym.c (file skipped, functions unknown): 20 errors generated.",
-      "clang AST failed for symbols.c (file skipped, functions unknown): 20 errors generated.",
-      "clang AST failed for vers.c (file skipped, functions unknown): 20 errors generated."
+      "skipped 9 TU(s) with no coverage functions: example.c, filter_sse2_intrinsics.c, intel_init.c, intprefix.c, pngpread.c, prefix.c, sym.c, symbols.c"
     ],
     "confidence": "high (clang AST)"
   },
@@ -1877,12 +1876,8 @@
   },
   "default_scope": false,
   "warnings": [
-    "clang AST failed for intprefix.c (file skipped, functions unknown): 20 errors generated.",
-    "clang AST failed for prefix.c (file skipped, functions unknown): 1 error generated.",
-    "clang AST failed for sym.c (file skipped, functions unknown): 20 errors generated.",
-    "clang AST failed for symbols.c (file skipped, functions unknown): 20 errors generated.",
-    "clang AST failed for vers.c (file skipped, functions unknown): 20 errors generated."
+    "skipped 9 TU(s) with no coverage functions: example.c, filter_sse2_intrinsics.c, intel_init.c, intprefix.c, pngpread.c, prefix.c, sym.c, symbols.c"
   ],
-  "fingerprint": "83479b19b255ad1256f94f699487e33e43cde69398a3f86646e07e5cf3c126a4",
+  "fingerprint": "31d38d2f78d8cce9f9f799832f4bbee1d66d83979898298769b998d3e891fcb1",
   "target_dir": "/content/aifuzz/targets/libpng_decode"
 }

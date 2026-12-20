@@ -244,6 +244,97 @@ def test_lint_python_target_rules_and_comments(tmp_path):
     assert any("missing atheris.Fuzz" in m for m in msgs)
 
 
+def test_lint_python_resolves_aliases_and_from_imports(tmp_path):
+    aliased = tmp_path / "aliased.py"
+    aliased.write_text(
+        "from sys import exit as e\nimport os as o\nimport time as t\n"
+        "import random as r\nimport subprocess as sp\nimport socket as sk\n"
+        "import atheris\n"
+        "def TestOneInput(data):\n"
+        "    if data:\n"
+        "        e(0); o._exit(0); t.time(); r.random(); sp.run([]); sk.socket()\n"
+        "atheris.Setup([], TestOneInput)\natheris.Fuzz()\n", encoding="utf-8")
+    msgs = [f["message"] for f in hc.lint_python_target(tmp_path, {"sources": ["aliased.py"]})]
+    for needle in ("sys.exit()", "os._exit()", "time.time()", "random.", "subprocess", "network I/O"):
+        assert any(needle in m for m in msgs), (needle, msgs)
+    from_import = tmp_path / "from_import.py"
+    from_import.write_text(
+        "from atheris import Setup, Fuzz\n"
+        "def TestOneInput(data):\n    return None\n"
+        "Setup([], TestOneInput)\nFuzz()\n", encoding="utf-8")
+    msgs2 = [f["message"] for f in hc.lint_python_target(tmp_path, {"sources": ["from_import.py"]})]
+    assert not any("missing atheris" in m for m in msgs2), msgs2
+
+
+def test_manifest_rejects_source_path_traversal():
+    m = dict(MINIMAL)
+    m["sources"] = ["../evil.c"]
+    assert any("relative paths" in e for e in hc.validate_manifest(m))
+    m = dict(PY_MINIMAL)
+    m["fuzz"] = {"dict": "../evil.txt"}
+    assert any("relative path" in e for e in hc.validate_manifest(m))
+    m = dict(MINIMAL)
+    m["fuzz"] = {"require_input_derived": True}
+    assert any("require_input_derived requires" in e for e in hc.validate_manifest(m))
+
+
+def _semantic_gate_target(tmp_path):
+    td = tmp_path / "gate_target"
+    td.mkdir()
+    (td / "fuzz_target.c").write_text(
+        "int target_fn(const unsigned char *d, unsigned long n) { return d ? (int)n : 0; }\n"
+        "int LLVMFuzzerTestOneInput(const unsigned char *d, unsigned long n) {\n"
+        "  return target_fn(d, n);\n}\n", encoding="utf-8")
+    (td / "manifest.yaml").write_text(
+        "name: gate_target\n"
+        "description: gate fixture\n"
+        "language: c\n"
+        "sources: [fuzz_target.c]\n"
+        "fuzz:\n"
+        "  max_len: 64\n"
+        "  timeout_sec: 3\n"
+        "  target_functions: [target_fn]\n"
+        "  require_checked_returns: [target_fn]\n"
+        "  require_input_derived: true\n"
+        "engines: [libfuzzer]\n"
+        "sanitizers: [address]\n", encoding="utf-8")
+    return td, hc.load_manifest(td)
+
+
+def _gate_opts(workdir):
+    from types import SimpleNamespace
+    return SimpleNamespace(workdir=str(workdir), engines=None, sanitizers=None,
+                           smoke_runs=1, smoke_box=1, crash_timeout=1,
+                           skip_crash_hunt=True, skip_stability=True, allow_skip=False)
+
+
+def test_semantic_gate_fails_closed_when_coverage_skipped(tmp_path, monkeypatch):
+    td, manifest = _semantic_gate_target(tmp_path)
+    from aifuzz import semantic as sem_mod
+    monkeypatch.setattr(hc, "coverage_measure",
+                        lambda *a, **k: {"skipped": "no profile written"})
+    monkeypatch.setattr(sem_mod, "analyze_harness_usage", lambda *a, **k: {
+        "available": True, "issues": [], "warnings": [], "functions": {}})
+    out = hc.validate_target(td, manifest, _gate_opts(tmp_path / "w1"), {})
+    assert out["status"] == "fail"
+    assert out["coverage"]["gate"]["ok"] is False
+    assert any("coverage skipped" in r for r in out["coverage"]["gate"]["reasons"])
+
+
+def test_semantic_gate_fails_closed_when_ast_unavailable(tmp_path, monkeypatch):
+    td, manifest = _semantic_gate_target(tmp_path)
+    from aifuzz import semantic as sem_mod
+    monkeypatch.setattr(hc, "coverage_measure",
+                        lambda *a, **k: {"gate": {"ok": True, "reasons": []},
+                                         "all_functions": {"reached": 1, "total": 1}})
+    monkeypatch.setattr(sem_mod, "analyze_harness_usage", lambda *a, **k: {
+        "available": False, "issues": [], "warnings": ["clang missing"]})
+    out = hc.validate_target(td, manifest, _gate_opts(tmp_path / "w2"), {})
+    assert out["status"] == "fail"
+    assert out["coverage"]["gate"]["ok"] is False
+    assert any("semantic audit unavailable" in r for r in out["coverage"]["gate"]["reasons"])
+
+
 def test_classify_python_exception_and_frames():
     out = (
         " === Uncaught Python exception: ===\n"

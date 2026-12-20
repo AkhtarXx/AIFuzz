@@ -49,6 +49,51 @@ def _report():
     }
 
 
+def test_python_exception_is_crash_like_in_triage(tmp_path, monkeypatch):
+    # Regression test for H4: triage must not drop python-exception artifacts.
+    from aifuzz import verify as vf
+    assert vf.is_crash_like("python-exception") is True
+    assert vf.is_crash_like("asan-heap-buffer-overflow") is True
+    assert vf.is_crash_like("oom") is False
+
+    target_dir = tmp_path / "py_target"
+    target_dir.mkdir()
+    manifest = {
+        "name": "py_target", "language": "python", "sources": ["fuzz.py"],
+        "sanitizers": ["python"], "engines": ["libfuzzer"],
+        "fuzz": {"timeout_sec": 5, "rss_limit_mb": 1024, "malloc_limit_mb": 1024},
+        "build": {},
+    }
+    (target_dir / "manifest.yaml").write_text("name: py_target\n", encoding="utf-8")
+    binary = tmp_path / "fakebin"
+    binary.write_text("", encoding="utf-8")
+    artifact = tmp_path / "crash.bin"
+    artifact.write_bytes(b"boom")
+    monkeypatch.setattr(tr, "find_target_dir", lambda name: target_dir)
+    monkeypatch.setattr(tr.hc, "load_env_file", lambda: None)
+    monkeypatch.setattr(tr.hc, "load_manifest", lambda d: manifest)
+    monkeypatch.setattr(tr.hc, "detect_engines", lambda: {"libfuzzer": {"detail": "fake"}})
+    monkeypatch.setattr(tr.hc, "build_target", lambda *a, **k: (binary, None))
+    monkeypatch.setattr(tr.hc, "sanitizer_env", lambda *a, **k: {})
+    monkeypatch.setattr(tr.hc, "git_info", lambda: {})
+    monkeypatch.setattr(tr.scope_mod, "load_scope", lambda d, m: {})
+    monkeypatch.setattr(tr.scope_mod, "check_frames_scope", lambda frames, scope, m: {
+        "ok": True, "verdict": "in_scope", "reason": "test",
+        "top_frame": {"function": "target", "file": "fuzz.py", "line": 1}})
+    monkeypatch.setattr(tr.verify_mod, "_replay", lambda *a, **k: {
+        "rc": 1, "class": "python-exception",
+        "frames": ["target fuzz.py:1"], "stack_hash": "h" * 16,
+        "crashed": True, "crash_like": True, "tail": "Uncaught Python exception: boom"})
+    monkeypatch.setattr(tr.verify_mod, "_find_known_bug", lambda *a, **k: None)
+    monkeypatch.setattr(tr.verify_mod, "_read_source_line", lambda *a, **k: None)
+
+    report = tr.triage_artifacts("py_target", [artifact], workdir=str(tmp_path / "work"),
+                                 minimize=False, replay_count=2, sanitizer="python")
+    assert report["summary"]["unique_bugs"] == 1, report
+    assert report["summary"]["non_crashes"] == 0
+    assert report["bugs"][0]["class"] == "python-exception"
+
+
 def test_apply_clustering_assigns_cluster_ids_and_summary():
     report = {
         "summary": {},

@@ -42,6 +42,7 @@ RUNS_RE = re.compile(r"#(\d+)[\s:]")
 LINT_RULES = [
     ("error", re.compile(r"\bexit\s*\("), "exit() breaks the fuzz loop"),
     ("error", re.compile(r"\b_exit\s*\("), "_exit() breaks the fuzz loop"),
+    ("error", re.compile(r"\b_Exit\s*\("), "_Exit() breaks the fuzz loop"),
     ("error", re.compile(r"\bsystem\s*\("), "system() is forbidden in targets"),
     ("error", re.compile(r"\bsrand\s*\("), "srand() breaks determinism"),
     ("error", re.compile(r"\brand\s*\(\s*\)"), "rand() breaks determinism"),
@@ -196,7 +197,11 @@ def validate_manifest(m):
     srcs = m.get("sources")
     if not isinstance(srcs, list) or not srcs or not all(isinstance(s, str) and s.strip() for s in srcs):
         errors.append("sources must be a non-empty list of file names")
-    elif lang == "python":
+    else:
+        for s in srcs:
+            if (s.startswith("/") or re.match(r"^[A-Za-z]:[\\/]", s) or ".." in re.split(r"[\\/]", s)):
+                errors.append("sources entries must be relative paths inside the target dir: %s" % s)
+    if isinstance(srcs, list) and srcs and lang == "python":
         if len(srcs) != 1 or not srcs[0].endswith(".py"):
             errors.append("python targets require exactly one .py source (the Atheris harness)")
     engines = m.get("engines")
@@ -264,8 +269,12 @@ def validate_manifest(m):
             if unknown:
                 errors.append("fuzz.require_checked_returns entries must be declared in "
                               "target_functions: %s" % ", ".join(unknown))
-    if "require_input_derived" in fuzz and not isinstance(fuzz["require_input_derived"], bool):
-        errors.append("fuzz.require_input_derived must be a boolean")
+    if "require_input_derived" in fuzz:
+        if not isinstance(fuzz["require_input_derived"], bool):
+            errors.append("fuzz.require_input_derived must be a boolean")
+        elif fuzz["require_input_derived"] and not (
+                isinstance(fuzz.get("target_functions"), list) and fuzz.get("target_functions")):
+            errors.append("fuzz.require_input_derived requires fuzz.target_functions")
     if lang == "python":
         eng = m.get("engines")
         if isinstance(eng, list) and any(e != "libfuzzer" for e in eng if isinstance(e, str)):
@@ -294,8 +303,12 @@ def validate_manifest(m):
         elif isinstance(sanitizers, list) and "address" not in sanitizers:
             errors.append("expected_crash targets must include the address sanitizer (crash-hunt gate runs only under ASan)")
     for key in ("dict", "seeds", "seed_gen"):
-        if fuzz.get(key) is not None and not isinstance(fuzz.get(key), str):
+        v = fuzz.get(key)
+        if v is not None and not isinstance(v, str):
             errors.append("fuzz.%s must be a file/dir name or null" % key)
+        elif isinstance(v, str) and (v.startswith("/") or re.match(r"^[A-Za-z]:[\\/]", v)
+                                     or ".." in re.split(r"[\\/]", v)):
+            errors.append("fuzz.%s must be a relative path inside the target dir" % key)
     return errors
 
 
@@ -924,27 +937,89 @@ def _blank_python_comments_strings(text):
 
 
 def lint_python_target(target_dir, manifest):
+    """Python/Atheris lint using the ast module (resolves import aliases)."""
+    import ast as pyast
     findings = []
-    all_code = []
+    src0 = manifest["sources"][0]
     for src in manifest["sources"]:
         text = (target_dir / src).read_text(encoding="utf-8", errors="replace")
-        stripped = _blank_python_comments_strings(text)
-        all_code.append(stripped)
-        for sev, rx, msg in PY_LINT_RULES:
-            for i, line in enumerate(stripped.splitlines(), 1):
-                if rx.search(line):
-                    findings.append({"severity": sev, "file": src, "line": i, "message": msg})
-    code = "\n".join(all_code)
-    src0 = manifest["sources"][0]
-    if not re.search(r"\batheris\.Setup\s*\(", code):
-        findings.append({"severity": "error", "file": src0, "line": 0,
-                         "message": "missing atheris.Setup(sys.argv, TestOneInput) entry point"})
-    if not re.search(r"\batheris\.Fuzz\s*\(", code):
-        findings.append({"severity": "error", "file": src0, "line": 0,
-                         "message": "missing atheris.Fuzz() call"})
-    if not re.search(r"^\s*def\s+\w+\s*\(", code, re.M):
-        findings.append({"severity": "error", "file": src0, "line": 0,
-                         "message": "missing fuzz target function definition"})
+        try:
+            tree = pyast.parse(text, filename=src)
+        except SyntaxError as e:
+            findings.append({"severity": "error", "file": src, "line": e.lineno or 0,
+                             "message": "python syntax error: %s" % e.msg})
+            continue
+        aliases = {}
+        for node in pyast.walk(tree):
+            if isinstance(node, pyast.Import):
+                for a in node.names:
+                    if a.asname:
+                        aliases[a.asname] = a.name
+                    else:
+                        aliases[a.name.split(".")[0]] = a.name.split(".")[0]
+            elif isinstance(node, pyast.ImportFrom):
+                mod = node.module or ""
+                for a in node.names:
+                    if a.name == "*":
+                        continue
+                    aliases[a.asname or a.name] = ("%s.%s" % (mod, a.name)).strip(".")
+
+        def resolve_name(n):
+            if isinstance(n, pyast.Name):
+                return aliases.get(n.id, n.id)
+            if isinstance(n, pyast.Attribute):
+                base = resolve_name(n.value)
+                return ("%s.%s" % (base, n.attr)) if base else None
+            return None
+
+        setup_seen = fuzz_seen = def_seen = False
+        for node in pyast.walk(tree):
+            if isinstance(node, (pyast.FunctionDef, pyast.AsyncFunctionDef)):
+                def_seen = True
+            if not isinstance(node, pyast.Call):
+                continue
+            name = resolve_name(node.func)
+            line = getattr(node, "lineno", 0) or 0
+            if name in ("atheris.Setup",):
+                setup_seen = True
+            elif name in ("atheris.Fuzz",):
+                fuzz_seen = True
+            if name in ("sys.exit", "os._exit", "_exit", "exit", "quit", "os.abort"):
+                findings.append({"severity": "error", "file": src, "line": line,
+                                 "message": "exit()/abort() breaks the fuzz loop (%s())" % name})
+            elif name in ("time.time", "time.sleep", "time.monotonic", "time.perf_counter"):
+                findings.append({"severity": "error", "file": src, "line": line,
+                                 "message": "%s() breaks determinism/fuzzing" % name})
+            elif name == "os.urandom":
+                findings.append({"severity": "error", "file": src, "line": line,
+                                 "message": "os.urandom() breaks determinism"})
+            elif name and name.startswith("random.") and name != "random.Random":
+                findings.append({"severity": "error", "file": src, "line": line,
+                                 "message": "random module breaks determinism (%s)" % name})
+            elif name and name.startswith("subprocess."):
+                findings.append({"severity": "error", "file": src, "line": line,
+                                 "message": "subprocess is forbidden in targets"})
+            elif name and name.startswith("socket."):
+                findings.append({"severity": "error", "file": src, "line": line,
+                                 "message": "network I/O is forbidden in targets"})
+            elif name == "open":
+                findings.append({"severity": "warn", "file": src, "line": line,
+                                 "message": "file I/O slows fuzzing"})
+            elif name == "print":
+                findings.append({"severity": "warn", "file": src, "line": line,
+                                 "message": "print slows fuzzing"})
+            elif name and name.startswith("threading."):
+                findings.append({"severity": "warn", "file": src, "line": line,
+                                 "message": "threads must be joined before return"})
+        if not setup_seen:
+            findings.append({"severity": "error", "file": src, "line": 0,
+                             "message": "missing atheris.Setup(sys.argv, TestOneInput) entry point"})
+        if not fuzz_seen:
+            findings.append({"severity": "error", "file": src, "line": 0,
+                             "message": "missing atheris.Fuzz() call"})
+        if not def_seen:
+            findings.append({"severity": "error", "file": src, "line": 0,
+                             "message": "missing fuzz target function definition"})
     return findings
 
 
@@ -955,9 +1030,9 @@ def lint_target(target_dir, manifest):
     abi_seen = False
     for src in manifest["sources"]:
         text = (target_dir / src).read_text(encoding="utf-8", errors="replace")
-        if "LLVMFuzzerTestOneInput" in text:
-            abi_seen = True
         stripped = strip_c_comments(text)
+        if "LLVMFuzzerTestOneInput" in stripped:
+            abi_seen = True
         for sev, rx, msg in LINT_RULES:
             for i, line in enumerate(stripped.splitlines(), 1):
                 if rx.search(line):
@@ -1230,14 +1305,14 @@ def coverage_measure_full(target_dir, manifest, corpus_dir, work, engines):
         if collisions:
             reasons.append("harness defines target symbol(s) locally: %s"
                            % ", ".join(collisions[:5]))
-        if tf_info and tf_info["missing"]:
-            reasons.append("declared target_functions not reached: %s"
-                           % ", ".join(tf_info["missing"]))
         if lib_in_scope and lib_reached == 0:
             reasons.append("harness reaches none of the %d in-scope library functions"
                            % len(lib_in_scope))
     elif scope is None:
         reasons.append("scope error: %s" % scope_error)
+    if tf_info and tf_info["missing"]:
+        reasons.append("declared target_functions not reached: %s"
+                       % ", ".join(tf_info["missing"]))
     result["gate"] = {"ok": not reasons, "reasons": reasons}
     return result
 
@@ -1424,15 +1499,30 @@ def validate_target(target_dir, manifest, opts, engines):
     else:
         status = "pass"
     coverage = coverage_measure(target_dir, manifest, corpus_dir, work, engines)
-    if (fuzz.get("target_functions") and manifest.get("language") in ("c", "cpp")
-            and coverage and "skipped" not in coverage):
+    if coverage is None:
+        coverage = {}
+    if fuzz.get("target_functions") and ("skipped" in coverage or not coverage.get("gate")):
+        reason = (("coverage skipped (%s)" % coverage.get("skipped"))
+                  if "skipped" in coverage else "coverage gate did not run")
+        coverage["gate"] = {
+            "ok": False,
+            "reasons": ["%s: target_functions/target-fidelity gate could not run" % reason],
+        }
+    if fuzz.get("target_functions") and manifest.get("language") in ("c", "cpp"):
         from . import semantic as semantic_mod
         sem = semantic_mod.analyze_harness_usage(target_dir, manifest)
         coverage["semantic"] = sem
-        if sem.get("available"):
-            req_ret = set(fuzz.get("require_checked_returns") or [])
-            req_in = bool(fuzz.get("require_input_derived"))
-            sem_reasons = []
+        req_ret = set(fuzz.get("require_checked_returns") or [])
+        req_in = bool(fuzz.get("require_input_derived"))
+        # Declaring target_functions is itself a semantic contract (functions must
+        # be called), so the audit is always required inside this block.
+        sem_required = True
+        sem_reasons = []
+        if not sem.get("available"):
+            if sem_required:
+                sem_reasons.append("semantic audit unavailable (required by manifest): %s"
+                                   % "; ".join(sem.get("warnings") or ["unknown reason"]))
+        else:
             for iss in sem.get("issues", []):
                 kind, fn = iss.get("kind"), iss.get("function")
                 if kind == "not_called":
@@ -1441,14 +1531,14 @@ def validate_target(target_dir, manifest, opts, engines):
                     sem_reasons.append(iss.get("detail"))
                 elif kind == "no_input_derived_call" and req_in:
                     sem_reasons.append(iss.get("detail"))
-            if sem_reasons:
-                gate = coverage.get("gate") or {"ok": True, "reasons": []}
-                gate["ok"] = False
-                gate["reasons"] = list(gate.get("reasons", [])) + sem_reasons
-                coverage["gate"] = gate
+        if sem_reasons:
+            gate = coverage.get("gate") or {"ok": True, "reasons": []}
+            gate["ok"] = False
+            gate["reasons"] = list(gate.get("reasons", [])) + sem_reasons
+            coverage["gate"] = gate
     target_reason = None
     gate = (coverage or {}).get("gate") or {}
-    if status == "pass" and gate.get("ok") is False:
+    if status in ("pass", "skip") and gate.get("ok") is False:
         status = "fail"
         target_reason = ("target-fidelity/coverage gate failed: "
                          + "; ".join(gate.get("reasons", [])))

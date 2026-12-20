@@ -1,8 +1,8 @@
 {
   "schema_version": 2,
   "aifuzz_version": "0.2.0",
-  "run_id": "20261220T093451Z-533d766c",
-  "generated": "2026-12-20T09:34:51.303114+00:00",
+  "run_id": "20261220T101826Z-aa92063a",
+  "generated": "2026-12-20T10:18:26.029377+00:00",
   "host": {
     "platform": "Linux-6.6.159+-x86_64-with-glibc2.39",
     "machine": "x86_64"
@@ -124,7 +124,7 @@
               "early_crash": false
             },
             "speed": {
-              "exec_per_sec": 133333,
+              "exec_per_sec": 122889,
               "ok": true,
               "issue": null,
               "early_crash": false
@@ -145,7 +145,7 @@
               "replay_truncated": false,
               "crashes": [
                 {
-                  "artifact": "/root/.aifuzz/work/targets/chunked_format/artifacts-libfuzzer-address/crash-d6fdaaa0b0c97052f3c165efe6295be8099005f5",
+                  "artifact": "/root/.aifuzz/work/targets/chunked_format/artifacts-libfuzzer-address/crash-c32838ba32f52a8e8614488ef96463e5af1eb4f2",
                   "class": "asan-stack-buffer-overflow",
                   "top_frames": [
                     "__asan_memcpy (/root/.aifuzz/work/targets/chunked_format/build-libfuzzer-address/fuzz_target+0xfed17) (BuildId: 7fb109bb8d4dc8b3b158358ecc019ebf0878444c)",
@@ -156,11 +156,11 @@
                   ],
                   "stack_hash": "0d21adbd7d520939",
                   "deterministic": true,
-                  "sha256": "d82f9c7419ef204376381bcfa1f8b6c30c169251640593824b432129def2275f",
-                  "size": 26
+                  "sha256": "468a1296d89caf3f8c5c4cc25b5b87ccd2f1b075ffce8bcc6aa7d9770a12a947",
+                  "size": 29
                 }
               ],
-              "repro_cmd": "/root/.aifuzz/work/targets/chunked_format/build-libfuzzer-address/fuzz_target /root/.aifuzz/work/targets/chunked_format/artifacts-libfuzzer-address/crash-d6fdaaa0b0c97052f3c165efe6295be8099005f5",
+              "repro_cmd": "/root/.aifuzz/work/targets/chunked_format/build-libfuzzer-address/fuzz_target /root/.aifuzz/work/targets/chunked_format/artifacts-libfuzzer-address/crash-c32838ba32f52a8e8614488ef96463e5af1eb4f2",
               "crash_class": "asan-stack-buffer-overflow"
             }
           },
@@ -184,19 +184,19 @@
             "smoke": {
               "ok": true,
               "issue": null,
-              "replay_per_sec": 1283.8,
+              "replay_per_sec": 1202.9,
               "replayed": 5
             },
             "crash_hunt": {
               "found": true,
               "seconds": 30.0,
               "unique_bugs": 1,
-              "crash_count": 13,
+              "crash_count": 8,
               "non_crashes": [],
               "replay_truncated": false,
               "crashes": [
                 {
-                  "artifact": "/root/.aifuzz/work/targets/chunked_format/afl-campaign-address/default/crashes/id:000000,sig:06,src:000002,time:6,execs:30,op:havoc,rep:3",
+                  "artifact": "/root/.aifuzz/work/targets/chunked_format/afl-campaign-address/default/crashes/id:000000,sig:06,src:000024,time:242,execs:7681,op:havoc,rep:8",
                   "class": "asan-stack-buffer-overflow",
                   "top_frames": [
                     "__asan_memcpy (/root/.aifuzz/work/targets/chunked_format/build-aflplusplus-address/fuzz_target+0xc89f7) (BuildId: e5ca8d3111f1a010f7be7d2a2faa9b6d96842228)",
@@ -207,17 +207,17 @@
                   ],
                   "stack_hash": "3f7825b3f402ee89",
                   "deterministic": true,
-                  "sha256": "44d4b0c2563ba70e8fd5b18e5a8514ab7f5447cbe28e0c2670d477d3c476bc0f",
-                  "size": 35
+                  "sha256": "10d589aaaa6d9150dbcd2efc5e13bb965950f926afefd5140f71c4c09a2fc684",
+                  "size": 58
                 }
               ],
-              "repro_cmd": "/root/.aifuzz/work/targets/chunked_format/build-aflplusplus-address/fuzz_target /root/.aifuzz/work/targets/chunked_format/afl-campaign-address/default/crashes/id:000000,sig:06,src:000002,time:6,execs:30,op:havoc,rep:3",
+              "repro_cmd": "/root/.aifuzz/work/targets/chunked_format/build-aflplusplus-address/fuzz_target /root/.aifuzz/work/targets/chunked_format/afl-campaign-address/default/crashes/id:000000,sig:06,src:000024,time:242,execs:7681,op:havoc,rep:8",
               "crash_class": "asan-stack-buffer-overflow",
               "campaign_stats": {
-                "execs_done": "668271",
-                "execs_per_sec": "22273.47",
-                "corpus_count": "53",
-                "saved_crashes": "13",
+                "execs_done": "630034",
+                "execs_per_sec": "20999.03",
+                "corpus_count": "54",
+                "saved_crashes": "8",
                 "saved_hangs": "0"
               },
               "stability_pct": 100.0
@@ -242,14 +242,14 @@
             },
             "crash_hunt": {
               "found": true,
-              "seconds": 30.3,
+              "seconds": 30.5,
               "unique_bugs": 1,
               "crash_count": 20,
               "non_crashes": [],
               "replay_truncated": false,
               "crashes": [
                 {
-                  "artifact": "/root/.aifuzz/work/targets/chunked_format/honggfuzz-address/crashes/SIGABRT.PC.55571894381a.STACK.147aa68e87.CODE.-6.ADDR.0.INSTR.lea____-0x848(%rbp),%rdx.fuzz",
+                  "artifact": "/root/.aifuzz/work/targets/chunked_format/honggfuzz-address/crashes/SIGABRT.PC.559b310e081a.STACK.147aa68e87.CODE.-6.ADDR.0.INSTR.lea____-0x848(%rbp),%rdx.fuzz",
                   "class": "asan-stack-buffer-overflow",
                   "top_frames": [
                     "memcpy (/root/.aifuzz/work/targets/chunked_format/build-honggfuzz-address/fuzz_target+0xc7819) (BuildId: e4b2c061feb4badd96e71b56d69aa4437d78db7f)",
@@ -260,11 +260,11 @@
                   ],
                   "stack_hash": "8836c188ca6543a7",
                   "deterministic": true,
-                  "sha256": "4cfc4d807e7a416858e3b2897b195c78af31b0f8fee44722da0b27446d8d358f",
-                  "size": 39
+                  "sha256": "045acf8663a093857a63596d70d50cf46a32719e62c6ed501d47735709528275",
+                  "size": 36
                 }
               ],
-              "repro_cmd": "/root/.aifuzz/work/targets/chunked_format/build-honggfuzz-address/fuzz_target /root/.aifuzz/work/targets/chunked_format/honggfuzz-address/crashes/SIGABRT.PC.55571894381a.STACK.147aa68e87.CODE.-6.ADDR.0.INSTR.lea____-0x848(%rbp),%rdx.fuzz",
+              "repro_cmd": "/root/.aifuzz/work/targets/chunked_format/build-honggfuzz-address/fuzz_target /root/.aifuzz/work/targets/chunked_format/honggfuzz-address/crashes/SIGABRT.PC.559b310e081a.STACK.147aa68e87.CODE.-6.ADDR.0.INSTR.lea____-0x848(%rbp),%rdx.fuzz",
               "crash_class": "asan-stack-buffer-overflow"
             }
           },
@@ -372,7 +372,7 @@
               "early_crash": false
             },
             "speed": {
-              "exec_per_sec": 102253,
+              "exec_per_sec": 100848,
               "ok": true,
               "issue": null,
               "early_crash": false
@@ -393,7 +393,7 @@
               "replay_truncated": false,
               "crashes": [
                 {
-                  "artifact": "/root/.aifuzz/work/targets/kv_config/artifacts-libfuzzer-address/crash-d67b0f182ff5508b4599ed324604efca1bcdc6ae",
+                  "artifact": "/root/.aifuzz/work/targets/kv_config/artifacts-libfuzzer-address/crash-ce0ddd60922adf5a3cc5a7c53b772e5fc01a250a",
                   "class": "asan-heap-buffer-overflow",
                   "top_frames": [
                     "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
@@ -404,11 +404,11 @@
                   ],
                   "stack_hash": "a8a67a2ce788a00d",
                   "deterministic": true,
-                  "sha256": "4c2a75945035aeb69d2a97eae4e1807a1af5e95a97f5610f056cf462a470ca2e",
-                  "size": 36
+                  "sha256": "e47904bf80796bbd69f252f4653a78c75de1a58fe490317464bd14a2c1bee5f4",
+                  "size": 22
                 }
               ],
-              "repro_cmd": "/root/.aifuzz/work/targets/kv_config/build-libfuzzer-address/fuzz_target /root/.aifuzz/work/targets/kv_config/artifacts-libfuzzer-address/crash-d67b0f182ff5508b4599ed324604efca1bcdc6ae",
+              "repro_cmd": "/root/.aifuzz/work/targets/kv_config/build-libfuzzer-address/fuzz_target /root/.aifuzz/work/targets/kv_config/artifacts-libfuzzer-address/crash-ce0ddd60922adf5a3cc5a7c53b772e5fc01a250a",
               "crash_class": "asan-heap-buffer-overflow"
             }
           },
@@ -432,19 +432,19 @@
             "smoke": {
               "ok": true,
               "issue": null,
-              "replay_per_sec": 498.1,
+              "replay_per_sec": 541.8,
               "replayed": 2
             },
             "crash_hunt": {
               "found": true,
               "seconds": 30.0,
               "unique_bugs": 1,
-              "crash_count": 16,
+              "crash_count": 18,
               "non_crashes": [],
               "replay_truncated": false,
               "crashes": [
                 {
-                  "artifact": "/root/.aifuzz/work/targets/kv_config/afl-campaign-address/default/crashes/id:000000,sig:06,src:000000,time:22,execs:532,op:havoc,rep:6",
+                  "artifact": "/root/.aifuzz/work/targets/kv_config/afl-campaign-address/default/crashes/id:000000,sig:06,src:000000,time:20,execs:504,op:havoc,rep:3",
                   "class": "asan-heap-buffer-overflow",
                   "top_frames": [
                     "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
@@ -455,17 +455,17 @@
                   ],
                   "stack_hash": "a8a67a2ce788a00d",
                   "deterministic": true,
-                  "sha256": "58bb2e2df5b166d22646cfc371edefb4e6cb0c5656bcf336d3d93a182cf4d7e0",
-                  "size": 27
+                  "sha256": "66be22ad93267b57a866cd638c4dc4ee91b99ee4ee61c75c7132520a8396d290",
+                  "size": 23
                 }
               ],
-              "repro_cmd": "/root/.aifuzz/work/targets/kv_config/build-aflplusplus-address/fuzz_target /root/.aifuzz/work/targets/kv_config/afl-campaign-address/default/crashes/id:000000,sig:06,src:000000,time:22,execs:532,op:havoc,rep:6",
+              "repro_cmd": "/root/.aifuzz/work/targets/kv_config/build-aflplusplus-address/fuzz_target /root/.aifuzz/work/targets/kv_config/afl-campaign-address/default/crashes/id:000000,sig:06,src:000000,time:20,execs:504,op:havoc,rep:3",
               "crash_class": "asan-heap-buffer-overflow",
               "campaign_stats": {
-                "execs_done": "333462",
-                "execs_per_sec": "11114.66",
-                "corpus_count": "110",
-                "saved_crashes": "16",
+                "execs_done": "321569",
+                "execs_per_sec": "10718.61",
+                "corpus_count": "108",
+                "saved_crashes": "18",
                 "saved_hangs": "0"
               },
               "stability_pct": 100.0
@@ -490,14 +490,14 @@
             },
             "crash_hunt": {
               "found": true,
-              "seconds": 31.1,
+              "seconds": 30.5,
               "unique_bugs": 1,
               "crash_count": 20,
               "non_crashes": [],
               "replay_truncated": false,
               "crashes": [
                 {
-                  "artifact": "/root/.aifuzz/work/targets/kv_config/honggfuzz-address/crashes/SIGABRT.PC.555bb0673512.STACK.1bbfdf1aa1.CODE.-6.ADDR.0.INSTR.lea____0x5484f(%rip),%rdi________#_0x00054856.fuzz",
+                  "artifact": "/root/.aifuzz/work/targets/kv_config/honggfuzz-address/crashes/SIGABRT.PC.556316360512.STACK.1bbfdf1aa1.CODE.-6.ADDR.0.INSTR.lea____0x5484f(%rip),%rdi________#_0x00054856.fuzz",
                   "class": "asan-heap-buffer-overflow",
                   "top_frames": [
                     "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
@@ -508,11 +508,11 @@
                   ],
                   "stack_hash": "a8a67a2ce788a00d",
                   "deterministic": true,
-                  "sha256": "61e3ddef2b0441b843bac23e6884f2e6c8893b980a339dd4cf812cb9b56fc3e0",
-                  "size": 56
+                  "sha256": "07f9affb736360a530daab1f8a802dda67ce5024e2e7f21cf91ca44350cdc01a",
+                  "size": 53
                 }
               ],
-              "repro_cmd": "/root/.aifuzz/work/targets/kv_config/build-honggfuzz-address/fuzz_target /root/.aifuzz/work/targets/kv_config/honggfuzz-address/crashes/SIGABRT.PC.555bb0673512.STACK.1bbfdf1aa1.CODE.-6.ADDR.0.INSTR.lea____0x5484f(%rip),%rdi________#_0x00054856.fuzz",
+              "repro_cmd": "/root/.aifuzz/work/targets/kv_config/build-honggfuzz-address/fuzz_target /root/.aifuzz/work/targets/kv_config/honggfuzz-address/crashes/SIGABRT.PC.556316360512.STACK.1bbfdf1aa1.CODE.-6.ADDR.0.INSTR.lea____0x5484f(%rip),%rdi________#_0x00054856.fuzz",
               "crash_class": "asan-heap-buffer-overflow"
             }
           },
@@ -592,7 +592,7 @@
               "early_crash": true
             },
             "speed": {
-              "exec_per_sec": 4044,
+              "exec_per_sec": 3640,
               "ok": true,
               "issue": "python-exception",
               "early_crash": true
@@ -730,7 +730,7 @@
               "early_crash": true
             },
             "speed": {
-              "exec_per_sec": 2043,
+              "exec_per_sec": 1893,
               "ok": true,
               "issue": "asan-crash",
               "early_crash": true
@@ -751,7 +751,7 @@
               "replay_truncated": false,
               "crashes": [
                 {
-                  "artifact": "/root/.aifuzz/work/targets/semantic_oracle/artifacts-libfuzzer-address/crash-7df53c2ed111d7d88667db69626e5800a58aa777",
+                  "artifact": "/root/.aifuzz/work/targets/semantic_oracle/artifacts-libfuzzer-address/crash-e47580ecdaeadf62932c8174abeddda9aa31f129",
                   "class": "asan-SEGV",
                   "top_frames": [
                     "pthread_kill (/lib/x86_64-linux-gnu/libc.so.6+0x9e8fc) (BuildId: 36332baa6d9a6dea0fc8a69c4fabb902da2741ed)",
@@ -762,11 +762,11 @@
                   ],
                   "stack_hash": "42c7e619f3f295a6",
                   "deterministic": true,
-                  "sha256": "d43d8ca6e996abafe8a8400801aae29d0e60ecb79fee41705a57df6e865fb260",
-                  "size": 8
+                  "sha256": "84f429deb72f4408d0ed42e7846ef6730454b93b2ed29878e66e8e162a195eb4",
+                  "size": 7
                 }
               ],
-              "repro_cmd": "/root/.aifuzz/work/targets/semantic_oracle/build-libfuzzer-address/fuzz_target /root/.aifuzz/work/targets/semantic_oracle/artifacts-libfuzzer-address/crash-7df53c2ed111d7d88667db69626e5800a58aa777",
+              "repro_cmd": "/root/.aifuzz/work/targets/semantic_oracle/build-libfuzzer-address/fuzz_target /root/.aifuzz/work/targets/semantic_oracle/artifacts-libfuzzer-address/crash-e47580ecdaeadf62932c8174abeddda9aa31f129",
               "crash_class": "asan-SEGV"
             }
           },
@@ -865,7 +865,7 @@
           "gates": {
             "build": {
               "ok": true,
-              "seconds": 0.2
+              "seconds": 0.3
             },
             "smoke": {
               "ok": true,
@@ -875,7 +875,7 @@
               "early_crash": false
             },
             "speed": {
-              "exec_per_sec": 103936,
+              "exec_per_sec": 101017,
               "ok": true,
               "issue": null,
               "early_crash": false
@@ -913,7 +913,7 @@
               "early_crash": false
             },
             "speed": {
-              "exec_per_sec": 244292,
+              "exec_per_sec": 204698,
               "ok": true,
               "issue": null,
               "early_crash": false
@@ -946,7 +946,7 @@
             "smoke": {
               "ok": true,
               "issue": null,
-              "replay_per_sec": 263.2,
+              "replay_per_sec": 236.8,
               "replayed": 1
             }
           },
@@ -970,7 +970,7 @@
             "smoke": {
               "ok": true,
               "issue": null,
-              "replay_per_sec": 733.3,
+              "replay_per_sec": 555.7,
               "replayed": 1
             }
           },
@@ -994,7 +994,7 @@
             "smoke": {
               "ok": true,
               "crashes": 0,
-              "seconds": 10.1
+              "seconds": 10.7
             }
           },
           "limits": {
@@ -1113,7 +1113,7 @@
           "gates": {
             "build": {
               "ok": true,
-              "seconds": 0.2
+              "seconds": 0.3
             },
             "smoke": {
               "ok": true,
@@ -1123,7 +1123,7 @@
               "early_crash": false
             },
             "speed": {
-              "exec_per_sec": 125606,
+              "exec_per_sec": 119418,
               "ok": true,
               "issue": null,
               "early_crash": false
@@ -1165,7 +1165,7 @@
               "early_crash": false
             },
             "speed": {
-              "exec_per_sec": 263749,
+              "exec_per_sec": 244087,
               "ok": true,
               "issue": null,
               "early_crash": false
@@ -1292,7 +1292,7 @@
               "early_crash": false
             },
             "speed": {
-              "exec_per_sec": 12068,
+              "exec_per_sec": 11786,
               "ok": true,
               "issue": null,
               "early_crash": false
@@ -1325,7 +1325,7 @@
             "smoke": {
               "ok": true,
               "issue": null,
-              "replay_per_sec": 1116.1,
+              "replay_per_sec": 992.7,
               "replayed": 6
             }
           },
@@ -1349,7 +1349,7 @@
             "smoke": {
               "ok": true,
               "crashes": 0,
-              "seconds": 10.3
+              "seconds": 11.1
             }
           },
           "limits": {

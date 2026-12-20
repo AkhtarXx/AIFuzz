@@ -174,6 +174,8 @@ def _normalize_for_similarity(frames, max_frames=DEFAULT_MAX_FRAMES):
         parsed = scope_mod.parse_frame(s)
         if scope_mod._is_runtime_frame(parsed):
             continue
+        if scope_mod._is_runtime_frame({"raw": s, "function": s, "file": None, "line": None}):
+            continue
         out.append(_normalize_function(s))
         if max_frames is not None and len(out) >= max(0, int(max_frames)):
             break
@@ -235,6 +237,9 @@ def cluster_crashes(entries, threshold=DEFAULT_THRESHOLD):
     strategy at distance 0.3 (threshold 0.7).
     """
     entries = list(entries or [])
+    if (isinstance(threshold, bool) or not isinstance(threshold, (int, float))
+            or not math.isfinite(float(threshold)) or not 0.0 <= float(threshold) <= 1.0):
+        raise ValueError("clustering threshold must be a finite number in [0, 1]")
     threshold = float(threshold)
     n = len(entries)
     raw_list = []

@@ -178,6 +178,28 @@ def test_probe_handles_missing_wrapper_and_timeout(monkeypatch):
     assert "timed out" in info["detail"]
 
 
+def test_probe_cache_key_includes_workdir(monkeypatch, tmp_path):
+    monkeypatch.setattr(sb, "_PROBE_CACHE", {})
+    calls = []
+
+    def fake_run(cmd, **kwargs):
+        calls.append(cmd)
+        return SimpleNamespace(returncode=0, stdout="1\n", stderr="")
+
+    monkeypatch.setattr(sb.subprocess, "run", fake_run)
+    w1 = tmp_path / "w1"
+    w2 = tmp_path / "w2"
+    w1.mkdir(); w2.mkdir()
+    assert sb.probe(backend="bwrap", workdir=str(w1))["ok"] is True
+    assert len(calls) == 1
+    assert "--bind" in calls[0] and str(w1.resolve()) in calls[0]
+    assert sb.probe(backend="bwrap", workdir=str(w2))["ok"] is True
+    assert len(calls) == 2
+    assert str(w2.resolve()) in calls[1]
+    assert sb.probe(backend="bwrap", workdir=str(w1))["ok"] is True
+    assert len(calls) == 2  # cached per workdir
+
+
 def test_probe_default_backend_uses_detect(monkeypatch):
     monkeypatch.setattr(sb, "_PROBE_CACHE", {})
     monkeypatch.setattr(sb, "detect", lambda: {
@@ -193,6 +215,22 @@ def test_probe_default_backend_uses_detect(monkeypatch):
     assert info["ok"] is True
     assert info["backend"] == "unshare"
     assert seen[0][0] == "unshare"
+
+
+def test_cmd_sandbox_probe_exit_code(monkeypatch):
+    from aifuzz import cli
+    monkeypatch.setattr(cli.sandbox_mod, "detect", lambda: {
+        "available": False, "backend": None, "detail": "not linux"})
+    assert cli.cmd_sandbox(SimpleNamespace(probe=True)) == 1
+    assert cli.cmd_sandbox(SimpleNamespace(probe=False)) == 0
+    monkeypatch.setattr(cli.sandbox_mod, "detect", lambda: {
+        "available": True, "backend": "bwrap", "detail": "/usr/bin/bwrap"})
+    monkeypatch.setattr(cli.sandbox_mod, "probe", lambda: {
+        "ok": True, "backend": "bwrap", "detail": "ok"})
+    assert cli.cmd_sandbox(SimpleNamespace(probe=True)) == 0
+    monkeypatch.setattr(cli.sandbox_mod, "probe", lambda: {
+        "ok": False, "backend": "bwrap", "detail": "denied"})
+    assert cli.cmd_sandbox(SimpleNamespace(probe=True)) == 1
 
 
 def test_wrap_command_fallback_and_require(monkeypatch):

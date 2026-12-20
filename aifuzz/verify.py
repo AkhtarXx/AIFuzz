@@ -48,6 +48,13 @@ CLAIM_KEYS = {
 CLAIM_TYPES = {"crash", "coverage", "fix"}
 CLAIM_SANITIZERS = {"address", "undefined", "python"}
 CRASH_LIKE_PREFIX = "asan-"
+
+
+def is_crash_like(cls):
+    """True when a crash class is evidence-bearing (not OOM/timeout/unknown)."""
+    return bool(isinstance(cls, str) and (
+        cls.startswith(CRASH_LIKE_PREFIX)
+        or cls in ("ubsan", "signal", "python-exception")))
 FIXED_STATUSES = {"fixed", "resolved", "closed", "done"}
 MIN_REPLAYS = 3
 _SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
@@ -260,7 +267,7 @@ def _replay(binary, artifact, timeout_sec, env, fuzz=None):
     r = hc.run_gate(cmd, timeout=timeout_sec + 60, env=env)
     out = r.stdout + r.stderr
     cls, frames = hc.classify_crash_output(out)
-    crash_like = cls.startswith(CRASH_LIKE_PREFIX) or cls in ("ubsan", "signal", "python-exception")
+    crash_like = is_crash_like(cls)
     crashed = bool(crash_like and _crash_evidence(r.returncode, out, cls))
     stack_hash = hc.stack_hash(cls, frames) if crash_like else None
     return {"rc": r.returncode, "class": cls, "frames": frames,
@@ -496,7 +503,7 @@ def _verify_crash(claim, base_dir, opts, verdict, claim_path, claim_sha):
 
     # 1) artifact integrity (cheap, no toolchain required) ------------------
     art_raw = Path(claim["artifact"])
-    artifact = art_raw if art_raw.is_absolute() else (Path(base_dir) / art_raw)
+    artifact = art_raw.resolve() if art_raw.is_absolute() else (Path(base_dir).resolve() / art_raw).resolve()
     max_size = max(int(fuzz["max_len"]) * 8, 1 << 20)
     if not artifact.is_file():
         checks.append({"id": "artifact_exists", "ok": False, "detail": str(artifact)})
@@ -704,7 +711,7 @@ def _verify_crash(claim, base_dir, opts, verdict, claim_path, claim_sha):
                                 timeout=timeout_sec + 60, env=afl_env)
                 out = r.stdout + r.stderr
                 cls, frames = hc.classify_crash_output(out)
-                crash_like = cls.startswith(CRASH_LIKE_PREFIX) or cls in ("ubsan", "signal")
+                crash_like = is_crash_like(cls)
                 ev = _crash_evidence(r.returncode, out, cls)
                 aruns.append({"rc": r.returncode, "class": cls, "crashed": bool(crash_like and ev)})
             a_ok = all(x["crashed"] for x in aruns)
@@ -801,7 +808,7 @@ def _verify_coverage(claim, base_dir, opts, verdict, claim_path, claim_sha):
 
     def resolve(p):
         q = Path(p)
-        return q if q.is_absolute() else (Path(base_dir) / q)
+        return q.resolve() if q.is_absolute() else (Path(base_dir).resolve() / q).resolve()
 
     base_corpus = resolve(claim["baseline_corpus"])
     cand_corpus = resolve(claim["candidate_corpus"])
@@ -916,19 +923,81 @@ def _verify_coverage(claim, base_dir, opts, verdict, claim_path, claim_sha):
                    % (delta, b.get("reached"), c.get("reached"), c.get("pct"), len(new_in_scope)))
 
 
-def _patch_target_files(patch_text):
-    """Return the list of file paths modified by a unified diff (from +++ headers)."""
-    out = []
+def _clean_patch_path(raw, strip_prefixes=("a/", "b/")):
+    p = str(raw or "").strip().split("\t")[0].strip()
+    if not p:
+        return ""
+    for pref in strip_prefixes:
+        if p.startswith(pref):
+            p = p[len(pref):]
+            break
+    return p.replace("\\", "/")
+
+
+def _patch_paths(patch_text):
+    """Parse all file paths referenced by a unified diff (both --- and +++ sides).
+
+    Returns dict: old, new, files (unique all), devnull (bool), forbidden (reasons).
+    Rejects deletion/creation via /dev/null, renames/copies, binary patches and
+    absolute/.. paths because L5 fix patches must be plain in-place edits.
+    """
+    old, new = [], []
+    forbidden = []
+    devnull = False
     for line in str(patch_text or "").splitlines():
-        if not line.startswith("+++ "):
-            continue
-        p = line[4:].strip().split("\t")[0].strip()
-        if not p or p == "/dev/null":
-            continue
-        if p.startswith("b/"):
-            p = p[2:]
-        if p not in out:
-            out.append(p)
+        if line.startswith("diff --git "):
+            parts = line.split()
+            if len(parts) >= 4:
+                p_old = _clean_patch_path(parts[2], ("a/",))
+                p_new = _clean_patch_path(parts[3], ("b/",))
+                if p_old and p_old not in old:
+                    old.append(p_old)
+                if p_new and p_new not in new:
+                    new.append(p_new)
+        elif line.startswith("--- "):
+            raw = line[4:].strip().split("\t")[0].strip()
+            if raw == "/dev/null":
+                devnull = True
+                continue
+            p = _clean_patch_path(raw, ("a/",))
+            if p and p not in old:
+                old.append(p)
+        elif line.startswith("+++ "):
+            raw = line[4:].strip().split("\t")[0].strip()
+            if raw == "/dev/null":
+                devnull = True
+                continue
+            p = _clean_patch_path(raw, ("b/",))
+            if p and p not in new:
+                new.append(p)
+        elif line.startswith(("rename from ", "rename to ", "copy from ", "copy to ")):
+            forbidden.append("rename/copy headers are forbidden: %s" % line.strip()[:80])
+        elif line.startswith("GIT binary patch") or line.startswith("Binary files "):
+            forbidden.append("binary patches are forbidden")
+    files = []
+    for p in old + new:
+        if p not in files:
+            files.append(p)
+    for p in files:
+        if p.startswith("/") or re.match(r"^[A-Za-z]:/", p) or ".." in p.split("/"):
+            forbidden.append("unsafe patch path: %s" % p)
+    if devnull:
+        forbidden.append("patches creating or deleting files (/dev/null) are forbidden")
+    return {"old": old, "new": new, "files": files, "devnull": devnull,
+            "forbidden": forbidden}
+
+
+def _patch_target_files(patch_text):
+    """Return the list of target-side file paths modified by a unified diff."""
+    return _patch_paths(patch_text)["new"]
+
+
+def _tree_hashes(root):
+    root = Path(root)
+    out = {}
+    for p in sorted(root.rglob("*")):
+        if p.is_file():
+            out[str(p.relative_to(root)).replace("\\", "/")] = sha256_file(p)
     return out
 
 
@@ -944,8 +1013,9 @@ def _verify_fix(claim, verdict, base_dir, opts):
     engines = hc.detect_engines()
     work = Path(verdict["provenance"]["workdir"])
     checks = verdict["checks"]
+    base = Path(base_dir).resolve()
     patch_raw = Path(claim["fix_patch"])
-    patch = patch_raw if patch_raw.is_absolute() else (Path(base_dir) / patch_raw)
+    patch = patch_raw.resolve() if patch_raw.is_absolute() else (base / patch_raw).resolve()
     if not patch.is_file():
         checks.append({"id": "fix_patch_exists", "ok": False, "detail": str(patch)})
         verdict["reasons"].append("fix_patch not found: %s" % patch)
@@ -964,22 +1034,25 @@ def _verify_fix(claim, verdict, base_dir, opts):
         verdict["reasons"].append("scope error: %s" % e)
         return _finish(verdict, "error", verdict["verification_level"],
                        "verification error: invalid scope.yaml")
-    patch_files = _patch_target_files(patch.read_text(encoding="utf-8", errors="replace"))
+    parsed = _patch_paths(patch.read_text(encoding="utf-8", errors="replace"))
+    patch_files = parsed["files"]
     forbidden_names = {"manifest.yaml", "scope.yaml"}
     out_of_scope_files = []
     for f in patch_files:
         if Path(f).name in forbidden_names or not scope_mod.classify_function("", f, scope, manifest)["in_scope"]:
             out_of_scope_files.append(f)
-    scope_ok = bool(patch_files) and not out_of_scope_files
+    scope_reasons = list(parsed["forbidden"])
+    if out_of_scope_files:
+        scope_reasons.append("out-of-scope/forbidden file(s): %s" % ", ".join(out_of_scope_files[:8]))
+    if not patch_files:
+        scope_reasons.append("no file headers found")
+    scope_ok = not scope_reasons
     checks.append({"id": "fix_patch_scope", "ok": scope_ok,
-                   "detail": ("all patched files are in-scope target sources: %s"
+                   "detail": ("all patched files (old+new) are in-scope target sources: %s"
                               % ", ".join(patch_files[:8])) if scope_ok else
-                   ("patch modifies out-of-scope/forbidden file(s): %s"
-                    % (", ".join(out_of_scope_files[:8]) or "no file headers found"))})
+                   "; ".join(scope_reasons)[:400]})
     if not scope_ok:
-        verdict["reasons"].append("fix_patch must only modify in-scope target sources "
-                                  "(out-of-scope/forbidden: %s)"
-                                  % (", ".join(out_of_scope_files) or "no file headers"))
+        verdict["reasons"].append("fix_patch scope check failed: %s" % "; ".join(scope_reasons))
         return _finish(verdict, "rejected", verdict["verification_level"],
                        "rejected: fix_patch modifies out-of-scope or forbidden files")
     if not shutil.which("patch"):
@@ -992,6 +1065,7 @@ def _verify_fix(claim, verdict, base_dir, opts):
     fixed_root.parent.mkdir(parents=True, exist_ok=True)
     shutil.copytree(target_dir, fixed_root,
                     ignore=shutil.ignore_patterns("__pycache__", "artifacts", "_build", "*.o", "*.pyc"))
+    before_tree = _tree_hashes(fixed_root)
     r = hc.run_gate(["patch", "-p1", "--batch", "--forward", "-i", str(patch)],
                     cwd=str(fixed_root), timeout=60)
     if r.returncode != 0:
@@ -999,6 +1073,24 @@ def _verify_fix(claim, verdict, base_dir, opts):
         checks.append({"id": "fix_patch_applied", "ok": False, "detail": detail})
         verdict["reasons"].append("fix_patch failed to apply: %s" % detail[-200:])
         return _finish(verdict, "rejected", verdict["verification_level"], "rejected: fix_patch failed to apply")
+    after_tree = _tree_hashes(fixed_root)
+    changed = sorted(set(before_tree) | set(after_tree))
+    changed = [f for f in changed if before_tree.get(f) != after_tree.get(f)]
+    expected = sorted(parsed["new"])
+    changed_allowed = [f for f in changed
+                       if Path(f).name not in forbidden_names
+                       and scope_mod.classify_function("", f, scope, manifest)["in_scope"]]
+    changed_ok = bool(changed) and len(changed_allowed) == len(changed) and sorted(changed) == expected
+    checks.append({"id": "fix_patch_changed_files", "ok": changed_ok,
+                   "detail": ("actual changed files match in-scope patch targets: %s"
+                              % ", ".join(changed[:8])) if changed_ok else
+                   ("actual changed files %s do not match expected in-scope targets %s"
+                    % (changed[:8], expected[:8]))})
+    if not changed_ok:
+        verdict["reasons"].append("fix_patch actual changed files do not match in-scope targets "
+                                  "(changed=%s, expected=%s)" % (changed[:8], expected[:8]))
+        return _finish(verdict, "rejected", verdict["verification_level"],
+                       "rejected: fix_patch changed unexpected or out-of-scope files")
     checks.append({"id": "fix_patch_applied", "ok": True, "detail": "patch applied cleanly to a copy of the target"})
     fixed_bin, err = hc.build_target(fixed_root, manifest, "libfuzzer", sanitizer,
                                      work / "build-fixed", engines)

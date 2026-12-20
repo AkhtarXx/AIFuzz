@@ -157,7 +157,7 @@ def triage_artifacts(target_name, artifact_paths, workdir=None, max_artifacts=50
         det = (len(crashed) == replay_count
                and len({r["class"] for r in crashed}) == 1
                and len({r["stack_hash"] for r in crashed}) == 1)
-        crash_like = cls.startswith(verify_mod.CRASH_LIKE_PREFIX) or cls in ("ubsan", "signal")
+        crash_like = verify_mod.is_crash_like(cls)
         if not det or cls in RESOURCE_CLASSES or not crash_like:
             report["non_crashes"].append({
                 "artifact": str(art), "class": cls, "deterministic": det,
