@@ -105,6 +105,36 @@ def test_claim_validate_rejects_empty_frames_and_bad_fields():
     assert any("notes" in e for e in errs)
 
 
+def test_claim_validate_fix_requires_patch():
+    base = {"type": "fix", "target": "kv_config", "artifact": "crash.bin"}
+    errs = vf.validate_claim(base)
+    assert any("fix_patch" in e for e in errs)
+    ok = dict(base, fix_patch="fix.patch")
+    assert vf.validate_claim(ok) == []
+    bad = dict(ok, fix_patch="")
+    assert any("fix_patch" in e for e in vf.validate_claim(bad))
+
+
+def test_find_known_bug_matches_dedup_key():
+    scope = {"known_bugs": [{"dedup_key": "dk1234567890abcd", "id": "DK-1", "status": "open"}]}
+    m = vf._find_known_bug({}, "differentstack", scope, None, dedup_key="dk1234567890abcd")
+    assert m["id"] == "DK-1" and m["matched_on"] == "dedup_key"
+    assert vf._find_known_bug({}, "differentstack", scope, None, dedup_key="zzz") is None
+    reg = Path(__file__).resolve().parent / "_tmp_dedup_registry.json"
+    try:
+        reg.write_text(json.dumps([{"dedup_key": "dkreg1234567890", "id": "REG-1"}]), encoding="utf-8")
+        m = vf._find_known_bug({}, "x", {"known_bugs": []}, str(reg), dedup_key="dkreg1234567890")
+        assert m["id"] == "REG-1"
+    finally:
+        reg.unlink(missing_ok=True)
+
+
+def test_level_names_include_l5():
+    v = vf._base_verdict({}, None, None)
+    vf._finish(v, "verified", "L5", "x")
+    assert v["level_name"] == "fix_verified"
+
+
 def test_claim_validate_coverage_requires_quantitative_descriptor():
     base = {"type": "coverage", "target": "x", "baseline_corpus": "a", "candidate_corpus": "b"}
     errs = vf.validate_claim(base)

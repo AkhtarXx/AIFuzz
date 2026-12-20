@@ -112,6 +112,39 @@ def test_verify_detects_duplicate(kv_crash, tmp_path):
     assert verdict["observed"]["duplicate_of"]["id"] == "KNOWN-1"
 
 
+def test_verify_fix_differential_l5(kv_crash, tmp_path):
+    patch = tmp_path / "fix.patch"
+    patch.write_text(
+        "--- a/fuzz_target.c\n"
+        "+++ b/fuzz_target.c\n"
+        "@@ -39,6 +39,6 @@\n"
+        " __attribute__((noinline)) static void fill_buffer(char *buf, long count) {\n"
+        "   long i;\n"
+        "-  for (i = 0; i < count; i++) {\n"
+        "+  for (i = 0; i < count && i < 32; i++) {\n"
+        "     buf[i] = (char)(i & 0xff);\n"
+        "   }\n"
+        " }\n", encoding="utf-8")
+    claim = _claim(kv_crash, type="fix", fix_patch=str(patch))
+    verdict = vf.verify_claim_data(claim, opts=vf.VerifyOptions(workdir=str(tmp_path), replays=3))
+    assert verdict["status"] == "verified", verdict.get("reasons")
+    assert verdict["verification_level"] == "L5"
+    assert verdict["observed"]["fix_differential"]["ok"] is True
+    bad = tmp_path / "bad.patch"
+    bad.write_text(
+        "--- a/fuzz_target.c\n"
+        "+++ b/fuzz_target.c\n"
+        "@@ -1,3 +1,4 @@\n"
+        "+/* does not fix anything */\n"
+        " #include <stdint.h>\n"
+        " #include <stddef.h>\n"
+        " #include <stdlib.h>\n", encoding="utf-8")
+    claim2 = _claim(kv_crash, type="fix", fix_patch=str(bad))
+    verdict2 = vf.verify_claim_data(claim2, opts=vf.VerifyOptions(workdir=str(tmp_path), replays=3))
+    assert verdict2["status"] == "rejected"
+    assert any("still crashes" in r for r in verdict2["reasons"])
+
+
 def test_verify_rejects_out_of_scope_crash(kv_crash, tmp_path):
     # Build a copy of the target whose scope marks fuzz_target.c out of scope.
     # verify resolves targets from repo roots, so instead exercise the scope

@@ -1,0 +1,78 @@
+name: libpng_llm
+description: LLM-generated harness for libpng16 simplified decode API (real target, target-function coverage gate)
+language: c
+build:
+  cflags: [-I$AIFUZZ_LIBPNG16_INC]
+  ldflags: [$AIFUZZ_LIBPNG16_LIB, -lz, -lm]
+harness_hint: |
+  Write a libFuzzer harness for libpng's simplified decode API using <png.h>.
+  Required structure (do not invent other libpng functions):
+    #include <png.h>
+    png_image image; memset(&image, 0, sizeof(image));
+    image.version = PNG_IMAGE_VERSION;
+    if (png_image_begin_read_from_memory(&image, data, size) == 0) return 0;
+    image.format = PNG_FORMAT_RGBA;
+    buffer = (png_bytep)malloc(PNG_IMAGE_SIZE(image));
+    if (buffer != NULL) {
+      png_image_finish_read(&image, NULL, buffer, 0, NULL);
+      free(buffer);
+    } else {
+      png_image_free(&image);
+    }
+  You MUST call both png_image_begin_read_from_memory and png_image_finish_read
+  (the validator checks coverage of these target functions; a harness that skips
+  them or returns early fails the target-fidelity gate).
+fuzz:
+  max_len: 8192
+  timeout_sec: 10
+  target_functions: [png_image_begin_read_from_memory, png_image_finish_read]
+  rss_limit_mb: 2048
+  malloc_limit_mb: 2048
+  allocator_may_return_null: true
+  seed_gen_from: ../targets/libpng_decode/make_seeds.py
+engines: [libfuzzer]
+sanitizers: [address]
+scope:
+  in_scope:
+    - pattern: png*.c
+      priority: high
+      reason: libpng16 decoder/transform core consuming attacker-controlled PNG bytes
+    - pattern: "*/intel/*"
+      priority: medium
+      reason: x86_64 SIMD filter fast paths compiled into this build
+  out_of_scope:
+    - pattern: pngtest.c
+      reason: test driver - not shipped in the library
+    - pattern: "*/arm/*"
+      reason: ARM NEON SIMD fast paths - not built for x86_64 target
+    - pattern: "*/mips/*"
+      reason: MIPS MSA SIMD fast paths - not built for x86_64 target
+    - pattern: "*/powerpc/*"
+      reason: PowerPC VSX SIMD fast paths - not built for x86_64 target
+    - pattern: "*/loongarch/*"
+      reason: LoongArch LSX SIMD fast paths - not built for x86_64 target
+    - pattern: "*/riscv/*"
+      reason: RISC-V RVV SIMD fast paths - not built for x86_64 target
+    - pattern: pngwrite.c
+      reason: write API - not exercised by the decode harness
+    - pattern: pngwutil.c
+      reason: write helpers - not exercised by the decode harness
+    - pattern: pngwtran.c
+      reason: write transforms - not exercised by the decode harness
+    - pattern: pngwio.c
+      reason: write I/O - not exercised by the decode harness
+    - function_pattern: "png_set_*"
+      reason: setter API - configures decoder state from host, not parsing
+    - function_pattern: "png_get_*"
+      reason: getter API - reads decoder state, no attacker parsing
+  entry_points:
+    - function: LLVMFuzzerTestOneInput
+      description: decode pipeline entry
+  oracles:
+    - kind: sanitizer
+      name: address
+  focus:
+    name_keywords: [read, parse, chunk, row, filter, transform, expand, combine, inflate, decompress, decode, unpack, handle]
+    exclude_keywords: [set_, get_, write, init, destroy, free, version, warn, error]
+    min_regions: 2
+    max_look_here: 25

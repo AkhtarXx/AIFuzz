@@ -29,6 +29,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import __version__
+from . import dedup as dedup_mod
 from . import scope as scope_mod
 from . import validator as hc
 from .common import ROOT, dump_json, find_target_dir, now_iso, sha256_file
@@ -39,12 +40,12 @@ VERDICT_SCHEMA = "aifuzz.verification.v1"
 CLAIM_KEYS = {
     "schema", "claim_id", "type", "target", "claimed_by", "created_at",
     "artifact", "artifact_sha256", "claimed_class", "claimed_stack_hash",
-    "claimed_frames", "sanitizer", "notes", "metadata",
+    "claimed_frames", "sanitizer", "notes", "metadata", "fix_patch",
     # coverage claim fields
     "baseline_corpus", "candidate_corpus", "claimed_reached", "claimed_pct",
     "claimed_delta", "claimed_functions",
 }
-CLAIM_TYPES = {"crash", "coverage"}
+CLAIM_TYPES = {"crash", "coverage", "fix"}
 CLAIM_SANITIZERS = {"address", "undefined"}
 CRASH_LIKE_PREFIX = "asan-"
 FIXED_STATUSES = {"fixed", "resolved", "closed", "done"}
@@ -92,9 +93,12 @@ def validate_claim(claim):
             errors.append("claim.%s must be a string" % k)
     if "metadata" in claim and not isinstance(claim["metadata"], dict):
         errors.append("claim.metadata must be a mapping")
-    if ctype == "crash":
+    if ctype in ("crash", "fix"):
         if not isinstance(claim.get("artifact"), str) or not claim.get("artifact", "").strip():
-            errors.append("crash claim requires artifact (path string)")
+            errors.append("%s claim requires artifact (path string)" % ctype)
+        if ctype == "fix" and (not isinstance(claim.get("fix_patch"), str)
+                               or not claim.get("fix_patch", "").strip()):
+            errors.append("fix claim requires fix_patch (path to a unified diff)")
         if "sanitizer" in claim and claim["sanitizer"] not in CLAIM_SANITIZERS:
             errors.append("claim.sanitizer must be one of: %s" % ", ".join(sorted(CLAIM_SANITIZERS)))
         for k in ("claimed_class", "claimed_stack_hash"):
@@ -326,7 +330,9 @@ def _iter_registry(path):
         raise RegistryError("known-bug registry must be a list or object")
     out = []
     for i, b in enumerate(items):
-        if not isinstance(b, dict) or not isinstance(b.get("stack_hash"), str) or not b["stack_hash"]:
+        if (not isinstance(b, dict)
+                or not (isinstance(b.get("stack_hash"), str) and b["stack_hash"]
+                        or isinstance(b.get("dedup_key"), str) and b["dedup_key"])):
             raise RegistryError("malformed known-bug registry entry at index %d" % i)
         out.append(b)
     return out
@@ -340,23 +346,30 @@ def _hash_match(known, stack_hash):
     return len(known) >= 12 and stack_hash.startswith(known)
 
 
-def _find_known_bug(claim, stack_hash, scope, registry):
+def _find_known_bug(claim, stack_hash, scope, registry, dedup_key=None):
     """Return the first matching known-bug entry (including status), or None.
 
-    Malformed registry files fail closed by raising RegistryError.
+    Matches on exact dedup_key (richer: class + top-8 source frames + fault
+    location) or on stack_hash (exact, or prefix >= 12 chars). Malformed registry
+    files fail closed by raising RegistryError.
     """
     items = list(scope.get("known_bugs", []) or [])
     if registry:
         if not Path(registry).is_file():
             raise RegistryError("known-bug registry file not found: %s" % registry)
         items = list(items) + _iter_registry(registry)
+    scope_items = scope.get("known_bugs", []) or []
     for b in items:
         if not isinstance(b, dict):
             continue
-        kh = str(b.get("stack_hash", ""))
-        if _hash_match(kh, stack_hash):
+        kd = str(b.get("dedup_key", "") or "")
+        kh = str(b.get("stack_hash", "") or "")
+        matched = bool(dedup_key and kd and kd == dedup_key) or _hash_match(kh, stack_hash)
+        if matched:
             return {"id": b.get("id", "known"), "stack_hash": kh,
-                    "source": "scope.known_bugs" if b in (scope.get("known_bugs") or []) else registry,
+                    "dedup_key": kd or None,
+                    "matched_on": "dedup_key" if (dedup_key and kd and kd == dedup_key) else "stack_hash",
+                    "source": "scope.known_bugs" if b in scope_items else registry,
                     "status": b.get("status")}
     return None
 
@@ -411,7 +424,7 @@ def _finish(verdict, status, level, summary, reasons=None):
     verdict["verified"] = status == "verified"
     verdict["verification_level"] = level
     names = {"L0": "unverified", "L1": "reproduced", "L2": "minimized",
-             "L3": "cross_verified", "L4": "triaged"}
+             "L3": "cross_verified", "L4": "triaged", "L5": "fix_verified"}
     verdict["level_name"] = names.get(level, "unverified")
     verdict["summary"] = summary
     if reasons:
@@ -542,6 +555,8 @@ def _verify_crash(claim, base_dir, opts, verdict, claim_path, claim_sha):
         "oracle": ("sanitizer" if str(runs[0]["class"]).startswith(CRASH_LIKE_PREFIX)
                    else ("ubsan" if runs[0]["class"] == "ubsan" else "signal")),
     }
+    observed["crash_state"] = dedup_mod.crash_state(observed["class"], observed["frames"])
+    observed["dedup_key"] = dedup_mod.dedup_key(observed["class"], observed["frames"])
     verdict["observed"] = observed
     checks.append({"id": "replay_deterministic", "ok": deterministic,
                    "detail": "%d/%d crash-like, classes=%s, hashes=%s"
@@ -636,7 +651,8 @@ def _verify_crash(claim, base_dir, opts, verdict, claim_path, claim_sha):
 
     # 6) duplicate / known-bug check ---------------------------------------
     try:
-        match = _find_known_bug(claim, observed["stack_hash"], scope, opts.registry)
+        match = _find_known_bug(claim, observed["stack_hash"], scope, opts.registry,
+                                dedup_key=observed.get("dedup_key"))
     except RegistryError as e:
         verdict["reasons"].append(str(e))
         return _finish(verdict, "error", level, "verification error: invalid known-bug registry")
@@ -887,6 +903,80 @@ def _verify_coverage(claim, base_dir, opts, verdict, claim_path, claim_sha):
                    % (delta, b.get("reached"), c.get("reached"), c.get("pct"), len(new_in_scope)))
 
 
+def _verify_fix(claim, verdict, base_dir, opts):
+    """Fix-differential step on top of a verified crash: artifact must be clean on the patched build."""
+    import shutil
+    target_name = claim["target"]
+    target_dir = find_target_dir(target_name)
+    manifest = hc.load_manifest(target_dir)
+    fuzz = manifest["fuzz"]
+    timeout_sec = opts.timeout_sec or fuzz["timeout_sec"]
+    sanitizer = claim.get("sanitizer", "address")
+    engines = hc.detect_engines()
+    work = Path(verdict["provenance"]["workdir"])
+    checks = verdict["checks"]
+    patch_raw = Path(claim["fix_patch"])
+    patch = patch_raw if patch_raw.is_absolute() else (Path(base_dir) / patch_raw)
+    if not patch.is_file():
+        checks.append({"id": "fix_patch_exists", "ok": False, "detail": str(patch)})
+        verdict["reasons"].append("fix_patch not found: %s" % patch)
+        return _finish(verdict, "rejected", verdict["verification_level"], "rejected: fix_patch missing")
+    if patch.stat().st_size > (1 << 20):
+        checks.append({"id": "fix_patch_size", "ok": False, "detail": "patch larger than 1 MiB"})
+        verdict["reasons"].append("fix_patch is larger than 1 MiB")
+        return _finish(verdict, "rejected", verdict["verification_level"], "rejected: fix_patch too large")
+    patch_sha = sha256_file(patch)
+    checks.append({"id": "fix_patch_exists", "ok": True,
+                   "detail": "%s (sha256 %s)" % (patch, patch_sha[:16])})
+    if not shutil.which("patch"):
+        verdict["reasons"].append("`patch` tool not available")
+        return _finish(verdict, "error", verdict["verification_level"],
+                       "verification error: patch tool unavailable")
+    fixed_root = work / "fixed-targets" / manifest["name"]
+    if fixed_root.exists():
+        shutil.rmtree(fixed_root)
+    fixed_root.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(target_dir, fixed_root,
+                    ignore=shutil.ignore_patterns("__pycache__", "artifacts", "_build", "*.o", "*.pyc"))
+    r = hc.run_gate(["patch", "-p1", "--batch", "--forward", "-i", str(patch)],
+                    cwd=str(fixed_root), timeout=60)
+    if r.returncode != 0:
+        detail = (r.stdout + r.stderr)[-600:]
+        checks.append({"id": "fix_patch_applied", "ok": False, "detail": detail})
+        verdict["reasons"].append("fix_patch failed to apply: %s" % detail[-200:])
+        return _finish(verdict, "rejected", verdict["verification_level"], "rejected: fix_patch failed to apply")
+    checks.append({"id": "fix_patch_applied", "ok": True, "detail": "patch applied cleanly to a copy of the target"})
+    fixed_bin, err = hc.build_target(fixed_root, manifest, "libfuzzer", sanitizer,
+                                     work / "build-fixed", engines)
+    if fixed_bin is None:
+        checks.append({"id": "fix_build", "ok": False, "detail": (err or "")[-600:]})
+        verdict["reasons"].append("patched target failed to build")
+        return _finish(verdict, "rejected", verdict["verification_level"], "rejected: patched target build failed")
+    checks.append({"id": "fix_build", "ok": True, "detail": "patched target built"})
+    env = hc.sanitizer_env(sanitizer, fuzz)
+    artifact = Path(verdict["artifacts"]["verified"]["path"])
+    runs = [_replay(fixed_bin, artifact, timeout_sec, env, fuzz) for _ in range(3)]
+    still_crash = [x for x in runs if x["crashed"]]
+    nonzero_clean = [x for x in runs if not x["crashed"] and x["rc"] != 0]
+    fix_ok = not still_crash and not nonzero_clean
+    detail = ("artifact clean on patched build 3/3 (rc=0)" if fix_ok else
+              "patched build still crashes (%d/3)" % len(still_crash) if still_crash else
+              "patched build exits nonzero without crash class on the artifact")
+    checks.append({"id": "fix_differential", "ok": fix_ok, "detail": detail})
+    verdict["observed"]["fix_differential"] = {
+        "ok": fix_ok, "patch_sha256": patch_sha, "patched_binary_sha256": sha256_file(fixed_bin),
+        "runs": [{"rc": x["rc"], "class": x["class"], "crashed": x["crashed"]} for x in runs],
+    }
+    verdict["artifacts"]["fixed_build"] = str(work / "build-fixed")
+    verdict["provenance"]["fixed_binary_sha256"] = sha256_file(fixed_bin)
+    verdict["provenance"]["fix_patch_sha256"] = patch_sha
+    if not fix_ok:
+        verdict["reasons"].append(detail)
+        return _finish(verdict, "rejected", verdict["verification_level"], "rejected: " + detail)
+    return _finish(verdict, "verified", "L5",
+                   verdict["summary"] + "; fix verified: artifact no longer crashes on patched build (3/3 clean)")
+
+
 def verify_claim_data(claim, base_dir=".", opts=None, claim_path=None, claim_sha=None):
     """Verify a claim dict. Never raises: returns a verdict dict with status=error on failure."""
     opts = opts or VerifyOptions()
@@ -903,6 +993,15 @@ def verify_claim_data(claim, base_dir=".", opts=None, claim_path=None, claim_sha
             return _verify_crash(claim, base_dir, opts, verdict, claim_path, claim_sha)
         if ctype == "coverage":
             return _verify_coverage(claim, base_dir, opts, verdict, claim_path, claim_sha)
+        if ctype == "fix":
+            crash_claim = dict(claim)
+            crash_claim["type"] = "crash"
+            crash_claim.pop("fix_patch", None)
+            v = _verify_crash(crash_claim, base_dir, opts, verdict, claim_path, claim_sha)
+            if v["status"] != "verified":
+                v["reasons"].insert(0, "fix claim requires the crash itself to be verified first")
+                return v
+            return _verify_fix(claim, v, base_dir, opts)
         verdict["reasons"].append("unsupported claim type: %s" % ctype)
         return _finish(verdict, "error", "L0", "verification error: unsupported claim type")
     except Exception as e:  # noqa: BLE001 — verifier must never crash on bad input

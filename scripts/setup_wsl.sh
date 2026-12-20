@@ -11,7 +11,7 @@ fi
 
 ${SUDO} apt-get update -qq
 ${SUDO} apt-get install -y -qq build-essential clang clang-tools cmake ninja-build \
-  llvm libssl-dev pkg-config python3-yaml python3-pytest git
+  llvm libssl-dev pkg-config python3-yaml python3-pytest git patch
 
 CLANG_MAJOR="$(clang --version 2>/dev/null | head -1 | sed -E 's/.*version ([0-9]+)\..*/\1/' || true)"
 if [ -n "${CLANG_MAJOR}" ]; then
@@ -45,9 +45,14 @@ if ! command -v hfuzz-clang >/dev/null 2>&1; then
 fi
 
 LIBPNG16_PREFIX="$HOME/.aifuzz/libs/libpng16"
-if [ ! -f "${LIBPNG16_PREFIX}/lib/libpng16.a" ]; then
+LIBPNG16_SRC="$HOME/.aifuzz/src/libpng16"
+if [ ! -f "${LIBPNG16_PREFIX}/lib/libpng16.a" ] || [ ! -d "${LIBPNG16_SRC}" ]; then
   BUILD_DIR="$(mktemp -d)"
   curl -sL https://github.com/pnggroup/libpng/archive/refs/heads/libpng16.tar.gz | tar xz -C "${BUILD_DIR}"
+  # Keep a pristine copy of the sources for static reachability in scope maps.
+  mkdir -p "$(dirname "${LIBPNG16_SRC}")"
+  rm -rf "${LIBPNG16_SRC}"
+  cp -r "${BUILD_DIR}"/libpng-libpng16 "${LIBPNG16_SRC}"
   cd "${BUILD_DIR}"/libpng-libpng16
   ./configure CC=clang \
     CFLAGS="-g -O1 -fno-omit-frame-pointer -fsanitize=fuzzer-no-link,address -fprofile-instr-generate -fcoverage-mapping" \
@@ -63,6 +68,7 @@ mkdir -p "$HOME/.aifuzz"
 cat > "$HOME/.aifuzz/env.sh" <<EOF
 export AIFUZZ_LIBPNG16_INC=${LIBPNG16_PREFIX}/include
 export AIFUZZ_LIBPNG16_LIB=${LIBPNG16_PREFIX}/lib/libpng16.a
+export AIFUZZ_LIBPNG16_SRC=${LIBPNG16_SRC}
 EOF
 
 echo

@@ -19,6 +19,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from . import __version__
+from . import static_reach
 from . import validator as hc
 from .common import (ROOT, dump_json, find_target_dir, load_yaml_file,
                      now_iso, sha256_file)
@@ -28,13 +29,16 @@ SCOPE_MAP_SCHEMA = "aifuzz.scopemap.v1"
 SCOPE_FILE = "scope.yaml"
 
 TOP_KEYS = {"schema", "target", "description", "in_scope", "out_of_scope",
-            "entry_points", "oracles", "known_bugs", "focus", "limits", "notes"}
+            "entry_points", "oracles", "known_bugs", "focus", "limits", "notes",
+            "static"}
 RULE_KEYS = {"pattern", "function_pattern", "reason", "priority", "tags"}
 ENTRY_KEYS = {"function", "file", "description"}
 ORACLE_KEYS = {"kind", "name", "description"}
-KNOWN_BUG_KEYS = {"stack_hash", "id", "status", "description", "notes"}
+KNOWN_BUG_KEYS = {"stack_hash", "dedup_key", "id", "status", "description", "notes"}
 FOCUS_KEYS = {"name_keywords", "exclude_keywords", "min_regions", "max_look_here"}
 LIMIT_KEYS = {"max_frames"}
+STATIC_KEYS = {"source_dirs", "extra_sources", "reachability_file",
+               "max_files", "max_file_bytes"}
 PRIORITIES = {"high", "medium", "low"}
 
 DEFAULT_FOCUS_KEYWORDS = [
@@ -178,8 +182,8 @@ def validate_scope(scope, manifest=None):
                 errors.append("scope.entry_points[%d].function is required" % i)
             if section == "oracles" and not item.get("kind"):
                 errors.append("scope.oracles[%d].kind is required" % i)
-            if section == "known_bugs" and not item.get("stack_hash"):
-                errors.append("scope.known_bugs[%d].stack_hash is required" % i)
+            if section == "known_bugs" and not item.get("stack_hash") and not item.get("dedup_key"):
+                errors.append("scope.known_bugs[%d] requires stack_hash or dedup_key" % i)
     focus = scope.get("focus", {})
     if not isinstance(focus, dict):
         errors.append("scope.focus must be a mapping")
@@ -206,6 +210,23 @@ def validate_scope(scope, manifest=None):
                                        or not isinstance(limits["max_frames"], int)
                                        or limits["max_frames"] < 1):
             errors.append("scope.limits.max_frames must be a positive integer")
+    st = scope.get("static", {})
+    if not isinstance(st, dict):
+        errors.append("scope.static must be a mapping")
+    else:
+        bad = sorted(set(st) - STATIC_KEYS)
+        if bad:
+            errors.append("scope.static unknown key(s): %s" % ", ".join(bad))
+        for k in ("source_dirs", "extra_sources"):
+            if k in st and (not isinstance(st[k], list)
+                            or not all(isinstance(x, str) and x.strip() for x in st[k])):
+                errors.append("scope.static.%s must be a list of non-empty strings" % k)
+        if "reachability_file" in st and (not isinstance(st["reachability_file"], str)
+                                          or not st["reachability_file"].strip()):
+            errors.append("scope.static.reachability_file must be a non-empty string")
+        for k in ("max_files", "max_file_bytes"):
+            if k in st and (isinstance(st[k], bool) or not isinstance(st[k], int) or st[k] < 1):
+                errors.append("scope.static.%s must be a positive integer" % k)
     return errors
 
 
@@ -229,6 +250,7 @@ def default_scope(manifest):
                   "exclude_keywords": list(DEFAULT_EXCLUDE_KEYWORDS),
                   "max_look_here": DEFAULT_MAX_LOOK_HERE},
         "limits": {"max_frames": 5},
+        "static": {},
         "notes": "default_scope=true: no scope.yaml in_scope rules; add scope.yaml to enable findings",
         "default_scope": True,
     }
@@ -263,6 +285,7 @@ def load_scope(target_dir, manifest):
     limits = dict(scope.get("limits") or {})
     limits.setdefault("max_frames", 5)
     scope["limits"] = limits
+    scope["static"] = dict(scope.get("static") or {})
     scope["default_scope"] = False
     return scope
 
@@ -329,7 +352,8 @@ def _focus_score(entry, focus, min_regions):
     return round(score, 2), reasons
 
 
-def build_scope_map(manifest, scope, functions, limit=None, coverage_source="none"):
+def build_scope_map(manifest, scope, functions, limit=None, coverage_source="none",
+                    static_info=None):
     focus = scope.get("focus", {})
     min_regions = int(focus.get("min_regions", 1) or 1)
     if limit is None:
@@ -348,15 +372,34 @@ def build_scope_map(manifest, scope, functions, limit=None, coverage_source="non
             "priority": cls["priority"],
             "reason": cls["reason"],
         }
+        entry["static_reachable"] = static_reach.lookup(static_info, entry["name"], entry["file"])
+        if not entry["in_scope"]:
+            entry["status"] = "out_of_scope"
+        elif entry["reached"]:
+            entry["status"] = "covered"
+        elif entry["static_reachable"] is False:
+            entry["status"] = "unreachable"
+        elif entry["static_reachable"] is True:
+            entry["status"] = "reachable_uncovered"
+        else:
+            entry["status"] = "uncovered_unknown"
         score, reasons = _focus_score(entry, focus, min_regions)
+        if entry["in_scope"] and not entry["reached"] and entry["static_reachable"] is True:
+            score += 5.0
+            reasons.append("static:reachable")
         entry["focus_score"] = score
         entry["focus_reasons"] = reasons
         entries.append(entry)
 
     in_scope = [e for e in entries if e["in_scope"]]
     out_scope = [e for e in entries if not e["in_scope"]]
-    look_here = sorted([e for e in in_scope if not e["reached"]],
+    # Static unreachable functions are deprioritized into their own bucket instead
+    # of being ranked as places to look (heuristic: indirect calls may be missed,
+    # so they are never hard-rejected by verification).
+    look_here = sorted([e for e in in_scope if not e["reached"] and e["static_reachable"] is not False],
                        key=lambda e: (-e["focus_score"], e["name"]))[:limit]
+    unreachable = sorted([e for e in in_scope if not e["reached"] and e["static_reachable"] is False],
+                         key=lambda e: (-e["focus_score"], e["name"]))
     already = sorted([e for e in in_scope if e["reached"]],
                      key=lambda e: (-e["focus_score"], e["name"]))[:limit]
 
@@ -392,14 +435,20 @@ def build_scope_map(manifest, scope, functions, limit=None, coverage_source="non
         if len(g["examples"]) < 5:
             g["examples"].append({"name": e["name"], "file": e["file"], "reached": e["reached"]})
 
+    unreached_in_scope = [e for e in in_scope if not e["reached"]]
     summary = {
         "functions_total": len(entries),
         "in_scope_functions": len(in_scope),
         "out_of_scope_functions": len(out_scope),
         "in_scope_reached": len([e for e in in_scope if e["reached"]]),
-        "in_scope_unreached": len([e for e in in_scope if not e["reached"]]),
+        "in_scope_unreached": len(unreached_in_scope),
         "in_scope_pct": round(100.0 * len([e for e in in_scope if e["reached"]]) / len(in_scope), 1)
         if in_scope else 0.0,
+        "in_scope_static_unreachable": len(unreachable),
+        "in_scope_reachable_uncovered": len([e for e in unreached_in_scope
+                                             if e["static_reachable"] is True]),
+        "in_scope_uncovered_unknown": len([e for e in unreached_in_scope
+                                           if e["static_reachable"] is None]),
         "out_of_scope_reached": len([e for e in out_scope if e["reached"]]),
     }
     warnings = []
@@ -412,6 +461,23 @@ def build_scope_map(manifest, scope, functions, limit=None, coverage_source="non
     if functions and in_scope and len(in_scope) < 0.1 * len(entries):
         warnings.append("in_scope matches less than 10%% of instrumented functions (%d/%d)"
                         % (len(in_scope), len(entries)))
+    static_out = None
+    if static_info:
+        static_out = {
+            "available": bool(static_info.get("available")),
+            "method": static_info.get("method"),
+            "entry_functions": static_info.get("entry_functions", []),
+            "source_files_count": len(static_info.get("source_files", [])),
+            "defined_functions": len(static_info.get("defined", set())),
+            "reachable_functions": len(static_info.get("reachable", set())),
+            "unreachable_functions": len(static_info.get("unreachable", set())),
+            "unresolved_calls": static_info.get("unresolved_calls", [])[:30],
+            "unreachable_in_scope": [e["name"] for e in unreachable][:50],
+            "warnings": static_info.get("warnings", []),
+            "confidence": ("high (external tool)" if str(static_info.get("method", "")).startswith("external")
+                           else "heuristic (indirect calls unresolved)"),
+        }
+        warnings.extend(static_info.get("warnings", []))
     return {
         "schema": SCOPE_MAP_SCHEMA,
         "aifuzz_version": __version__,
@@ -421,8 +487,10 @@ def build_scope_map(manifest, scope, functions, limit=None, coverage_source="non
         "description": scope.get("description", ""),
         "summary": summary,
         "look_here": look_here,
+        "unreachable": unreachable[:limit],
         "already_covered": already,
         "do_not_look": groups,
+        "static": static_out,
         "scope_rules": {
             "in_scope": [_rule_summary(r) for r in scope.get("in_scope", [])],
             "out_of_scope": [_rule_summary(r) for r in scope.get("out_of_scope", [])],
@@ -602,6 +670,7 @@ def _scope_fingerprint(target_dir, manifest, scope, corpus_dir=None):
         if gen and (target_dir / gen).is_file():
             parts.append("seedgen:" + sha256_file(target_dir / gen))
     parts.append(json.dumps(scope, sort_keys=True, default=str))
+    parts.append("static:" + static_reach.static_fingerprint(scope, target_dir))
     parts.append("version:" + __version__)
     return sha256_file_text("|".join(parts))
 
@@ -634,7 +703,9 @@ def generate_scope_map(target_name, workdir=None, refresh=False, limit=None,
     if err:
         warnings_extra.append("coverage collection failed: %s" % err)
         funcs = []
-    smap = build_scope_map(manifest, scope, funcs, limit=limit, coverage_source=source)
+    static_info = static_reach.analyze(target_dir, manifest, scope)
+    smap = build_scope_map(manifest, scope, funcs, limit=limit, coverage_source=source,
+                           static_info=static_info)
     smap["warnings"].extend(warnings_extra)
     smap["fingerprint"] = fingerprint
     smap["target_dir"] = str(target_dir)
@@ -667,6 +738,21 @@ def render_scope_text(smap, limit=25):
                     s.get("in_scope_functions", 0), s.get("in_scope_reached", 0),
                     s.get("in_scope_unreached", 0), s.get("in_scope_pct", 0.0),
                     s.get("out_of_scope_functions", 0)))
+    st = smap.get("static") or {}
+    if st:
+        if st.get("available"):
+            lines.append("static reachability: %s (%d source files, %d defined, %d reachable, %d unreachable; %s)"
+                         % (st.get("method"), st.get("source_files_count", 0),
+                            st.get("defined_functions", 0), st.get("reachable_functions", 0),
+                            st.get("unreachable_functions", 0), st.get("confidence")))
+        else:
+            lines.append("static reachability: unavailable (%s)"
+                         % "; ".join(st.get("warnings") or ["no source files"]))
+    if s.get("in_scope_static_unreachable"):
+        lines.append("unreached in-scope breakdown: %d statically reachable, %d statically unreachable, %d unknown"
+                     % (s.get("in_scope_reachable_uncovered", 0),
+                        s.get("in_scope_static_unreachable", 0),
+                        s.get("in_scope_uncovered_unknown", 0)))
     lines.append("")
     lines.append("WHERE TO LOOK (unreached in-scope functions, ranked):")
     look = smap.get("look_here", [])[:limit]
@@ -678,6 +764,11 @@ def render_scope_text(smap, limit=25):
                         e["name"], e["file"] or "?", e.get("regions", 0), e["reason"]))
         if e.get("focus_reasons"):
             lines.append("      signals: %s" % ", ".join(e["focus_reasons"]))
+    if smap.get("unreachable"):
+        lines.append("")
+        lines.append("UNREACHABLE FROM ENTRY POINTS (statically unreachable; deprioritized, not hard-rejected):")
+        for e in smap.get("unreachable", [])[:10]:
+            lines.append("  - %s  (%s)" % (e["name"], e["file"] or "?"))
     lines.append("")
     lines.append("ALREADY COVERED (in-scope, top):")
     for e in smap.get("already_covered", [])[:10]:
@@ -715,10 +806,16 @@ def render_scope_prompt(smap, max_items=12):
     s = smap.get("summary", {})
     lines = ["SCOPE MAP for target %s (coverage source: %s)" % (smap.get("target"),
                                                                 smap.get("coverage_source"))]
-    lines.append("in-scope functions: %d reached / %d total; %d unreached"
+    lines.append("in-scope functions: %d reached / %d total; %d unreached (%d statically unreachable)"
                  % (s.get("in_scope_reached", 0), s.get("in_scope_functions", 0),
-                    s.get("in_scope_unreached", 0)))
-    lines.append("WHERE TO LOOK (unreached in-scope, ranked):")
+                    s.get("in_scope_unreached", 0), s.get("in_scope_static_unreachable", 0)))
+    st = smap.get("static") or {}
+    if st:
+        lines.append("static reachability: %s" % (
+            "%s (%d reachable / %d defined)" % (st.get("method"), st.get("reachable_functions", 0),
+                                                st.get("defined_functions", 0))
+            if st.get("available") else "unavailable"))
+    lines.append("WHERE TO LOOK (unreached in-scope, statically reachable first, ranked):")
     for i, e in enumerate(smap.get("look_here", [])[:max_items], 1):
         lines.append("  %d. %s (%s) - %s" % (i, e["name"], e["file"] or "?", e["reason"]))
     if not smap.get("look_here"):

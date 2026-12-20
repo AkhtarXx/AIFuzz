@@ -22,8 +22,8 @@
     },
     "status": {"enum": ["verified", "rejected", "out_of_scope", "duplicate", "error"]},
     "verified": {"type": "boolean"},
-    "verification_level": {"enum": ["L0", "L1", "L2", "L3", "L4"]},
-    "level_name": {"enum": ["unverified", "reproduced", "minimized", "cross_verified", "triaged"]},
+    "verification_level": {"enum": ["L0", "L1", "L2", "L3", "L4", "L5"]},
+    "level_name": {"enum": ["unverified", "reproduced", "minimized", "cross_verified", "triaged", "fix_verified"]},
     "summary": {"type": "string"},
     "checks": {
       "type": "array",

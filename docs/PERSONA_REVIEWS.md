@@ -44,21 +44,33 @@
 | libpng scope: SIMD/write API (MID, VET) | `*/intel/*` moved in-scope (compiled x86_64 paths processing attacker data); write API marked out-of-scope for decode harness | scope tests + Colab scope map |
 | Docs overclaims (ADV-14) | lint wording softened; default scope/harness, policy, levels, strict frames, manifest name==dir, sanitizer claim documented | doc review |
 
+## Gap-closing pass (after the reviews above)
+
+The gaps named in the first validation report were then closed:
+
+| Gap | What shipped | Verification |
+|---|---|---|
+| Static reachability missing | `aifuzz/static_reach.py`: heuristic call-graph reachability (direct calls + function-pointer/callback identifiers + file-scope dispatch tables) over manifest sources + `scope.static.source_dirs`; optional external truth via `scope.static.reachability_file` (JSON or AFL++ `fuzz-reachability` `reached.txt`/`not_reached.txt`). Scope map adds `static` provenance, per-function `static_reachable`/`status`, `unreachable` bucket excluded from `look_here`, cache fingerprint includes static inputs. `setup_wsl.sh` keeps libpng source and exports `AIFUZZ_LIBPNG16_SRC`. | unit tests; Colab libpng scope: 397 defined, 211 reachable, 186 unreachable; 98 statically-reachable uncovered vs 26 unreachable in scope; top `look_here` = `png_read_filter_row_*`, `png_decompress_chunk`, `png_inflate_read` |
+| Dedup stack-hash only | `aifuzz/dedup.py`: `crash_state` + `dedup_key = sha1(class | normalized top-8 source frames | fault location)`; triage groups by `dedup_key`, reports `dedup.collision_candidates` when one stack hash maps to multiple keys, retains every raw artifact; verifier/known-bug registry match on `dedup_key` and/or stack hash. | unit tests; Colab triage reports |
+| No fix-differential / bisect / regression gate | Verifier claim `type: fix` applies `fix_patch` (`patch -p1`) to a target copy, rebuilds, replays artifact 3× clean on patched build → **L5 fix_verified**; `aifuzz bisect` uses `git bisect run` in a temp worktree with endpoint checks and skip-on-build-failure; `aifuzz regression` replays a corpus (exit 1 on crashes). | e2e 18/18 (L5 + bad-patch rejection); pytest integration tests (bisect finds first bad commit in a temp git repo; regression clean vs crash) |
+| Vacuous harness / target fidelity | Validator coverage gate: declared `fuzz.target_functions` must be reached; if scope puts library functions in scope at least one must be reached; `nm --defined-only` on harness objects rejects local definitions colliding with in-scope library functions; empty corpus replays an empty input so coverage is never silently skipped; target-level gate failures count as validator failures. Agent prompt/spec supports `target_functions`, `seeds_from`, `seed_gen_from`; `specs/libpng_harness.yaml` added. | pytest integration test (vacuous target fails, good target passes); Colab validator 17/17 + gates; real-LLM libpng spec run (see validation report) |
+
 ## Remaining open items (accepted, documented)
 
-- **Static reachability** (Fuzz Introspector / `fuzz-reachability`) is not integrated;
-  scope maps are dynamic-coverage + rules only. Unlinked functions do not appear.
-- **Dedup** still uses stack hash (with class + top frames) as the grouping key; no
-  CASR clustering or cross-bug collision candidate review yet. Raw artifacts are
-  retained and known-bug matching is explicit.
-- **Fix-differential / bisection** (`L5`-style confirmed fix, `aifuzz bisect`) is roadmap;
-  `L4` means triaged evidence, not patched-build confirmation.
-- **Target fidelity** (`nm`/objdump proof that the linked implementation comes from the
-  instrumented library) and static target-function coverage gates are not implemented;
-  the scope map + coverage metrics are the current mitigation.
+- **Static reachability is heuristic by default**: indirect calls are conservatively
+  over-approximated; use `reachability_file` (Fuzz Introspector-style JSON / AFL++
+  `fuzz-reachability`) for high-confidence reachability. Unlinked functions still do
+  not appear in coverage.
+- **Dedup** uses `dedup_key` + collision candidates but is not full CASR-style
+  clustering; known-bug registry is manual.
+- **Semantic oracles**: target-function coverage + symbol-collision checks catch
+  vacuous/stub harnesses, but API misuse that still calls the target function needs
+  domain oracles/assertions (a real LLM libpng harness that passes the gate can still
+  be semantically loose).
+- **Fix-differential** checks the artifact on a patched build; it is not a semantic
+  proof of root-cause repair. `aifuzz bisect` requires target files to live in git.
 - **Assertions / signal-only crashes**: still accepted as crash evidence (severity
-  medium) when they carry libFuzzer deadly-signal output; semantic harness-misuse
-  detection is limited to scope attribution.
+  medium) when they carry libFuzzer deadly-signal output.
 - **Sandboxing** of untrusted targets is deployment-level (container/VM), not enforced
   by the Python process.
 - **Languages**: C/C++ validator only; Rust/Python/Java adapters and binary-only

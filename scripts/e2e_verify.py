@@ -242,6 +242,43 @@ def main():
     record("reject_oom_as_crash", v["status"] == "rejected" and v["observed"].get("class") in ("oom", "asan-unknown", "unknown", None),
            "observed class=%s; %s" % (v["observed"].get("class"), "; ".join(v["reasons"])[:100]), v)
 
+    # ---- 5b) fix-differential claims (L5) ---------------------------------
+    good_patch = work / "fix_good.patch"
+    good_patch.write_text(
+        "--- a/fuzz_target.c\n"
+        "+++ b/fuzz_target.c\n"
+        "@@ -39,6 +39,6 @@\n"
+        " __attribute__((noinline)) static void fill_buffer(char *buf, long count) {\n"
+        "   long i;\n"
+        "-  for (i = 0; i < count; i++) {\n"
+        "+  for (i = 0; i < count && i < 32; i++) {\n"
+        "     buf[i] = (char)(i & 0xff);\n"
+        "   }\n"
+        " }\n", encoding="utf-8")
+    v = vf.verify_claim_data(
+        _claim("kv_config", crash["artifact"], type="fix", fix_patch=str(good_patch),
+               claimed_class=crash["class"], claimed_stack_hash=crash["stack_hash"],
+               claimed_frames=crash["top_frames"]),
+        opts=vf.VerifyOptions(workdir=str(work / "verify-fix"), replays=3))
+    record("positive_fix_differential", v["status"] == "verified" and v["verification_level"] == "L5",
+           "status=%s level=%s (%s)" % (v["status"], v["verification_level"], v["summary"][-70:]), v)
+    bad_patch = work / "fix_bad.patch"
+    bad_patch.write_text(
+        "--- a/fuzz_target.c\n"
+        "+++ b/fuzz_target.c\n"
+        "@@ -1,3 +1,4 @@\n"
+        "+/* no-op comment: does not fix the overflow */\n"
+        " #include <stdint.h>\n"
+        " #include <stddef.h>\n"
+        " #include <stdlib.h>\n", encoding="utf-8")
+    v = vf.verify_claim_data(
+        _claim("kv_config", crash["artifact"], type="fix", fix_patch=str(bad_patch),
+               claimed_class=crash["class"], claimed_stack_hash=crash["stack_hash"],
+               claimed_frames=crash["top_frames"]),
+        opts=vf.VerifyOptions(workdir=str(work / "verify-fix"), replays=3))
+    record("reject_bad_fix_patch", v["status"] == "rejected" and any("still crashes" in r for r in v["reasons"]),
+           "; ".join(v["reasons"])[:120], v)
+
     # ---- 6) coverage claim: valid + fabricated ----------------------------
     cov_src = """
     #include <stdint.h>

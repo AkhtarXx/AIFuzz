@@ -1,0 +1,57 @@
+{
+  "schema": "aifuzz.regression.v1",
+  "aifuzz_version": "0.2.0",
+  "target": "kv_config",
+  "generated": "2026-12-20T08:25:39.695633+00:00",
+  "corpus_files": 1,
+  "truncated": false,
+  "clean": 0,
+  "crashes": [
+    {
+      "dedup_key": "490aa3d22bd184ca",
+      "crash_state": {
+        "class": "asan-heap-buffer-overflow",
+        "normalized_frames": [
+          "fill_buffer fuzz_target.c:42",
+          "apply_setting fuzz_target.c:65",
+          "LLVMFuzzerTestOneInput fuzz_target.c:84"
+        ],
+        "fault_location": "fill_buffer fuzz_target.c:42",
+        "frame_count": 3
+      },
+      "class": "asan-heap-buffer-overflow",
+      "stack_hash": "a8a67a2ce788a00d",
+      "artifact": "/content/reg_crash_input",
+      "sha256": "83600fbc591aeafa108214d2b1120a1c6b679d4ef53c63c1830420e81f8d6650",
+      "frames": [
+        "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
+        "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
+        "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
+        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/root/.aifuzz/regression/kv_config-20261220T082539/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
+        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/root/.aifuzz/regression/kv_config-20261220T082539/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
+      ],
+      "artifact_count": 1,
+      "artifacts": [
+        "/content/reg_crash_input"
+      ]
+    }
+  ],
+  "resource_or_inconclusive": [],
+  "unique_crashes": 1,
+  "ok": false,
+  "provenance": {
+    "sanitizer": "address",
+    "git": {
+      "sha": "unknown",
+      "dirty": null
+    },
+    "binary_sha256": "ccd81856bc9e76d33757263c7ed8d078e2162b7ba2f398e33e7df366ccc8e521",
+    "manifest_sha256": "dcc07bd15d4ea40b0334ab37704c8235df7828f28d8ab36e1b37e552c0b543de",
+    "workdir": "/root/.aifuzz/regression/kv_config-20261220T082539"
+  },
+  "dedup": {
+    "collision_candidates": [],
+    "dedup_key_groups": 1,
+    "stack_hash_groups": 1
+  }
+}

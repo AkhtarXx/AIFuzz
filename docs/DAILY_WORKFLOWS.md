@@ -12,7 +12,7 @@ this is desk research, not live interviews.
 |---|---|---|---|
 | Check my machine is ready | manual `which clang afl-fuzz` | `aifuzz doctor` | NEW, MID, platform |
 | See targets and what they need | README archaeology | `aifuzz list` | NEW, MID |
-| Know where to look next | llvm-cov + Fuzz Introspector + gut feeling | `aifuzz scope --target T` (`--format prompt` for agents) | MID, veteran, agent |
+| Know where to look next | llvm-cov + Fuzz Introspector + gut feeling | `aifuzz scope --target T` (coverage + static reachability; `--format prompt` for agents) | MID, veteran, agent |
 | Know where **not** to look | tribal knowledge, review comments | `scope.yaml` + `do_not_look` in `aifuzz scope` | MID, veteran, agent |
 | Write/fix a harness | hand-writing, copy-paste tutorials | `aifuzz agent --spec S --llm-command C` | NEW, MID, agent |
 | Validate a harness before trusting it | scattered build/smoke/lint scripts | `aifuzz check --target T` | NEW, MID, platform |
@@ -21,6 +21,9 @@ this is desk research, not live interviews.
 | Reproduce a crash exactly | `./fuzzer testcase`, sanitizer/env guesswork | `aifuzz verify claim.json` (rebuilds, replays 5×, repro cmd) | responder, MID, agent |
 | Triage a folder of crashes | CASR/ClusterFuzz/gdb + manual dedup | `aifuzz triage --target T --artifacts DIR --md report.md` | responder, MID, veteran |
 | Minimize a crash | `libFuzzer -minimize_crash`, `afl-tmin`, C-Reduce | built into `verify` and `triage` (bounded delta-debugging, same class/hash check) | responder, MID |
+| Prove a fix | manual rebuild + replay | `aifuzz verify fix-claim.json` (`type: fix` → **L5 fix_verified**) | responder, MID, agent |
+| Find the regression commit | `git bisect` + manual build script | `aifuzz bisect --target T --artifact A --good REV --bad REV` | responder, MID, veteran |
+| Guard a corpus in CI | custom replay driver | `aifuzz regression --target T --corpus DIR` (exit 1 on crashes) | platform, MID |
 | Shrink/merge a corpus | `libFuzzer -merge=1`, `afl-cmin` | `aifuzz corpus --target T --corpus D --out OUT` | MID, platform |
 | Produce a report for humans | copy-paste from logs | `aifuzz report --input report.json --md report.md` | all |
 | Let an AI agent work safely | custom prompts, trust me | `aifuzz mcp` (scope + verify tools) or `aifuzz agent` | agent, veteran reviewer |

@@ -91,7 +91,7 @@ oracles:
   - kind: assertion
     description: libpng error handler must not leak or longjmp past the harness
 known_bugs:
-  - stack_hash: a8a67a2ce788a00d
+  - stack_hash: a8a67a2ce788a00d     # and/or dedup_key: <class+top8+fault-location hash>
     id: BUG-001
     status: fixed
 focus:
@@ -101,6 +101,10 @@ focus:
   max_look_here: 25
 limits:
   max_frames: 5
+static:
+  source_dirs: ["$AIFUZZ_LIBPNG16_SRC"]   # env-expanded; enables static reachability
+  reachability_file: null                  # or JSON {reachable, unreachable} / fuzz-reachability dir
+  max_files: 400
 ```
 
 **Classification precedence** (deterministic, evaluated per function or stack frame):
@@ -132,12 +136,30 @@ Output sections:
 * `summary` — functions total, in scope, out of scope, reached/unreached, in-scope %.
 * `look_here` — **unreached in-scope functions ranked by focus score**:
   priority weight + focus-keyword hits + function size (region count) −
-  exclude-keyword penalties − tiny-function penalty. Each item carries
-  `focus_reasons` (e.g. `keyword:handle`) so the ranking is explainable.
+  exclude-keyword penalties − tiny-function penalty, **excluding statically
+  unreachable functions** and giving +5 to functions proven statically reachable.
+  Each item carries `focus_reasons` (e.g. `keyword:handle`, `static:reachable`),
+  `static_reachable` (`true|false|null`) and `status`
+  (`covered|reachable_uncovered|uncovered_unknown|unreachable|out_of_scope`).
+* `unreachable` — in-scope functions defined in the analyzed sources but not
+  reachable from entry points (deprioritized, never hard-rejected by the verifier).
 * `already_covered` — reached in-scope functions (top by score, with hit counts).
 * `do_not_look` — out-of-scope rules aggregated with function counts, reached
   counts and example function names. This is the "where NOT to look" list.
+* `static` — reachability provenance: `available`, `method` (`heuristic-callgraph`,
+  `external:json`, `external:fuzz-reachability`), source/defined/reachable/unreachable
+  counts, unresolved calls, `unreachable_in_scope`, warnings and confidence.
+  The built-in analyzer is a comment/string-aware call-graph BFS over the target
+  sources + `scope.static.source_dirs`; indirect calls are unresolved so
+  "unreachable" is a deprioritization hint, not proof. External tools (Fuzz
+  Introspector-style JSON or AFL++ `fuzz-reachability` output directory) can be
+  imported via `static.reachability_file`.
 * `entry_points`, `oracles`, `known_bugs`, `warnings`.
+
+Coverage replay is crash-resilient and never silently empty: if a batch replay hits
+a crashing input, it falls back to per-file replay; if the corpus is empty, the
+harness is replayed once on an empty input so coverage (and target-function
+reachability) is still measurable. Profiles merge per binary (`prof-%m.profraw`).
 
 ```bash
 aifuzz scope --target libpng_decode --refresh          # human-readable
@@ -158,6 +180,30 @@ readers and `png_do_*` read transforms; `png_set_*` (101 functions) and `png_get
 `fill_buffer fuzz_target.c:42` or `signed-integer-overflow at pngread.c:9`, classifies
 the topmost parseable frame, and returns `in_scope`, `out_of_scope` or `unknown`
 (no parseable frame → fail-closed). The verifier uses the same rules.
+
+### 3.3 Target-fidelity / semantic gates (validator)
+
+The validator's coverage step now enforces non-vacuity (`aifuzz check`):
+
+* `fuzz.target_functions: [fn1, fn2]` in the manifest (or agent spec) — every listed
+  function must have a coverage hit on the seed corpus; missing functions fail the
+  target with `target-fidelity/coverage gate failed: declared target_functions not
+  reached: ...`.
+* If `scope.yaml` puts library functions in scope (in-scope functions whose file is not
+  a manifest source), at least one must be reached; a stub that never calls the library
+  fails.
+* `nm --defined-only` on the harness object files must not show a local definition
+  colliding with an in-scope library function (catches "fabricated/redefined target
+  symbol" harnesses).
+* Coverage JSON includes `scope`, `target_functions`, `target_fidelity` and `gate`;
+  target-level gate failures count as validator failures (exit 1) even when every
+  engine lane passed.
+
+Agent specs can also carry seed material into the generated target:
+`fuzz.seeds_from: ../path/to/seeds` (copied to `seeds/`) and `fuzz.seed_gen_from:
+../path/to/make_seeds.py` (copied as `make_seeds.py`), so coverage-backed gates have
+valid inputs. `specs/libpng_harness.yaml` demonstrates a real-target spec with
+`target_functions`, seeds and scope.
 
 ## 4. Claim verification protocol
 
@@ -209,6 +255,20 @@ Coverage claim:
 }
 ```
 
+Fix claim (`type: fix`, L5): same fields as a crash claim plus `fix_patch`, a path to a
+unified diff applied with `patch -p1` inside a copy of the target directory:
+
+```json
+{
+  "schema": "aifuzz.claim.v1",
+  "type": "fix",
+  "target": "kv_config",
+  "artifact": "crashes/crash-...",
+  "claimed_class": "asan-heap-buffer-overflow",
+  "fix_patch": "fixes/bounds-check.patch"
+}
+```
+
 ### 4.2 What the verifier does (`aifuzz verify claim.json`)
 
 The verifier **never executes the claimant's command** and never reuses the
@@ -249,19 +309,26 @@ It performs, in order:
    `harness`, `out_of_scope`, `runtime`, `unparsed`); runtime/sanitizer interceptor
    frames are skipped, the topmost non-runtime frame decides. Harness-rooted crashes
    are out of scope. Out-of-scope → status `out_of_scope`.
-8. **Duplicate check** — stack hash against `scope.yaml known_bugs` and an optional
-   `--registry file.json` (`[{"stack_hash": "...", "id": "BUG-1", "status": "open"}]`).
-   Matches with status `fixed/resolved/closed` are treated as **regressions**
-   (`regression_of`, verified as a new finding); open matches → status `duplicate`.
-   Fuzzy prefix matching only applies to hashes >= 12 chars; malformed/missing
-   registry files fail closed as `error`.
+8. **Duplicate check** — against `scope.yaml known_bugs` and an optional
+   `--registry file.json` (`[{"stack_hash": "...", "dedup_key": "...", "id": "BUG-1",
+   "status": "open"}]`). Matching uses the richer **`dedup_key`** (class + normalized
+   top-8 source frames + fault location; addresses/BuildIds/build paths/runtime frames
+   removed) and/or the stack hash. Matches with status `fixed/resolved/closed` are
+   treated as **regressions** (`regression_of`, verified as a new finding); open
+   matches → status `duplicate`. Fuzzy prefix matching only applies to hashes >= 12
+   chars; malformed/missing registry files fail closed as `error`.
 9. **Independent cross-check (always when AFL++ is installed)** — builds the same
    target with the AFL++ driver (`afl-clang-fast` + `libAFLDriver.a`) and replays
    the verified artifact 3×; all 3 must pass the same strict crash-evidence test.
    L3 promotion requires the **same normalised class** (`class_match=true`).
-10. **Severity guess + root cause** — heuristic severity from sanitizer class and
+10. **Fix-differential (for `type: fix` → L5)** — after L4, the verifier copies the
+    target, applies `fix_patch` with `patch -p1 --batch --forward`, rebuilds the patched
+    target with the same sanitizer, and replays the verified artifact 3×. All three
+    runs must be clean (rc 0, no crash); a patch that fails to apply, fails to build,
+    or still crashes yields `rejected` (reason `patched build still crashes (n/3)`).
+11. **Severity guess + root cause** — heuristic severity from sanitizer class and
     READ/WRITE evidence; root frame with source line when the source file is local.
-11. **Provenance** — verifier version, timestamp, host, clang/AFL/honggfuzz versions,
+12. **Provenance** — verifier version, timestamp, host, clang/AFL/honggfuzz versions,
     git SHA/dirty, workdir, binary SHA-256s, artifact hashes, claim file SHA-256,
     target manifest/scope/source SHA-256s, sanitizer, policy and repro command.
 
@@ -318,8 +385,10 @@ It performs, in order:
 | L2 | minimized | L1 + minimized artifact reproduces the same class and stack hash |
 | L3 | cross_verified | L2 + independent AFL++ build reproduces the crash with the **same class** |
 | L4 | triaged | L3 + in-scope + not a known duplicate + severity/root-cause evidence |
+| L5 | fix_verified | L4 + `type: fix`: patch applies, patched target builds, artifact is clean 3/3 on the patched build |
 
-**`verified` requires L2 or higher** (minimized + in-scope + not a duplicate). If
+**`verified` requires L2 or higher** (minimized + in-scope + not a duplicate); `fix`
+claims reach L5 only when the differential check passes. If
 minimization cannot preserve the crash, the verdict is `rejected` at L1. If AFL++ is
 unavailable, verification can succeed at L2 (recorded in `cross_check.detail`); if
 AFL++ reproduces a different class, the verdict stays at L2 (not L3). `out_of_scope`
@@ -356,9 +425,10 @@ inputs still contribute coverage.
 
 `aifuzz triage --target <name> --artifacts DIR_OR_FILE [--report JSON]` builds the
 ASan libFuzzer binary, scans artifacts (skipping README/log/json noise), replays each
-3×, classifies, rejects resource/non-deterministic artifacts, groups by stack hash,
-minimizes each unique crash (same-class/hash verification), scope-checks frames,
-guesses severity, finds known duplicates, and writes JSON + Markdown:
+3×, classifies, rejects resource/non-deterministic artifacts, groups by **`dedup_key`**,
+minimizes each unique crash (bounded delta debugging, same-class/hash verification),
+scope-checks frames, guesses severity, finds known duplicates/regressions, and writes
+JSON + Markdown:
 
 ```bash
 aifuzz triage --target kv_config \
@@ -366,10 +436,12 @@ aifuzz triage --target kv_config \
   --json triage.json --md triage.md
 ```
 
-Dedup caveat: a stack hash is a grouping hint, not a bug identity (CCS 2018 measured
-~16% cross-bug hash collisions). Triage keeps `artifact_count` and all raw artifacts,
-so collisions remain reviewable; known-bug matching uses the same hash with explicit
-`duplicate_of` evidence.
+Dedup with uncertainty: stack hashes (class + top-3 frames) are kept for compatibility,
+but grouping uses `dedup_key = sha1(class | normalized top-8 source frames | fault
+location)` with addresses, BuildIds, build paths and runtime frames normalised away.
+When several distinct `dedup_key`s share one `stack_hash`, the report lists them under
+`dedup.collision_candidates` instead of silently collapsing them. Every artifact in a
+group is retained under `raw/` with its SHA-256 and listed in `artifacts`.
 
 ## 6. Agent integration
 
@@ -446,8 +518,11 @@ aifuzz scope-check --target T --frame "fn file:line"
 aifuzz check [validator opts]  gates: build/smoke/speed/stability/crash-hunt/lint/coverage
 aifuzz fuzz --target T --duration MIN   multi-engine ensemble campaign
 aifuzz orchestrate --plan FILE           campaign plan across targets
-aifuzz triage --target T --artifacts P   replay/minimize/dedupe/scope/severity report
+aifuzz triage --target T --artifacts P   replay/minimize/dedupe(dedup_key)/scope/severity report
 aifuzz verify CLAIM.json [--json OUT] [--md OUT] [--registry FILE] [--replays N]
+aifuzz bisect --target T --artifact A --good REV --bad REV [--repo R] [--json OUT]
+aifuzz regression --target T --corpus DIR [--md OUT] [--json OUT]  # exit 0 clean / 1 regression
+aifuzz corpus --target T --corpus D --out OUT   libFuzzer -merge=1 minimization
 aifuzz corpus --target T --corpus D --out OUT   libFuzzer -merge=1 minimization
 aifuzz report --input REPORT.json [--md OUT]    Markdown for validator/campaign/triage/verdict
 aifuzz agent --spec S --llm-command C           LLM harness loop + verification
@@ -467,7 +542,10 @@ Legacy scripts (`tools/harness_check.py`, `tools/campaign.py`, `tools/harness_ag
   doctor 0/1; MCP returns JSON-RPC errors without dying.
 * **No hidden trust**: every verdict lists each check and its detail; provenance
   includes tool versions, hashes and git state; the verifier ignores claimant
-  commands and binaries.
+  commands and binaries. The validator's target-fidelity gate rejects vacuous
+  harnesses and locally redefined target symbols; `aifuzz regression` replays a
+  corpus as a CI regression suite; `aifuzz bisect` attributes regressions to the
+  first bad commit in a temporary worktree.
 * **Security**: fuzzed targets execute untrusted inputs. Run workers in containers
   with dropped capabilities, no egress and memory limits (see `Dockerfile`, roadmap);
   never run `aifuzz` on untrusted targets on a machine holding secrets.
@@ -477,13 +555,20 @@ Legacy scripts (`tools/harness_check.py`, `tools/campaign.py`, `tools/harness_ag
 
 ## 10. Known limitations / roadmap
 
-* **Static reachability**: the scope map currently ranks *dynamically measured*
-  functions; it does not yet compute a static call graph (Fuzz Introspector-style
-  reachability/undiscovered complexity). Functions never linked/instrumented do not
-  appear. Next: optional Fuzz Introspector / `fuzz-reachability` import.
-* **Dedup**: stack-hash grouping can collide or split; known-bug registry is manual.
-* **No fix-differential or bisection yet**: `L4` means triaged evidence, not a
-  patched-build confirmation; `aifuzz bisect` / regression corpus gate are roadmap.
+* **Static reachability is heuristic by default**: the built-in call-graph analyzer
+  resolves direct calls; indirect calls/function pointers are unresolved, so
+  "unreachable" is a deprioritization hint (never a verifier rejection). Import an
+  external truth file (`static.reachability_file`: Fuzz Introspector-style JSON or
+  AFL++ `fuzz-reachability` output dir) for high-confidence reachability. Functions
+  never linked/instrumented still do not appear in coverage.
+* **Dedup**: `dedup_key` + collision candidates reduce stack-hash risk but are not
+  full CASR-style clustering; known-bug registry is manual (stack_hash or dedup_key).
+* **Fix-differential** (`type: fix`, L5) applies a patch to a target copy and checks
+  the artifact on the patched build; it is not a semantic proof that the patch fixes
+  the root cause, and `bisect` requires the target files to live in the git repo.
+* **Semantic oracles**: target-function coverage + symbol-collision checks catch
+  vacuous/stub harnesses, but semantic misuse (e.g. wrong API arguments that still
+  call the function) still needs domain oracles/assertions.
 * **Languages**: validator is C/C++; manifest schema is the place for Rust/Python
   adapters. Binary-only targets need a separate WinAFL/Jackalope adapter.
 * **Scope coverage is seed/corpus-dependent**: pass `--corpus` with the latest

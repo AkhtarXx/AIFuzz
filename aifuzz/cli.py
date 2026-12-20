@@ -10,9 +10,11 @@ from pathlib import Path
 
 from . import __version__
 from . import agent as agent_mod
+from . import bisect as bisect_mod
 from . import campaign as campaign_mod
 from . import mcp_server as mcp_mod
 from . import orchestrator as orch_mod
+from . import regression as regression_mod
 from . import scope as scope_mod
 from . import triage as triage_mod
 from . import validator as hc
@@ -212,6 +214,48 @@ def cmd_triage(args):
     return 0
 
 
+def cmd_bisect(args):
+    try:
+        rep = bisect_mod.bisect_target(
+            args.target, args.artifact, args.good, args.bad,
+            repo=args.repo, workdir=args.workdir)
+    except (ValueError, RuntimeError, hc.ManifestError, OSError) as e:
+        print("bisect error: %s" % e, file=sys.stderr)
+        return 2
+    if args.json:
+        try:
+            dump_json(rep, args.json)
+        except OSError as e:
+            print("bisect report write failed: %s" % e, file=sys.stderr)
+            return 2
+    print(bisect_mod.render_bisect_text(rep))
+    if rep.get("ok"):
+        return 0
+    return 1 if not rep.get("error") else 2
+
+
+def cmd_regression(args):
+    try:
+        rep = regression_mod.regression_check(
+            args.target, args.corpus, workdir=args.workdir,
+            timeout_sec=args.timeout, sanitizer=args.sanitizer)
+    except (ValueError, RuntimeError, hc.ManifestError, OSError) as e:
+        print("regression error: %s" % e, file=sys.stderr)
+        return 2
+    try:
+        if args.json:
+            dump_json(rep, args.json)
+        if args.md:
+            Path(args.md).parent.mkdir(parents=True, exist_ok=True)
+            Path(args.md).write_text(regression_mod.render_regression_markdown(rep), encoding="utf-8")
+    except OSError as e:
+        print("regression report write failed: %s" % e, file=sys.stderr)
+        return 2
+    if not args.quiet:
+        print(regression_mod.render_regression_text(rep))
+    return 0 if rep.get("ok") else 1
+
+
 def cmd_corpus(args):
     hc.load_env_file()
     target_dir = find_target_dir(args.target)
@@ -326,6 +370,10 @@ def cmd_report(args):
         md = triage_mod.render_triage_markdown(rep)
     elif rep.get("schema") == verify_mod.VERDICT_SCHEMA:
         md = verify_mod.render_verdict_markdown(rep)
+    elif rep.get("schema") == regression_mod.REGRESSION_SCHEMA:
+        md = regression_mod.render_regression_markdown(rep)
+    elif rep.get("schema") == bisect_mod.BISECT_SCHEMA:
+        md = "# Bisect Report\n\n```\n%s\n```\n" % bisect_mod.render_bisect_text(rep)
     elif "campaign" in rep and isinstance(rep.get("campaign"), dict):
         md = _render_campaign_md(rep)
     elif "targets" in rep and isinstance(rep.get("targets"), list):
@@ -416,6 +464,27 @@ def build_parser():
     p.add_argument("--md", default=None)
     p.add_argument("--quiet", action="store_true")
     p.set_defaults(func=cmd_triage)
+
+    p = sub.add_parser("bisect", help="bisect git history to the first commit where an artifact crashes")
+    p.add_argument("--target", required=True)
+    p.add_argument("--artifact", required=True)
+    p.add_argument("--good", required=True, help="known-clean git revision")
+    p.add_argument("--bad", required=True, help="known-crashing git revision")
+    p.add_argument("--repo", default=None, help="git repository root (default: AIFuzz repo)")
+    p.add_argument("--workdir", default=None)
+    p.add_argument("--json", default=None)
+    p.set_defaults(func=cmd_bisect)
+
+    p = sub.add_parser("regression", help="corpus regression gate: replay a corpus, fail on crashes")
+    p.add_argument("--target", required=True)
+    p.add_argument("--corpus", action="append", required=True, help="corpus dir/file (repeatable)")
+    p.add_argument("--workdir", default=None)
+    p.add_argument("--timeout", type=int, default=None)
+    p.add_argument("--sanitizer", choices=["address", "undefined"], default="address")
+    p.add_argument("--json", default=None)
+    p.add_argument("--md", default=None)
+    p.add_argument("--quiet", action="store_true")
+    p.set_defaults(func=cmd_regression)
 
     p = sub.add_parser("corpus", help="minimize/merge corpora with libFuzzer -merge=1")
     p.add_argument("--target", required=True)

@@ -40,7 +40,9 @@ Hard rules:
     size_t fz_range(FzData *d, size_t hi);  // value in [0, hi]
 - Gates that will judge you: build (clang -O1, ASan), smoke (no crash on any input),
   speed (>= 50 exec/s measured from empty corpus), stability (identical coverage across
-  identical-seed runs), lint (the rules above), and coverage measurement.
+  identical-seed runs), lint (the rules above), coverage measurement, and target
+  fidelity: the harness must actually call the real target API/functions on parsed
+  input (never define target symbols locally, never be a vacuous return-0 stub).
 - If a planted memory bug is expected: keep it simple, ASan-detectable, reachable from
   crafted input; note that at -O1 LLVM eliminates malloc+dead-stores+free chains and
   folds `if (p)` under ASan - use memcpy or volatile-pointer patterns to keep bugs alive.
@@ -70,6 +72,10 @@ def build_prompt(spec, failures, scope_guidance=None):
         sc = spec["scope"]
         parts.append("")
         parts.append("SCOPE RULES (from spec):\n%s" % json.dumps(sc, indent=2, default=str))
+    if fuzz.get("target_functions"):
+        parts.append("REQUIRED TARGET FUNCTIONS (the validator checks via coverage that "
+                     "each is actually called on input; a vacuous harness fails): %s"
+                     % ", ".join(fuzz["target_functions"]))
     if fuzz.get("expected_crash"):
         parts.append("A planted, ASan-detectable memory bug IS expected in this target.")
     if failures:
@@ -127,6 +133,12 @@ def write_manifest(spec, target_dir):
     for key, default in defaults.items():
         if key in fuzz or key in ("max_len", "expected_crash"):
             lines.append("  %s: %s" % (key, fuzz.get(key, default)))
+    if fuzz.get("target_functions"):
+        lines.append("  target_functions: [%s]" % ", ".join(fuzz["target_functions"]))
+    if (target_dir / "seeds").is_dir():
+        lines.append("  seeds: seeds")
+    if (target_dir / "make_seeds.py").is_file():
+        lines.append("  seed_gen: make_seeds.py")
     engines = spec.get("engines", ["libfuzzer"])
     sanitizers = spec.get("sanitizers", ["address"])
     lines.append("engines: [%s]" % ", ".join(engines))
@@ -216,6 +228,22 @@ def main(argv=None):
     targets_root = work / "agent-targets"
     target_dir = targets_root / name
     target_dir.mkdir(parents=True, exist_ok=True)
+    # Optional seed material carried from the spec directory into the generated
+    # target (so coverage-backed gates have inputs to replay).
+    import shutil
+    spec_dir = Path(opts.spec).resolve().parent
+    fz = spec.get("fuzz", {}) or {}
+    if fz.get("seeds_from"):
+        src = (spec_dir / fz["seeds_from"]).resolve()
+        if src.is_dir():
+            dst = target_dir / "seeds"
+            if dst.exists():
+                shutil.rmtree(dst)
+            shutil.copytree(src, dst)
+    if fz.get("seed_gen_from"):
+        src = (spec_dir / fz["seed_gen_from"]).resolve()
+        if src.is_file():
+            shutil.copy2(src, target_dir / "make_seeds.py")
     write_manifest(spec, target_dir)
     transcript_path = work / "transcript.jsonl"
     work.mkdir(parents=True, exist_ok=True)

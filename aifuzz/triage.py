@@ -6,6 +6,7 @@ import time
 from pathlib import Path
 
 from . import __version__
+from . import dedup as dedup_mod
 from . import scope as scope_mod
 from . import validator as hc
 from . import verify as verify_mod
@@ -137,7 +138,7 @@ def triage_artifacts(target_name, artifact_paths, workdir=None, max_artifacts=50
     except scope_mod.ScopeError as e:
         raise RuntimeError("scope error: %s" % e)
     start = time.time()
-    unique = {}
+    confirmed = []
     raw_dir = work / "raw"
     for idx, art in enumerate(artifacts):
         if time.time() - start > budget_sec:
@@ -161,19 +162,34 @@ def triage_artifacts(target_name, artifact_paths, workdir=None, max_artifacts=50
                 "reason": "resource class" if cls in RESOURCE_CLASSES
                 else "non-deterministic or not crash-like"})
             continue
-        shash = runs[0]["stack_hash"]
-        if shash in unique:
-            unique[shash]["artifacts"].append(retained)
-            unique[shash]["artifact_count"] += 1
-            continue
-        unique[shash] = {
+        confirmed.append({
             "artifact": str(art), "sha256": retained["sha256"], "size": retained["size"],
-            "retained_path": retained.get("retained_path"),
-            "class": cls, "frames": frames, "stack_hash": shash, "deterministic": True,
-            "artifact_count": 1, "artifacts": [retained],
+            "retained_path": retained.get("retained_path"), "retained": retained,
+            "class": cls, "frames": frames, "stack_hash": runs[0]["stack_hash"],
+            "deterministic": True, "replays_tail": runs[0]["tail"],
+        })
+    groups, collisions = dedup_mod.cluster(confirmed)
+    unique = {}
+    for dk, items in groups.items():
+        first = items[0]
+        unique[dk] = {
+            "dedup_key": dk, "crash_state": first["crash_state"],
+            "artifact": first["artifact"], "sha256": first["sha256"], "size": first["size"],
+            "retained_path": first["retained_path"], "class": first["class"],
+            "frames": first["frames"], "stack_hash": first["stack_hash"],
+            "deterministic": True, "artifact_count": len(items),
+            "artifacts": [it["retained"] for it in items],
+            "replays_tail": first.get("replays_tail", ""),
         }
+    report["dedup"] = {
+        "method": "class + normalized top-8 source frames + fault location",
+        "dedup_key_groups": len(unique),
+        "stack_hash_groups": len({c["stack_hash"] for c in confirmed if c.get("stack_hash")}),
+        "collision_candidates": collisions,
+    }
+    report["summary"]["stack_hash_collisions"] = len(collisions)
     report["summary"]["confirmed_crashes"] = sum(b["artifact_count"] for b in unique.values())
-    for i, (shash, entry) in enumerate(unique.items()):
+    for i, (dk, entry) in enumerate(unique.items()):
         bug = dict(entry)
         bug["minimized"] = {"attempted": False, "ok": False}
         if minimize:
@@ -216,9 +232,11 @@ def triage_artifacts(target_name, artifact_paths, workdir=None, max_artifacts=50
                              "line": top.get("line"),
                              "source_line": verify_mod._read_source_line(
                                  target_dir, entry["frames"][0]) if entry["frames"] else None}
-        bug["severity_guess"] = verify_mod._severity({**entry, "replays_tail": runs[0]["tail"]})
+        bug["severity_guess"] = verify_mod._severity(
+            {"class": entry["class"], "replays_tail": entry.get("replays_tail", "")})
         try:
-            match = verify_mod._find_known_bug({}, shash, scope, registry)
+            match = verify_mod._find_known_bug({}, entry["stack_hash"], scope, registry,
+                                               dedup_key=dk)
         except verify_mod.RegistryError as e:
             raise RuntimeError(str(e))
         if match is not None and str(match.get("status") or "").lower() in verify_mod.FIXED_STATUSES:
@@ -248,11 +266,19 @@ def render_triage_text(report):
                  % (s.get("in_scope_bugs", 0), s.get("out_of_scope_bugs", 0),
                     s.get("known_duplicates", 0), s.get("regressions", 0),
                     " | TRUNCATED" if s.get("truncated") else ""))
+    ded = report.get("dedup") or {}
+    if ded:
+        lines.append("dedup: %d dedup-key groups vs %d stack-hash groups | collision candidates: %d"
+                     % (ded.get("dedup_key_groups", 0), ded.get("stack_hash_groups", 0),
+                        len(ded.get("collision_candidates", []))))
+    for col in (ded.get("collision_candidates") or []):
+        lines.append("  collision candidate: stack %s -> dedup keys %s"
+                     % (col.get("stack_hash"), ", ".join(col.get("dedup_keys", []))))
     for i, b in enumerate(report.get("bugs", []), 1):
         lines.append("")
-        lines.append("%d. [%s] %s  stack=%s  artifacts=%d"
+        lines.append("%d. [%s] %s  stack=%s dedup=%s artifacts=%d"
                      % (i, b["severity_guess"]["severity"], b["class"], b["stack_hash"],
-                        b["artifact_count"]))
+                        b.get("dedup_key", "?"), b["artifact_count"]))
         lines.append("   scope: %s - %s" % ("IN" if b["scope"]["ok"] else "OUT", b["scope"]["reason"]))
         for f in b["frames"][:4]:
             lines.append("   frame: %s" % f)
@@ -284,10 +310,20 @@ def render_triage_markdown(report):
                     s.get("known_duplicates", 0), s.get("regressions", 0)))
     if s.get("truncated"):
         lines.append("- **WARNING:** triage was truncated (artifact cap or time budget exhausted).")
+    ded = report.get("dedup") or {}
+    if ded:
+        lines.append("- Dedup: %d dedup-key groups vs %d stack-hash groups; collision candidates: %d"
+                     % (ded.get("dedup_key_groups", 0), ded.get("stack_hash_groups", 0),
+                        len(ded.get("collision_candidates", []))))
+        for col in (ded.get("collision_candidates") or []):
+            lines.append("  - collision candidate: stack `%s` maps to dedup keys `%s`"
+                         % (col.get("stack_hash"), "`, `".join(col.get("dedup_keys", []))))
     lines.append("")
     for i, b in enumerate(report.get("bugs", []), 1):
         lines.append("## %d. `%s` - %s" % (i, b["class"], b["stack_hash"]))
         lines.append("")
+        lines.append("- **Dedup key (class + top-8 source frames + fault location):** `%s`"
+                     % b.get("dedup_key", "?"))
         lines.append("- **Severity guess:** %s - %s" % (
             b["severity_guess"]["severity"], b["severity_guess"]["rationale"]))
         lines.append("- **Scope:** %s - %s" % (

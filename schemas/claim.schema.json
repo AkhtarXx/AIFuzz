@@ -8,7 +8,7 @@
   "properties": {
     "schema": {"const": "aifuzz.claim.v1"},
     "claim_id": {"type": "string"},
-    "type": {"enum": ["crash", "coverage"], "default": "crash"},
+    "type": {"enum": ["crash", "coverage", "fix"], "default": "crash"},
     "target": {"type": "string", "minLength": 1},
     "claimed_by": {"type": "string"},
     "created_at": {"type": "string"},
@@ -20,6 +20,8 @@
     "claimed_stack_hash": {"type": "string", "minLength": 1},
     "claimed_frames": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
     "sanitizer": {"enum": ["address", "undefined"], "default": "address"},
+    "fix_patch": {"type": "string", "minLength": 1,
+                  "description": "unified diff applied with patch -p1 to a copy of the target"},
     "baseline_corpus": {"type": "string", "minLength": 1},
     "candidate_corpus": {"type": "string", "minLength": 1},
     "claimed_reached": {"type": "integer", "minimum": 0},
@@ -31,6 +33,10 @@
     {
       "if": {"properties": {"type": {"const": "crash"}}, "required": ["type"]},
       "then": {"required": ["artifact"]}
+    },
+    {
+      "if": {"properties": {"type": {"const": "fix"}}, "required": ["type"]},
+      "then": {"required": ["artifact", "fix_patch"]}
     },
     {
       "if": {"properties": {"type": {"const": "coverage"}}, "required": ["type"]},

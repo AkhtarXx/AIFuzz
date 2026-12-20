@@ -25,7 +25,8 @@ SCHEMA_VERSION = 2
 MANIFEST_TOP_KEYS = {"name", "description", "language", "sources", "fuzz", "build",
                      "engines", "sanitizers", "tags"}
 FUZZ_KEYS = {"max_len", "timeout_sec", "dict", "seeds", "seed_gen", "expected_crash",
-             "rss_limit_mb", "malloc_limit_mb", "custom_mutator", "allocator_may_return_null"}
+             "rss_limit_mb", "malloc_limit_mb", "custom_mutator", "allocator_may_return_null",
+             "target_functions"}
 BUILD_KEYS = {"cflags", "ldflags"}
 LANGUAGES = {"c", "cpp"}
 KNOWN_ENGINES = {"libfuzzer", "aflplusplus", "honggfuzz"}
@@ -241,6 +242,11 @@ def validate_manifest(m):
         errors.append("fuzz.allocator_may_return_null must be a boolean")
     if "expected_crash" in fuzz and not isinstance(fuzz["expected_crash"], bool):
         errors.append("fuzz.expected_crash must be a boolean")
+    if "target_functions" in fuzz:
+        tf = fuzz["target_functions"]
+        if (not isinstance(tf, list) or len(tf) > 100
+                or not all(isinstance(x, str) and x.strip() for x in tf)):
+            errors.append("fuzz.target_functions must be a list of non-empty strings (max 100)")
     if fuzz.get("expected_crash") is True:
         sanitizers = m.get("sanitizers")
         if isinstance(sanitizers, list) and "address" not in sanitizers:
@@ -283,6 +289,7 @@ def load_manifest(target_dir):
     fuzz.setdefault("malloc_limit_mb", fuzz["rss_limit_mb"])
     fuzz.setdefault("custom_mutator", False)
     fuzz.setdefault("allocator_may_return_null", False)
+    fuzz.setdefault("target_functions", [])
     m["fuzz"] = fuzz
     build = dict(m.get("build") or {})
     build.setdefault("cflags", [])
@@ -837,10 +844,15 @@ def _coverage_export(binary, corpus_dir, build_dir, manifest, batch=400):
     """Replay corpus through a coverage binary and return (llvm-cov JSON data, error)."""
     fuzz = manifest["fuzz"]
     files = sorted(p for p in Path(corpus_dir).iterdir() if p.is_file())
-    if not files:
-        return None, "empty corpus"
     build_dir = Path(build_dir)
     build_dir.mkdir(parents=True, exist_ok=True)
+    if not files:
+        # No seeds/corpus: still run the harness once on an empty input so
+        # coverage (and target-function reachability) is measurable instead of
+        # being silently skipped.
+        empty = build_dir / "empty_input"
+        empty.write_bytes(b"")
+        files = [empty]
     for old in build_dir.glob("prof-*.profraw"):
         old.unlink()
     # %m = binary signature: sequential replays merge into one profile file per
@@ -877,10 +889,7 @@ def _coverage_export(binary, corpus_dir, build_dir, manifest, batch=400):
         return None, "llvm-cov json parse failed"
 
 
-def measure_coverage(binary, corpus_dir, build_dir, manifest, batch=400):
-    data, err = _coverage_export(binary, corpus_dir, build_dir, manifest, batch)
-    if data is None:
-        return {"skipped": err}
+def _summarize_coverage_data(data, manifest):
     source_names = set(manifest["sources"])
     total = 0
     reached = 0
@@ -904,21 +913,10 @@ def measure_coverage(binary, corpus_dir, build_dir, manifest, batch=400):
     if bin_total > 0:
         result["all_functions"] = {"reached": bin_reached, "total": bin_total,
                                    "pct": round(100.0 * bin_reached / bin_total, 1)}
-    if not result:
-        return {"skipped": "no functions found"}
     return result
 
 
-def coverage_function_details(binary, corpus_dir, build_dir, manifest, batch=400):
-    """Return (functions, error) where functions is a per-function list.
-
-    Each entry: {"name", "file", "count", "regions"} - merged by (name, file)
-    keeping the maximum hit count across duplicate entries (inlined/template
-    copies). Used by the scope map to rank where the agent should look.
-    """
-    data, err = _coverage_export(binary, corpus_dir, build_dir, manifest, batch)
-    if data is None:
-        return None, err
+def _functions_from_coverage_data(data):
     merged = {}
     for region in data.get("data", []):
         for fn in region.get("functions", []):
@@ -941,18 +939,133 @@ def coverage_function_details(binary, corpus_dir, build_dir, manifest, batch=400
             else:
                 cur["count"] = max(cur["count"], count)
                 cur["regions"] = max(cur["regions"], nregions)
-    funcs = sorted(merged.values(), key=lambda x: (x["file"], x["name"]))
+    return sorted(merged.values(), key=lambda x: (x["file"], x["name"]))
+
+
+def measure_coverage(binary, corpus_dir, build_dir, manifest, batch=400):
+    data, err = _coverage_export(binary, corpus_dir, build_dir, manifest, batch)
+    if data is None:
+        return {"skipped": err}
+    result = _summarize_coverage_data(data, manifest)
+    if not result:
+        return {"skipped": "no functions found"}
+    return result
+
+
+def coverage_function_details(binary, corpus_dir, build_dir, manifest, batch=400):
+    """Return (functions, error) where functions is a per-function list.
+
+    Each entry: {"name", "file", "count", "regions"} - merged by (name, file)
+    keeping the maximum hit count across duplicate entries (inlined/template
+    copies). Used by the scope map to rank where the agent should look.
+    """
+    data, err = _coverage_export(binary, corpus_dir, build_dir, manifest, batch)
+    if data is None:
+        return None, err
+    funcs = _functions_from_coverage_data(data)
     if not funcs:
         return None, "no functions found"
     return funcs, None
 
 
-def coverage_measure(target_dir, manifest, corpus_dir, work, engines):
+def _defined_symbols(objects):
+    """Return (symbol_names, nm_available) from object files via nm."""
+    nm = shutil.which("nm")
+    if not nm:
+        return set(), False
+    syms = set()
+    for obj in objects:
+        try:
+            r = run_gate([nm, "--defined-only", str(obj)], timeout=30)
+        except Exception:
+            continue
+        if r.returncode != 0:
+            continue
+        for line in r.stdout.splitlines():
+            parts = line.split()
+            if len(parts) >= 3 and parts[1] in ("T", "t", "D", "d", "B", "b", "R", "r", "W", "w"):
+                syms.add(parts[2])
+    return syms, True
+
+
+def coverage_measure_full(target_dir, manifest, corpus_dir, work, engines):
+    """Coverage summary + scope coverage + target-fidelity / target-function gates."""
     build_dir = work / "build-coverage"
     binary, err = build_coverage_binary(target_dir, manifest, build_dir, engines)
     if binary is None:
         return {"skipped": err}
-    return measure_coverage(binary, corpus_dir, build_dir, manifest)
+    data, err = _coverage_export(binary, corpus_dir, build_dir, manifest)
+    if data is None:
+        return {"skipped": err}
+    result = _summarize_coverage_data(data, manifest)
+    if not result:
+        return {"skipped": "no functions found"}
+    funcs = _functions_from_coverage_data(data)
+    fuzz = manifest["fuzz"]
+    declared_tf = list(fuzz.get("target_functions") or [])
+    tf_info = None
+    if declared_tf:
+        reached_names = {f["name"] for f in funcs if f.get("count", 0) > 0}
+        missing = [n for n in declared_tf if n not in reached_names]
+        tf_info = {"declared": declared_tf,
+                   "reached": [n for n in declared_tf if n in reached_names],
+                   "missing": missing, "ok": not missing}
+        result["target_functions"] = tf_info
+    try:
+        from . import scope as scope_mod
+        scope = scope_mod.load_scope(target_dir, manifest)
+        scope_error = None
+    except Exception as e:  # noqa: BLE001
+        scope = None
+        scope_error = str(e)
+    reasons = []
+    if scope is not None and funcs:
+        in_scope = []
+        for f in funcs:
+            cls = scope_mod.classify_function(f["name"], f["file"], scope, manifest)
+            if cls["in_scope"]:
+                in_scope.append((f, cls))
+        srcs = manifest.get("sources", []) or []
+
+        def is_harness(file):
+            return any(scope_mod.path_matches(s, file) for s in srcs)
+
+        lib_in_scope = [(f, c) for f, c in in_scope if not is_harness(f["file"])]
+        lib_reached = sum(1 for f, c in lib_in_scope if f.get("count", 0) > 0)
+        result["scope"] = {
+            "in_scope_functions": len(in_scope),
+            "in_scope_reached": sum(1 for f, c in in_scope if f.get("count", 0) > 0),
+            "in_scope_unreached": sum(1 for f, c in in_scope if not f.get("count", 0)),
+            "library_in_scope_functions": len(lib_in_scope),
+            "library_in_scope_reached": lib_reached,
+            "default_scope": bool(scope.get("default_scope")),
+            "error": scope_error,
+        }
+        lib_names = {f["name"] for f, c in lib_in_scope}
+        objs = sorted(build_dir.glob("*.o"))
+        harness_syms, nm_ok = _defined_symbols(objs)
+        collisions = sorted(harness_syms & lib_names)
+        result["target_fidelity"] = {
+            "harness_objects": len(objs), "harness_defined_symbols": len(harness_syms),
+            "symbol_collisions": collisions, "symbol_check_available": nm_ok,
+        }
+        if collisions:
+            reasons.append("harness defines target symbol(s) locally: %s"
+                           % ", ".join(collisions[:5]))
+        if tf_info and tf_info["missing"]:
+            reasons.append("declared target_functions not reached: %s"
+                           % ", ".join(tf_info["missing"]))
+        if lib_in_scope and lib_reached == 0:
+            reasons.append("harness reaches none of the %d in-scope library functions"
+                           % len(lib_in_scope))
+    elif scope is None:
+        reasons.append("scope error: %s" % scope_error)
+    result["gate"] = {"ok": not reasons, "reasons": reasons}
+    return result
+
+
+def coverage_measure(target_dir, manifest, corpus_dir, work, engines):
+    return coverage_measure_full(target_dir, manifest, corpus_dir, work, engines)
 
 
 def validate_target(target_dir, manifest, opts, engines):
@@ -1132,8 +1245,17 @@ def validate_target(target_dir, manifest, opts, engines):
     else:
         status = "pass"
     coverage = coverage_measure(target_dir, manifest, corpus_dir, work, engines)
-    return {"name": name, "manifest": manifest, "lint": findings, "notes": notes,
-            "coverage": coverage, "results": results, "status": status}
+    target_reason = None
+    gate = (coverage or {}).get("gate") or {}
+    if status == "pass" and gate.get("ok") is False:
+        status = "fail"
+        target_reason = ("target-fidelity/coverage gate failed: "
+                         + "; ".join(gate.get("reasons", [])))
+    out = {"name": name, "manifest": manifest, "lint": findings, "notes": notes,
+           "coverage": coverage, "results": results, "status": status}
+    if target_reason:
+        out["reason"] = target_reason
+    return out
 
 
 def git_info():
@@ -1298,10 +1420,12 @@ def main(argv=None):
             report["targets"].append(result)
             if not dump_report(report, json_path):
                 report_ok = False
+            lane_failed = False
             for r in result.get("results", []):
                 st = r.get("status")
                 if st == "fail":
                     failures += 1
+                    lane_failed = True
                 elif st == "pass":
                     passes += 1
                 else:
@@ -1321,6 +1445,8 @@ def main(argv=None):
                     repro_lines.append("[%s/%s] %s: %s" % (result["name"], r["engine"],
                                                            hunt.get("crash_class", "crash"),
                                                            hunt["repro_cmd"]))
+            if result.get("status") == "fail" and not lane_failed:
+                failures += 1
             lint_summary = {}
             for f in result.get("lint", []):
                 lint_summary[f["severity"]] = lint_summary.get(f["severity"], 0) + 1
@@ -1350,11 +1476,13 @@ def main(argv=None):
     print("PASS %d  FAIL %d  SKIP %d" % (passes, failures, skips))
     if failures:
         for t in report["targets"]:
+            any_lane_fail = False
             for r in t.get("results", []):
                 if r.get("status") == "fail":
+                    any_lane_fail = True
                     print("  FAIL %s [%s/%s]: %s" % (t["name"], r["engine"],
                                                      r["sanitizer"], r.get("reason", "?")))
-            if t.get("status") == "fail" and not t.get("results"):
+            if t.get("status") == "fail" and not any_lane_fail:
                 print("  FAIL %s: %s" % (t["name"], t.get("reason", "?")))
     if repro_lines:
         print("crash reproducers:")

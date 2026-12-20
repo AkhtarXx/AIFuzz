@@ -118,3 +118,6 @@ focus:
   max_look_here: 25
 limits:
   max_frames: 5
+static:
+  source_dirs: ["$AIFUZZ_LIBPNG16_SRC"]
+  max_files: 200

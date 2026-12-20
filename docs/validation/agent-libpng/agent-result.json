@@ -1,0 +1,64 @@
+{
+  "schema": "aifuzz.agent_result.v1",
+  "aifuzz_version": "0.2.0",
+  "target": "libpng_llm",
+  "accepted": true,
+  "iterations": 1,
+  "elapsed_seconds": 23.79,
+  "target_dir": "/content/agent-libpng/agent-targets/libpng_llm",
+  "candidate_sha256": "3a72d322f9d1c593ded1b22b61acb20d629528e17a308883aff8f5d934c8c660",
+  "validator_report": "/content/agent-libpng/hcheck-report.json",
+  "validator_report_sha256": "f6240d89509fe02c28d7bcb5120ec99e555e8546aeb343629f86197535f511a4",
+  "coverage": {
+    "harness": {
+      "reached": 1,
+      "total": 1,
+      "pct": 100.0
+    },
+    "all_functions": {
+      "reached": 97,
+      "total": 524,
+      "pct": 18.5
+    },
+    "target_functions": {
+      "declared": [
+        "png_image_begin_read_from_memory",
+        "png_image_finish_read"
+      ],
+      "reached": [
+        "png_image_begin_read_from_memory",
+        "png_image_finish_read"
+      ],
+      "missing": [],
+      "ok": true
+    },
+    "scope": {
+      "in_scope_functions": 233,
+      "in_scope_reached": 81,
+      "in_scope_unreached": 152,
+      "library_in_scope_functions": 233,
+      "library_in_scope_reached": 81,
+      "default_scope": false,
+      "error": null
+    },
+    "target_fidelity": {
+      "harness_objects": 1,
+      "harness_defined_symbols": 1,
+      "symbol_collisions": [],
+      "symbol_check_available": true
+    },
+    "gate": {
+      "ok": true,
+      "reasons": []
+    }
+  },
+  "verification": null,
+  "transcript": "/content/agent-libpng/transcript.jsonl",
+  "llm_command": "python3 /content/llm_local.py",
+  "scope_target": "libpng_decode",
+  "git": {
+    "sha": "unknown",
+    "dirty": null
+  },
+  "generated": "2026-12-20T08:25:43.962281+00:00"
+}
