@@ -71,6 +71,28 @@ def test_static_external_json_and_dir(tmp_path):
     assert sr.lookup(info, "helper") is True and sr.lookup(info, "dead_code") is False
 
 
+def test_external_fuzz_reachability_formats(tmp_path):
+    (tmp_path / "a.c").write_text(SRC, encoding="utf-8")
+    d = tmp_path / "fr"
+    d.mkdir()
+    (d / "reached.txt").write_text("fun: helper\nsrc: a.c\nfun: leaf\n", encoding="utf-8")
+    (d / "not_reached.txt").write_text("fun: dead_code\nsrc: b.c\n", encoding="utf-8")
+    info = sr.analyze(tmp_path, MIN_MANIFEST, _scope(static={"reachability_file": "fr"}))
+    assert info["available"] and info["method"] == "external:fuzz-reachability"
+    assert sr.lookup(info, "helper") is True and sr.lookup(info, "dead_code") is False
+    # reachability.json v2 object with unreachable_defined
+    d2 = tmp_path / "fr2"
+    d2.mkdir()
+    (d2 / "reachability.json").write_text(json.dumps({
+        "reachable": [{"demangled": "helper"}, {"mangled": "leaf"}],
+        "unreachable_defined": [{"name": "dead_code"}],
+    }), encoding="utf-8")
+    info2 = sr.analyze(tmp_path, MIN_MANIFEST, _scope(static={"reachability_file": "fr2"}))
+    assert info2["available"] and info2["method"] == "external:fuzz-reachability-json"
+    assert sr.lookup(info2, "helper") is True and sr.lookup(info2, "dead_code") is False
+    assert sr.lookup(info2, "unknown_fn") is None
+
+
 def test_static_source_dirs_env_expansion(tmp_path, monkeypatch):
     lib = tmp_path / "lib"
     lib.mkdir()
@@ -124,6 +146,26 @@ def test_scope_map_deprioritizes_static_unreachable():
     assert "static reachability:" in text and "UNREACHABLE FROM ENTRY POINTS" in text
     prompt = sc.render_scope_prompt(smap)
     assert "statically unreachable" in prompt
+
+
+def test_dynamic_coverage_overrides_static_unreachable():
+    scope = _scope()
+    info = {
+        "available": True, "method": "clang-ast",
+        "entry_functions": ["LLVMFuzzerTestOneInput"],
+        "reachable": {"entry_fn"}, "unreachable": {"dynamic_fn"},
+        "defined": {"dynamic_fn", "entry_fn"}, "defined_files": {},
+        "source_files": ["a.c"], "functions": [], "unresolved_calls": [], "warnings": [],
+    }
+    funcs = [{"name": "dynamic_fn", "file": "a.c", "count": 7, "regions": 3},
+             {"name": "entry_fn", "file": "a.c", "count": 1, "regions": 2}]
+    smap = sc.build_scope_map(MIN_MANIFEST, scope, funcs, coverage_source="test", static_info=info)
+    dyn = next(e for e in smap["already_covered"] if e["name"] == "dynamic_fn")
+    assert dyn["static_reachable"] is True and dyn["status"] == "covered"
+    assert "dynamically reached" in dyn.get("static_note", "")
+    assert smap["static"]["dynamic_static_mismatches"] == ["dynamic_fn"]
+    assert any("missed 1 dynamically reached" in w for w in smap["warnings"])
+    assert smap["summary"]["in_scope_static_unreachable"] == 0
 
 
 def test_validate_scope_static_section():
