@@ -1,0 +1,1025 @@
+{
+  "schema_version": 2,
+  "aifuzz_version": "0.2.0",
+  "run_id": "20261220T063032Z-09e405c1",
+  "generated": "2026-12-20T06:30:32.679304+00:00",
+  "host": {
+    "platform": "Linux-6.6.159+-x86_64-with-glibc2.39",
+    "machine": "x86_64"
+  },
+  "tools": {
+    "python": "3.13.18",
+    "clang": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+    "aflplusplus": "Ubuntu clang version 17.0.6 (9ubuntu1)",
+    "honggfuzz": "Ubuntu clang version 18.1.3 (1ubuntu1)"
+  },
+  "git": {
+    "sha": "unknown",
+    "dirty": null
+  },
+  "cli": {
+    "smoke_runs": 2000,
+    "smoke_box": 20,
+    "crash_timeout": 30,
+    "skip_crash_hunt": false,
+    "skip_stability": false,
+    "allow_skip": false
+  },
+  "engines_available": {
+    "libfuzzer": true,
+    "aflplusplus": true,
+    "honggfuzz": true
+  },
+  "targets": [
+    {
+      "name": "chunked_format",
+      "manifest": {
+        "name": "chunked_format",
+        "description": "Chunked binary format parser with magic header barrier and a planted stack overflow (pipeline self-test target)",
+        "language": "c",
+        "sources": [
+          "fuzz_target.c"
+        ],
+        "fuzz": {
+          "max_len": 512,
+          "timeout_sec": 10,
+          "dict": "dictionary.txt",
+          "seed_gen": "make_seeds.py",
+          "expected_crash": true,
+          "seeds": null,
+          "rss_limit_mb": 2560,
+          "malloc_limit_mb": 2560,
+          "custom_mutator": false,
+          "allocator_may_return_null": false
+        },
+        "engines": [
+          "libfuzzer",
+          "aflplusplus",
+          "honggfuzz"
+        ],
+        "sanitizers": [
+          "address"
+        ],
+        "tags": [
+          "example",
+          "binary-format",
+          "magic-header",
+          "planted-bug"
+        ],
+        "build": {
+          "cflags": [],
+          "ldflags": []
+        }
+      },
+      "lint": [],
+      "notes": [],
+      "coverage": {
+        "harness": {
+          "reached": 6,
+          "total": 6,
+          "pct": 100.0
+        },
+        "all_functions": {
+          "reached": 12,
+          "total": 19,
+          "pct": 63.2
+        }
+      },
+      "results": [
+        {
+          "engine": "libfuzzer",
+          "sanitizer": "address",
+          "gates": {
+            "build": {
+              "ok": true,
+              "seconds": 0.2
+            },
+            "smoke": {
+              "ok": true,
+              "issue": null,
+              "cov": 30,
+              "ft": 53,
+              "early_crash": false
+            },
+            "speed": {
+              "exec_per_sec": 144717,
+              "ok": true,
+              "issue": null,
+              "early_crash": false
+            },
+            "stability": {
+              "ok": true,
+              "cov_delta": 0,
+              "cov": 30,
+              "ft": 53,
+              "early_crash": false
+            },
+            "crash_hunt": {
+              "found": true,
+              "seconds": 0.2,
+              "unique_bugs": 1,
+              "crash_count": 1,
+              "non_crashes": [],
+              "replay_truncated": false,
+              "crashes": [
+                {
+                  "artifact": "/root/.aifuzz/work/targets/chunked_format/artifacts-libfuzzer-address/crash-115492f081329369be09a1e2c8c8cfd8ed644f39",
+                  "class": "asan-stack-buffer-overflow",
+                  "top_frames": [
+                    "__asan_memcpy (/root/.aifuzz/work/targets/chunked_format/build-libfuzzer-address/fuzz_target+0xfed17) (BuildId: 7fb109bb8d4dc8b3b158358ecc019ebf0878444c)",
+                    "process_special /content/aifuzz/harness/examples/chunked_format/fuzz_target.c",
+                    "process_chunk /content/aifuzz/harness/examples/chunked_format/fuzz_target.c:93:7",
+                    "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/chunked_format/fuzz_target.c:122:5",
+                    "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/root/.aifuzz/work/targets/chunked_format/build-libfuzzer-address/fuzz_target+0x4cca4) (BuildId: 7fb109bb8d4dc8b3b158358ecc019ebf0878444c)"
+                  ],
+                  "stack_hash": "0d21adbd7d520939",
+                  "deterministic": true,
+                  "sha256": "1618d4b177f955e68c7dc2790e169e2c006c43b6f191251078442ca5bd94764f",
+                  "size": 26
+                }
+              ],
+              "repro_cmd": "/root/.aifuzz/work/targets/chunked_format/build-libfuzzer-address/fuzz_target /root/.aifuzz/work/targets/chunked_format/artifacts-libfuzzer-address/crash-115492f081329369be09a1e2c8c8cfd8ed644f39",
+              "crash_class": "asan-stack-buffer-overflow"
+            }
+          },
+          "limits": {
+            "max_len": 512,
+            "timeout_sec": 10,
+            "rss_limit_mb": 2560,
+            "malloc_limit_mb": 2560
+          },
+          "binary": "/root/.aifuzz/work/targets/chunked_format/build-libfuzzer-address/fuzz_target",
+          "status": "pass"
+        },
+        {
+          "engine": "aflplusplus",
+          "sanitizer": "address",
+          "gates": {
+            "build": {
+              "ok": true,
+              "seconds": 0.2
+            },
+            "smoke": {
+              "ok": true,
+              "issue": null,
+              "replay_per_sec": 1370.2,
+              "replayed": 5
+            },
+            "crash_hunt": {
+              "found": true,
+              "seconds": 30.0,
+              "unique_bugs": 2,
+              "crash_count": 9,
+              "non_crashes": [],
+              "replay_truncated": false,
+              "crashes": [
+                {
+                  "artifact": "/root/.aifuzz/work/targets/chunked_format/afl-campaign-address/default/crashes/id:000000,sig:06,src:000004,time:28,execs:947,op:havoc,rep:2",
+                  "class": "asan-stack-buffer-overflow",
+                  "top_frames": [
+                    "__asan_memcpy (/root/.aifuzz/work/targets/chunked_format/build-aflplusplus-address/fuzz_target+0xc89f7) (BuildId: e5ca8d3111f1a010f7be7d2a2faa9b6d96842228)",
+                    "process_special /content/aifuzz/harness/examples/chunked_format/fuzz_target.c",
+                    "process_chunk /content/aifuzz/harness/examples/chunked_format/fuzz_target.c:93:7",
+                    "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/chunked_format/fuzz_target.c:122:5",
+                    "main (/root/.aifuzz/work/targets/chunked_format/build-aflplusplus-address/fuzz_target+0x1098ca) (BuildId: e5ca8d3111f1a010f7be7d2a2faa9b6d96842228)"
+                  ],
+                  "stack_hash": "3f7825b3f402ee89",
+                  "deterministic": true,
+                  "sha256": "56c07918e157e8714debc0fc4fce83ae6f61a06c24b5a26e02833329b09fc592",
+                  "size": 33
+                },
+                {
+                  "artifact": "/root/.aifuzz/work/targets/chunked_format/afl-campaign-address/default/crashes/id:000006,sig:06,src:000002+000046,time:13105,execs:119733,op:splice,rep:16",
+                  "class": "asan-memcpy-param-overlap:",
+                  "top_frames": [
+                    "__asan_memcpy (/root/.aifuzz/work/targets/chunked_format/build-aflplusplus-address/fuzz_target+0xc88ac) (BuildId: e5ca8d3111f1a010f7be7d2a2faa9b6d96842228)",
+                    "process_special /content/aifuzz/harness/examples/chunked_format/fuzz_target.c",
+                    "process_chunk /content/aifuzz/harness/examples/chunked_format/fuzz_target.c:93:7",
+                    "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/chunked_format/fuzz_target.c:122:5",
+                    "main (/root/.aifuzz/work/targets/chunked_format/build-aflplusplus-address/fuzz_target+0x1098ca) (BuildId: e5ca8d3111f1a010f7be7d2a2faa9b6d96842228)"
+                  ],
+                  "stack_hash": "34450d5742c64250",
+                  "deterministic": true,
+                  "sha256": "f0f60d9389400c2960b627c4a62e48e3ec233d6c502b9c3b0c9a8b435173a9f4",
+                  "size": 197
+                }
+              ],
+              "repro_cmd": "/root/.aifuzz/work/targets/chunked_format/build-aflplusplus-address/fuzz_target /root/.aifuzz/work/targets/chunked_format/afl-campaign-address/default/crashes/id:000000,sig:06,src:000004,time:28,execs:947,op:havoc,rep:2",
+              "crash_class": "asan-stack-buffer-overflow",
+              "campaign_stats": {
+                "execs_done": "223340",
+                "execs_per_sec": "7443.92",
+                "corpus_count": "53",
+                "saved_crashes": "9",
+                "saved_hangs": "0"
+              },
+              "stability_pct": 100.0
+            }
+          },
+          "limits": {
+            "max_len": 512,
+            "timeout_sec": 10,
+            "rss_limit_mb": 2560,
+            "malloc_limit_mb": 2560
+          },
+          "binary": "/root/.aifuzz/work/targets/chunked_format/build-aflplusplus-address/fuzz_target",
+          "status": "pass"
+        },
+        {
+          "engine": "honggfuzz",
+          "sanitizer": "address",
+          "gates": {
+            "build": {
+              "ok": true,
+              "seconds": 0.2
+            },
+            "crash_hunt": {
+              "found": true,
+              "seconds": 31.1,
+              "unique_bugs": 1,
+              "crash_count": 20,
+              "non_crashes": [],
+              "replay_truncated": false,
+              "crashes": [
+                {
+                  "artifact": "/root/.aifuzz/work/targets/chunked_format/honggfuzz-address/crashes/SIGABRT.PC.5563b744a81a.STACK.147aa68e87.CODE.-6.ADDR.0.INSTR.lea____-0x848(%rbp),%rdx.fuzz",
+                  "class": "asan-stack-buffer-overflow",
+                  "top_frames": [
+                    "memcpy (/root/.aifuzz/work/targets/chunked_format/build-honggfuzz-address/fuzz_target+0xc7819) (BuildId: e4b2c061feb4badd96e71b56d69aa4437d78db7f)",
+                    "process_special /content/aifuzz/harness/examples/chunked_format/fuzz_target.c",
+                    "process_chunk /content/aifuzz/harness/examples/chunked_format/fuzz_target.c:93:7",
+                    "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/chunked_format/fuzz_target.c:122:5",
+                    "HonggfuzzMain (/root/.aifuzz/work/targets/chunked_format/build-honggfuzz-address/fuzz_target+0x117a2f) (BuildId: e4b2c061feb4badd96e71b56d69aa4437d78db7f)"
+                  ],
+                  "stack_hash": "8836c188ca6543a7",
+                  "deterministic": true,
+                  "sha256": "ff15a6dfc214089adaaba91f929f951d60fc7e41805c9565ed0576ccaa0e7afd",
+                  "size": 46
+                }
+              ],
+              "repro_cmd": "/root/.aifuzz/work/targets/chunked_format/build-honggfuzz-address/fuzz_target /root/.aifuzz/work/targets/chunked_format/honggfuzz-address/crashes/SIGABRT.PC.5563b744a81a.STACK.147aa68e87.CODE.-6.ADDR.0.INSTR.lea____-0x848(%rbp),%rdx.fuzz",
+              "crash_class": "asan-stack-buffer-overflow"
+            }
+          },
+          "limits": {
+            "max_len": 512,
+            "timeout_sec": 10,
+            "rss_limit_mb": 2560,
+            "malloc_limit_mb": 2560
+          },
+          "binary": "/root/.aifuzz/work/targets/chunked_format/build-honggfuzz-address/fuzz_target",
+          "status": "pass"
+        }
+      ],
+      "status": "pass"
+    },
+    {
+      "name": "kv_config",
+      "manifest": {
+        "name": "kv_config",
+        "description": "Line-based key=value config parser with a planted heap overflow in the repeat directive (text-format pipeline self-test target)",
+        "language": "c",
+        "sources": [
+          "fuzz_target.c"
+        ],
+        "fuzz": {
+          "max_len": 256,
+          "timeout_sec": 10,
+          "dict": "dictionary.txt",
+          "seeds": "seeds",
+          "expected_crash": true,
+          "seed_gen": null,
+          "rss_limit_mb": 2560,
+          "malloc_limit_mb": 2560,
+          "custom_mutator": false,
+          "allocator_may_return_null": false
+        },
+        "engines": [
+          "libfuzzer",
+          "aflplusplus",
+          "honggfuzz"
+        ],
+        "sanitizers": [
+          "address"
+        ],
+        "tags": [
+          "example",
+          "text-format",
+          "planted-bug"
+        ],
+        "build": {
+          "cflags": [],
+          "ldflags": []
+        }
+      },
+      "lint": [],
+      "notes": [],
+      "coverage": {
+        "harness": {
+          "reached": 4,
+          "total": 4,
+          "pct": 100.0
+        },
+        "all_functions": {
+          "reached": 4,
+          "total": 17,
+          "pct": 23.5
+        }
+      },
+      "results": [
+        {
+          "engine": "libfuzzer",
+          "sanitizer": "address",
+          "gates": {
+            "build": {
+              "ok": true,
+              "seconds": 0.3
+            },
+            "smoke": {
+              "ok": true,
+              "issue": null,
+              "cov": 31,
+              "ft": 94,
+              "early_crash": false
+            },
+            "speed": {
+              "exec_per_sec": 105838,
+              "ok": true,
+              "issue": null,
+              "early_crash": false
+            },
+            "stability": {
+              "ok": true,
+              "cov_delta": 0,
+              "cov": 31,
+              "ft": 101,
+              "early_crash": false
+            },
+            "crash_hunt": {
+              "found": true,
+              "seconds": 0.2,
+              "unique_bugs": 1,
+              "crash_count": 1,
+              "non_crashes": [],
+              "replay_truncated": false,
+              "crashes": [
+                {
+                  "artifact": "/root/.aifuzz/work/targets/kv_config/artifacts-libfuzzer-address/crash-7d2ce517e9e8da800a8eebf9c3f18b14c78301b2",
+                  "class": "asan-heap-buffer-overflow",
+                  "top_frames": [
+                    "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
+                    "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
+                    "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
+                    "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/root/.aifuzz/work/targets/kv_config/build-libfuzzer-address/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
+                    "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/root/.aifuzz/work/targets/kv_config/build-libfuzzer-address/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
+                  ],
+                  "stack_hash": "a8a67a2ce788a00d",
+                  "deterministic": true,
+                  "sha256": "4de91e375b91d86acdc2d521d529a71b5507668bdc24b72eb64b717adc610fd2",
+                  "size": 36
+                }
+              ],
+              "repro_cmd": "/root/.aifuzz/work/targets/kv_config/build-libfuzzer-address/fuzz_target /root/.aifuzz/work/targets/kv_config/artifacts-libfuzzer-address/crash-7d2ce517e9e8da800a8eebf9c3f18b14c78301b2",
+              "crash_class": "asan-heap-buffer-overflow"
+            }
+          },
+          "limits": {
+            "max_len": 256,
+            "timeout_sec": 10,
+            "rss_limit_mb": 2560,
+            "malloc_limit_mb": 2560
+          },
+          "binary": "/root/.aifuzz/work/targets/kv_config/build-libfuzzer-address/fuzz_target",
+          "status": "pass"
+        },
+        {
+          "engine": "aflplusplus",
+          "sanitizer": "address",
+          "gates": {
+            "build": {
+              "ok": true,
+              "seconds": 0.2
+            },
+            "smoke": {
+              "ok": true,
+              "issue": null,
+              "replay_per_sec": 530.6,
+              "replayed": 2
+            },
+            "crash_hunt": {
+              "found": true,
+              "seconds": 30.0,
+              "unique_bugs": 1,
+              "crash_count": 14,
+              "non_crashes": [],
+              "replay_truncated": false,
+              "crashes": [
+                {
+                  "artifact": "/root/.aifuzz/work/targets/kv_config/afl-campaign-address/default/crashes/id:000000,sig:06,src:000000,time:14,execs:313,op:havoc,rep:3",
+                  "class": "asan-heap-buffer-overflow",
+                  "top_frames": [
+                    "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
+                    "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
+                    "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
+                    "main (/root/.aifuzz/work/targets/kv_config/build-aflplusplus-address/fuzz_target+0x109b3a) (BuildId: 7e85a776b7dba5ed5ef7e16a0cb62b1528cbd8de)",
+                    "__libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: 36332baa6d9a6dea0fc8a69c4fabb902da2741ed)"
+                  ],
+                  "stack_hash": "a8a67a2ce788a00d",
+                  "deterministic": true,
+                  "sha256": "55f38d8f7815e66d474835b1fb04c8349ac4200371c876a8836afd5dd31d76c9",
+                  "size": 23
+                }
+              ],
+              "repro_cmd": "/root/.aifuzz/work/targets/kv_config/build-aflplusplus-address/fuzz_target /root/.aifuzz/work/targets/kv_config/afl-campaign-address/default/crashes/id:000000,sig:06,src:000000,time:14,execs:313,op:havoc,rep:3",
+              "crash_class": "asan-heap-buffer-overflow",
+              "campaign_stats": {
+                "execs_done": "376869",
+                "execs_per_sec": "12561.46",
+                "corpus_count": "118",
+                "saved_crashes": "14",
+                "saved_hangs": "0"
+              },
+              "stability_pct": 100.0
+            }
+          },
+          "limits": {
+            "max_len": 256,
+            "timeout_sec": 10,
+            "rss_limit_mb": 2560,
+            "malloc_limit_mb": 2560
+          },
+          "binary": "/root/.aifuzz/work/targets/kv_config/build-aflplusplus-address/fuzz_target",
+          "status": "pass"
+        },
+        {
+          "engine": "honggfuzz",
+          "sanitizer": "address",
+          "gates": {
+            "build": {
+              "ok": true,
+              "seconds": 0.2
+            },
+            "crash_hunt": {
+              "found": true,
+              "seconds": 30.9,
+              "unique_bugs": 1,
+              "crash_count": 20,
+              "non_crashes": [],
+              "replay_truncated": false,
+              "crashes": [
+                {
+                  "artifact": "/root/.aifuzz/work/targets/kv_config/honggfuzz-address/crashes/SIGABRT.PC.555b5c753512.STACK.1bbfdf1aa1.CODE.-6.ADDR.0.INSTR.lea____0x5484f(%rip),%rdi________#_0x00054856.fuzz",
+                  "class": "asan-heap-buffer-overflow",
+                  "top_frames": [
+                    "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
+                    "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
+                    "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
+                    "HonggfuzzMain (/root/.aifuzz/work/targets/kv_config/build-honggfuzz-address/fuzz_target+0x117aff) (BuildId: 195e360b4bcb83d2675f27b9aa57aa8ef9b91bf2)",
+                    "__libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: 36332baa6d9a6dea0fc8a69c4fabb902da2741ed)"
+                  ],
+                  "stack_hash": "a8a67a2ce788a00d",
+                  "deterministic": true,
+                  "sha256": "e1d181f8981070795390989375dbdfc2642b3e7913b3c0679fed314a99c7077e",
+                  "size": 256
+                }
+              ],
+              "repro_cmd": "/root/.aifuzz/work/targets/kv_config/build-honggfuzz-address/fuzz_target /root/.aifuzz/work/targets/kv_config/honggfuzz-address/crashes/SIGABRT.PC.555b5c753512.STACK.1bbfdf1aa1.CODE.-6.ADDR.0.INSTR.lea____0x5484f(%rip),%rdi________#_0x00054856.fuzz",
+              "crash_class": "asan-heap-buffer-overflow"
+            }
+          },
+          "limits": {
+            "max_len": 256,
+            "timeout_sec": 10,
+            "rss_limit_mb": 2560,
+            "malloc_limit_mb": 2560
+          },
+          "binary": "/root/.aifuzz/work/targets/kv_config/build-honggfuzz-address/fuzz_target",
+          "status": "pass"
+        }
+      ],
+      "status": "pass"
+    },
+    {
+      "name": "semver",
+      "manifest": {
+        "name": "semver",
+        "description": "Semantic version parser and comparator, two versions encoded back to back (clean target, no planted bug)",
+        "language": "c",
+        "sources": [
+          "fuzz_target.c"
+        ],
+        "fuzz": {
+          "max_len": 64,
+          "timeout_sec": 10,
+          "seeds": "seeds",
+          "expected_crash": false,
+          "dict": null,
+          "seed_gen": null,
+          "rss_limit_mb": 2560,
+          "malloc_limit_mb": 2560,
+          "custom_mutator": false,
+          "allocator_may_return_null": false
+        },
+        "engines": [
+          "libfuzzer",
+          "aflplusplus",
+          "honggfuzz"
+        ],
+        "sanitizers": [
+          "address",
+          "undefined"
+        ],
+        "tags": [
+          "example",
+          "text-format",
+          "clean"
+        ],
+        "build": {
+          "cflags": [],
+          "ldflags": []
+        }
+      },
+      "lint": [],
+      "notes": [],
+      "coverage": {
+        "harness": {
+          "reached": 3,
+          "total": 3,
+          "pct": 100.0
+        },
+        "all_functions": {
+          "reached": 3,
+          "total": 16,
+          "pct": 18.8
+        }
+      },
+      "results": [
+        {
+          "engine": "libfuzzer",
+          "sanitizer": "address",
+          "gates": {
+            "build": {
+              "ok": true,
+              "seconds": 0.2
+            },
+            "smoke": {
+              "ok": true,
+              "issue": null,
+              "cov": 26,
+              "ft": 40,
+              "early_crash": false
+            },
+            "speed": {
+              "exec_per_sec": 112025,
+              "ok": true,
+              "issue": null,
+              "early_crash": false
+            },
+            "stability": {
+              "ok": true,
+              "cov_delta": 0,
+              "cov": 28,
+              "ft": 42,
+              "early_crash": false
+            }
+          },
+          "limits": {
+            "max_len": 64,
+            "timeout_sec": 10,
+            "rss_limit_mb": 2560,
+            "malloc_limit_mb": 2560
+          },
+          "binary": "/root/.aifuzz/work/targets/semver/build-libfuzzer-address/fuzz_target",
+          "status": "pass"
+        },
+        {
+          "engine": "libfuzzer",
+          "sanitizer": "undefined",
+          "gates": {
+            "build": {
+              "ok": true,
+              "seconds": 0.2
+            },
+            "smoke": {
+              "ok": true,
+              "issue": null,
+              "cov": 22,
+              "ft": 37,
+              "early_crash": false
+            },
+            "speed": {
+              "exec_per_sec": 255298,
+              "ok": true,
+              "issue": null,
+              "early_crash": false
+            },
+            "stability": {
+              "ok": true,
+              "cov_delta": 0,
+              "cov": 21,
+              "ft": 35,
+              "early_crash": false
+            }
+          },
+          "limits": {
+            "max_len": 64,
+            "timeout_sec": 10,
+            "rss_limit_mb": 2560,
+            "malloc_limit_mb": 2560
+          },
+          "binary": "/root/.aifuzz/work/targets/semver/build-libfuzzer-undefined/fuzz_target",
+          "status": "pass"
+        },
+        {
+          "engine": "aflplusplus",
+          "sanitizer": "address",
+          "gates": {
+            "build": {
+              "ok": true,
+              "seconds": 0.2
+            },
+            "smoke": {
+              "ok": true,
+              "issue": null,
+              "replay_per_sec": 293.5,
+              "replayed": 1
+            }
+          },
+          "limits": {
+            "max_len": 64,
+            "timeout_sec": 10,
+            "rss_limit_mb": 2560,
+            "malloc_limit_mb": 2560
+          },
+          "binary": "/root/.aifuzz/work/targets/semver/build-aflplusplus-address/fuzz_target",
+          "status": "pass"
+        },
+        {
+          "engine": "aflplusplus",
+          "sanitizer": "undefined",
+          "gates": {
+            "build": {
+              "ok": true,
+              "seconds": 0.1
+            },
+            "smoke": {
+              "ok": true,
+              "issue": null,
+              "replay_per_sec": 642.5,
+              "replayed": 1
+            }
+          },
+          "limits": {
+            "max_len": 64,
+            "timeout_sec": 10,
+            "rss_limit_mb": 2560,
+            "malloc_limit_mb": 2560
+          },
+          "binary": "/root/.aifuzz/work/targets/semver/build-aflplusplus-undefined/fuzz_target",
+          "status": "pass"
+        },
+        {
+          "engine": "honggfuzz",
+          "sanitizer": "address",
+          "gates": {
+            "build": {
+              "ok": true,
+              "seconds": 0.2
+            },
+            "smoke": {
+              "ok": true,
+              "crashes": 0,
+              "seconds": 10.5
+            }
+          },
+          "limits": {
+            "max_len": 64,
+            "timeout_sec": 10,
+            "rss_limit_mb": 2560,
+            "malloc_limit_mb": 2560
+          },
+          "binary": "/root/.aifuzz/work/targets/semver/build-honggfuzz-address/fuzz_target",
+          "status": "pass"
+        },
+        {
+          "engine": "honggfuzz",
+          "sanitizer": "undefined",
+          "gates": {
+            "build": {
+              "ok": true,
+              "seconds": 0.1
+            },
+            "smoke": {
+              "ok": true,
+              "crashes": 0,
+              "seconds": 10.9
+            }
+          },
+          "limits": {
+            "max_len": 64,
+            "timeout_sec": 10,
+            "rss_limit_mb": 2560,
+            "malloc_limit_mb": 2560
+          },
+          "binary": "/root/.aifuzz/work/targets/semver/build-honggfuzz-undefined/fuzz_target",
+          "status": "pass"
+        }
+      ],
+      "status": "pass"
+    },
+    {
+      "name": "structure_demo",
+      "manifest": {
+        "name": "structure_demo",
+        "description": "Record-based format with an LLVMFuzzerCustomMutator (structure-aware mutation demo, clean target)",
+        "language": "c",
+        "sources": [
+          "fuzz_target.c"
+        ],
+        "fuzz": {
+          "max_len": 512,
+          "timeout_sec": 10,
+          "seed_gen": "make_seeds.py",
+          "custom_mutator": true,
+          "expected_crash": false,
+          "dict": null,
+          "seeds": null,
+          "rss_limit_mb": 2560,
+          "malloc_limit_mb": 2560,
+          "allocator_may_return_null": false
+        },
+        "engines": [
+          "libfuzzer"
+        ],
+        "sanitizers": [
+          "address",
+          "undefined"
+        ],
+        "tags": [
+          "example",
+          "structure-aware",
+          "custom-mutator"
+        ],
+        "build": {
+          "cflags": [],
+          "ldflags": []
+        }
+      },
+      "lint": [],
+      "notes": [],
+      "coverage": {
+        "harness": {
+          "reached": 1,
+          "total": 3,
+          "pct": 33.3
+        },
+        "all_functions": {
+          "reached": 6,
+          "total": 16,
+          "pct": 37.5
+        }
+      },
+      "results": [
+        {
+          "engine": "libfuzzer",
+          "sanitizer": "address",
+          "gates": {
+            "build": {
+              "ok": true,
+              "seconds": 0.2
+            },
+            "smoke": {
+              "ok": true,
+              "issue": null,
+              "cov": 18,
+              "ft": 63,
+              "early_crash": false
+            },
+            "speed": {
+              "exec_per_sec": 126960,
+              "ok": true,
+              "issue": null,
+              "early_crash": false
+            },
+            "stability": {
+              "ok": true,
+              "cov_delta": 0,
+              "cov": 17,
+              "ft": 68,
+              "early_crash": false
+            },
+            "custom_mutator": {
+              "ok": true,
+              "early_crash": false
+            }
+          },
+          "limits": {
+            "max_len": 512,
+            "timeout_sec": 10,
+            "rss_limit_mb": 2560,
+            "malloc_limit_mb": 2560
+          },
+          "binary": "/root/.aifuzz/work/targets/structure_demo/build-libfuzzer-address/fuzz_target",
+          "status": "pass"
+        },
+        {
+          "engine": "libfuzzer",
+          "sanitizer": "undefined",
+          "gates": {
+            "build": {
+              "ok": true,
+              "seconds": 0.2
+            },
+            "smoke": {
+              "ok": true,
+              "issue": null,
+              "cov": 18,
+              "ft": 63,
+              "early_crash": false
+            },
+            "speed": {
+              "exec_per_sec": 268628,
+              "ok": true,
+              "issue": null,
+              "early_crash": false
+            },
+            "stability": {
+              "ok": true,
+              "cov_delta": 0,
+              "cov": 17,
+              "ft": 68,
+              "early_crash": false
+            },
+            "custom_mutator": {
+              "ok": true,
+              "early_crash": false
+            }
+          },
+          "limits": {
+            "max_len": 512,
+            "timeout_sec": 10,
+            "rss_limit_mb": 2560,
+            "malloc_limit_mb": 2560
+          },
+          "binary": "/root/.aifuzz/work/targets/structure_demo/build-libfuzzer-undefined/fuzz_target",
+          "status": "pass"
+        }
+      ],
+      "status": "pass"
+    },
+    {
+      "name": "libpng_decode",
+      "manifest": {
+        "name": "libpng_decode",
+        "description": "Real target - full libpng simplified-API decode pipeline against an instrumented libpng16 static build (ASan + SanitizerCoverage + profraw)",
+        "language": "c",
+        "sources": [
+          "fuzz_target.c"
+        ],
+        "build": {
+          "cflags": [
+            "-I$AIFUZZ_LIBPNG16_INC"
+          ],
+          "ldflags": [
+            "$AIFUZZ_LIBPNG16_LIB",
+            "-lz",
+            "-lm"
+          ]
+        },
+        "fuzz": {
+          "max_len": 8192,
+          "timeout_sec": 10,
+          "dict": "dictionary.txt",
+          "seed_gen": "make_seeds.py",
+          "expected_crash": false,
+          "rss_limit_mb": 2048,
+          "malloc_limit_mb": 2048,
+          "allocator_may_return_null": true,
+          "seeds": null,
+          "custom_mutator": false
+        },
+        "engines": [
+          "libfuzzer",
+          "aflplusplus",
+          "honggfuzz"
+        ],
+        "sanitizers": [
+          "address"
+        ],
+        "tags": [
+          "real-target",
+          "image-decoder",
+          "instrumented-library"
+        ]
+      },
+      "lint": [],
+      "notes": [],
+      "coverage": {
+        "harness": {
+          "reached": 1,
+          "total": 1,
+          "pct": 100.0
+        },
+        "all_functions": {
+          "reached": 97,
+          "total": 511,
+          "pct": 19.0
+        }
+      },
+      "results": [
+        {
+          "engine": "libfuzzer",
+          "sanitizer": "address",
+          "gates": {
+            "build": {
+              "ok": true,
+              "seconds": 0.3
+            },
+            "smoke": {
+              "ok": true,
+              "issue": null,
+              "cov": 530,
+              "ft": 1054,
+              "early_crash": false
+            },
+            "speed": {
+              "exec_per_sec": 12885,
+              "ok": true,
+              "issue": null,
+              "early_crash": false
+            },
+            "stability": {
+              "ok": true,
+              "cov_delta": 0,
+              "cov": 526,
+              "ft": 1041,
+              "early_crash": false
+            }
+          },
+          "limits": {
+            "max_len": 8192,
+            "timeout_sec": 10,
+            "rss_limit_mb": 2048,
+            "malloc_limit_mb": 2048
+          },
+          "binary": "/root/.aifuzz/work/targets/libpng_decode/build-libfuzzer-address/fuzz_target",
+          "status": "pass"
+        },
+        {
+          "engine": "aflplusplus",
+          "sanitizer": "address",
+          "gates": {
+            "build": {
+              "ok": true,
+              "seconds": 0.2
+            },
+            "smoke": {
+              "ok": true,
+              "issue": null,
+              "replay_per_sec": 1159.3,
+              "replayed": 6
+            }
+          },
+          "limits": {
+            "max_len": 8192,
+            "timeout_sec": 10,
+            "rss_limit_mb": 2048,
+            "malloc_limit_mb": 2048
+          },
+          "binary": "/root/.aifuzz/work/targets/libpng_decode/build-aflplusplus-address/fuzz_target",
+          "status": "pass"
+        },
+        {
+          "engine": "honggfuzz",
+          "sanitizer": "address",
+          "gates": {
+            "build": {
+              "ok": true,
+              "seconds": 0.2
+            },
+            "smoke": {
+              "ok": true,
+              "crashes": 0,
+              "seconds": 10.5
+            }
+          },
+          "limits": {
+            "max_len": 8192,
+            "timeout_sec": 10,
+            "rss_limit_mb": 2048,
+            "malloc_limit_mb": 2048
+          },
+          "binary": "/root/.aifuzz/work/targets/libpng_decode/build-honggfuzz-address/fuzz_target",
+          "status": "pass"
+        }
+      ],
+      "status": "pass"
+    }
+  ],
+  "summary": {
+    "pass": 17,
+    "fail": 0,
+    "skip": 0,
+    "exit_code": 0
+  }
+}

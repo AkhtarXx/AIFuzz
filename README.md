@@ -113,7 +113,9 @@ schemas/                   JSON Schemas: claim, scope, verification
 scripts/                   setup_wsl.sh, sync_to_wsl.sh, e2e_verify.py
 tools/                     legacy CLI shims + agent fixtures
 tests/                     pytest suite (unit + integration verification tests)
-docs/                      standard, agent harness, workflows, research, validation report, review log
+docs/                      standard, agent harness, workflows, research, validation report, reviews
+  validation/              raw Colab evidence: validator/e2e/scope/triage/agent/campaign reports
+  reviews/                 full persona + adversarial reviews
 .github/workflows/ci.yml   CI: toolchain, unit+integration tests, e2e verify, validator, agent loop
 Dockerfile                 pinned environment
 ```

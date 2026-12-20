@@ -1,0 +1,121 @@
+{
+  "schema": "aifuzz.e2e.v1",
+  "generated": "2026-12-20T06:28:40.251840+00:00",
+  "elapsed_sec": null,
+  "passed": 16,
+  "failed": 0,
+  "results": [
+    {
+      "check": "positive_planted_crash",
+      "ok": true,
+      "detail": "status=verified level=L4 class=asan-heap-buffer-overflow",
+      "verdict_status": "verified",
+      "verdict_level": "L4"
+    },
+    {
+      "check": "positive_has_provenance",
+      "ok": true,
+      "detail": "binary+artifact sha256 present"
+    },
+    {
+      "check": "positive_minimized",
+      "ok": true,
+      "detail": "minimized 36 -> 10 bytes"
+    },
+    {
+      "check": "positive_cross_engine",
+      "ok": true,
+      "detail": "AFL++ build: 3/3 reproduced (class=asan-heap-buffer-overflow, same=True)"
+    },
+    {
+      "check": "reject_wrong_class",
+      "ok": true,
+      "detail": "claimed class 'asan-stack-buffer-overflow' does not match observed class 'asan-heap-buffer-overflow'",
+      "verdict_status": "rejected",
+      "verdict_level": "L0"
+    },
+    {
+      "check": "reject_wrong_stack_hash",
+      "ok": true,
+      "detail": "claimed stack hash 0000000000000000 does not match observed a8a67a2ce788a00d",
+      "verdict_status": "rejected",
+      "verdict_level": "L0"
+    },
+    {
+      "check": "reject_wrong_sha256",
+      "ok": true,
+      "detail": "artifact sha256 mismatch (claim 0000000000000000000000000000000000000000000000000000000000000000 != actual 3549801d10532",
+      "verdict_status": "rejected",
+      "verdict_level": "L0"
+    },
+    {
+      "check": "reject_non_crashing_artifact",
+      "ok": true,
+      "detail": "artifact does not reproduce a crash (class=unknown, rc=0)",
+      "verdict_status": "rejected",
+      "verdict_level": "L0"
+    },
+    {
+      "check": "detect_duplicate_known_bug",
+      "ok": true,
+      "detail": "crash confirmed but duplicate of known bug KNOWN-E2E",
+      "verdict_status": "duplicate",
+      "verdict_level": "L2"
+    },
+    {
+      "check": "reject_missing_artifact",
+      "ok": true,
+      "detail": "artifact not found: /root/.aifuzz/e2e/nope.bin",
+      "verdict_status": "rejected",
+      "verdict_level": "L0"
+    },
+    {
+      "check": "reject_out_of_scope_crash",
+      "ok": true,
+      "detail": "crash confirmed but out of scope: root frame LLVMFuzzerTestOneInput is out of scope (root): harness-only code excluded b",
+      "verdict_status": "out_of_scope",
+      "verdict_level": "L2"
+    },
+    {
+      "check": "reject_non_deterministic",
+      "ok": true,
+      "detail": "non-deterministic crash: 7/10 replays crashed",
+      "verdict_status": "rejected",
+      "verdict_level": "L0"
+    },
+    {
+      "check": "reject_oom_as_crash",
+      "ok": true,
+      "detail": "observed class=oom; artifact does not reproduce a crash (class=oom, rc=1)",
+      "verdict_status": "rejected",
+      "verdict_level": "L0"
+    },
+    {
+      "check": "positive_coverage_claim",
+      "ok": true,
+      "detail": "verified coverage gain +1 reached functions (1 -> 2, 100.0%), 1 newly reached in scope",
+      "verdict_status": "verified",
+      "verdict_level": "L1"
+    },
+    {
+      "check": "reject_fabricated_coverage",
+      "ok": true,
+      "detail": "claimed delta 5 != measured 1",
+      "verdict_status": "rejected",
+      "verdict_level": "L0"
+    },
+    {
+      "check": "reject_no_coverage_gain",
+      "ok": true,
+      "detail": "candidate corpus does not improve coverage (delta 0)",
+      "verdict_status": "rejected",
+      "verdict_level": "L0"
+    }
+  ],
+  "workdir": "/root/.aifuzz/e2e",
+  "engines": {
+    "libfuzzer": true,
+    "aflplusplus": true,
+    "honggfuzz": true
+  }
+}

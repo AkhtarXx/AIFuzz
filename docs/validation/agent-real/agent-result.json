@@ -1,0 +1,24 @@
+{
+  "schema": "aifuzz.agent_result.v1",
+  "aifuzz_version": "0.2.0",
+  "target": "agent_demo",
+  "accepted": true,
+  "iterations": 1,
+  "elapsed_seconds": 21.37,
+  "target_dir": "/content/agent-real/agent-targets/agent_demo",
+  "candidate_sha256": "df1ec6cf8edbe5bb792b4310bec4c9257068a6aafaa4a89de5de8e77f964bc2b",
+  "validator_report": "/content/agent-real/hcheck-report.json",
+  "validator_report_sha256": "f6a5ec7948678a9cc21070a5e4840707a58f0593844ef52867d32f84a152f52d",
+  "coverage": {
+    "skipped": "empty corpus"
+  },
+  "verification": null,
+  "transcript": "/content/agent-real/transcript.jsonl",
+  "llm_command": "python3 /content/llm_local.py",
+  "scope_target": null,
+  "git": {
+    "sha": "unknown",
+    "dirty": null
+  },
+  "generated": "2026-12-20T06:36:16.445722+00:00"
+}

@@ -1,0 +1,60 @@
+[orchestrator] 3 campaigns, parallel=2
+[orchestrator] starting chunked_format (2 min)
+[orchestrator] starting kv_config (1 min)
+[20261220T064147Z] target=kv_config engines=libfuzzer,aflplusplus,honggfuzz duration=1min corpus=2 files
+  [cov t+1min] reached=4 (23.5%) corpus=2526
+  [cov t+2min] reached=4 (23.5%) corpus=4282
+
+==== CAMPAIGN kv_config (20261220T064147Z) ====
+duration: 1.4 min (81.1s)
+corpus: 2 -> 4282 files (4165 synced) -> 132 minimized
+coverage: 23.5% (t+1min) -> 23.5% final | reached 4 -> 4
+  libfuzzer    {'execs_done': 1307137, 'execs_per_sec': 0, 'crash_files': 184, 'non_reproducible_or_resource': 0}
+  aflplusplus  {'execs_done': '288612', 'execs_per_sec': '4809.72', 'corpus_count': '111', 'saved_crashes': '16', 'saved_hangs': '0', 'stability': '100.00%', 'crash_files': 16, 'non_reproducible_or_resource': 0}
+  honggfuzz    {'execs_done': 0, 'crash_files': 257, 'non_reproducible_or_resource': 0}
+unique bugs: 1
+  [libfuzzer] asan-heap-buffer-overflow: /content/campaigns_final/kv_config/20261220T064147Z/crashes/libfuzzer/crash-003aace7c641f0c8618dea8cee9c5b6984824e26
+    repro: /content/campaigns_final/kv_config/20261220T064147Z/build-libfuzzer/fuzz_target /content/campaigns_final/kv_config/20261220T064147Z/crashes/libfuzzer/crash-003aace7c641f0c8618dea8cee9c5b6984824e26
+report: /content/campaigns_final/kv_config/last_report.json
+campaign dir: /content/campaigns_final/kv_config/20261220T064147Z
+
+[orchestrator] starting structure_demo (1 min)
+[20261220T064404Z] target=structure_demo engines=libfuzzer duration=1min corpus=3 files
+  [cov t+1min] reached=6 (37.5%) corpus=30
+
+==== CAMPAIGN structure_demo (20261220T064404Z) ====
+duration: 1.4 min (81.3s)
+corpus: 3 -> 30 files (0 synced) -> 27 minimized
+coverage: 37.5% (t+1min) -> 37.5% final | reached 6 -> 6
+  libfuzzer    {'execs_done': 32934938, 'execs_per_sec': 0}
+unique bugs: 0
+report: /content/campaigns_final/structure_demo/last_report.json
+campaign dir: /content/campaigns_final/structure_demo/20261220T064404Z
+
+[20261220T064147Z] target=chunked_format engines=libfuzzer,aflplusplus,honggfuzz duration=2min corpus=5 files
+
+==== CAMPAIGN chunked_format (20261220T064147Z) ====
+duration: 2.2 min (131.3s)
+corpus: 5 -> 4809 files (4745 synced) -> 66 minimized
+  libfuzzer    {'execs_done': 998835, 'execs_per_sec': 0, 'crash_files': 494, 'non_reproducible_or_resource': 0}
+  aflplusplus  {'execs_done': '1393152', 'execs_per_sec': '11600.90', 'corpus_count': '52', 'saved_crashes': '13', 'saved_hangs': '0', 'stability': '100.00%', 'crash_files': 13, 'non_reproducible_or_resource': 0}
+  honggfuzz    {'execs_done': 0, 'crash_files': 576, 'non_reproducible_or_resource': 0}
+unique bugs: 4
+  [libfuzzer] asan-stack-buffer-overflow: /content/campaigns_final/chunked_format/20261220T064147Z/crashes/libfuzzer/crash-01386273ef553b2ef175415beae66214125bd6c2
+    repro: /content/campaigns_final/chunked_format/20261220T064147Z/build-libfuzzer/fuzz_target /content/campaigns_final/chunked_format/20261220T064147Z/crashes/libfuzzer/crash-01386273ef553b2ef175415beae66214125bd6c2
+  [aflplusplus] asan-stack-buffer-overflow: /content/campaigns_final/chunked_format/20261220T064147Z/afl_out/default/crashes/id:000000,sig:06,src:000002,time:7,execs:28,op:havoc,rep:4
+    repro: /content/campaigns_final/chunked_format/20261220T064147Z/build-aflplusplus/fuzz_target /content/campaigns_final/chunked_format/20261220T064147Z/afl_out/default/crashes/id:000000,sig:06,src:000002,time:7,execs:28,op:havoc,rep:4
+  [aflplusplus] asan-memcpy-param-overlap:: /content/campaigns_final/chunked_format/20261220T064147Z/afl_out/default/crashes/id:000012,sig:06,src:000001+000048,time:88711,execs:1007026,op:splice,rep:20
+    repro: /content/campaigns_final/chunked_format/20261220T064147Z/build-aflplusplus/fuzz_target /content/campaigns_final/chunked_format/20261220T064147Z/afl_out/default/crashes/id:000012,sig:06,src:000001+000048,time:88711,execs:1007026,op:splice,rep:20
+  [honggfuzz] asan-stack-buffer-overflow: /content/campaigns_final/chunked_format/20261220T064147Z/crashes/honggfuzz/SIGABRT.PC.55689a0a081a.STACK.147aa68e87.CODE.-6.ADDR.0.INSTR.lea____-0x848(%rbp),%rdx.fuzz
+    repro: /content/campaigns_final/chunked_format/20261220T064147Z/build-honggfuzz/fuzz_target /content/campaigns_final/chunked_format/20261220T064147Z/crashes/honggfuzz/SIGABRT.PC.55689a0a081a.STACK.147aa68e87.CODE.-6.ADDR.0.INSTR.lea____-0x848(%rbp),%rdx.fuzz
+report: /content/campaigns_final/chunked_format/last_report.json
+campaign dir: /content/campaigns_final/chunked_format/20261220T064147Z
+
+
+==== ORCHESTRATOR DASHBOARD ====
+target                 dur(min)  corpus   cov%       reached      bugs
+chunked_format         2.0       66       None       None         4
+kv_config              1.0       132      23.5       4            1
+structure_demo         1.0       27       37.5       6            0
+aggregate report: /content/campaigns_final/aggregate_report.json

@@ -185,6 +185,11 @@ and the Medium/Low soundness issues were fixed and covered by tests; the mapping
   discovery via `AIFUZZ_TARGETS_DIRS`, manifest name==directory, BOM/missing-file
   verdicts, CLI fail-closed report/verify handling, generic quickstart.
 
+Raw evidence downloaded from the Colab worker is committed under `docs/validation/`:
+`validator_report.json`, `e2e_report.json`, `scope_libpng.json`, `triage_kv.md`,
+`triage_chunked.md`, `agent-real/` (agent result, transcript, generated harness,
+validator report), `campaigns_final/aggregate_report.json`, `final_campaign.log`.
+
 ## 9. Reproduce
 
 ```bash

@@ -1,0 +1,23 @@
+# Crash Triage Report - kv_config
+
+- Generated: 2026-12-20T06:35:12.493428+00:00
+- Artifacts scanned: **1** | unique bugs: **1** | confirmed crashes: **1** | non-crashes: 0
+- In-scope bugs: **1** | out-of-scope: 0 | known duplicates: 0 | regressions: 0
+
+## 1. `asan-heap-buffer-overflow` - a8a67a2ce788a00d
+
+- **Severity guess:** high - memory safety violation (heap-buffer-overflow)
+- **Scope:** IN SCOPE - root frame fill_buffer is in scope: parser logic and planted heap overflow live in the harness source
+- **Artifacts collapsed:** 1 | deterministic replay: True
+- **Top frames:**
+  - `fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12`
+  - `apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5`
+  - `LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11`
+  - `fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/root/.aifuzz/triage/kv_config-20261220T063512/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)`
+  - `fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/root/.aifuzz/triage/kv_config-20261220T063512/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)`
+- **Source:** `/content/aifuzz/harness/examples/kv_config/fuzz_target.c:42` - `buf[i] = (char)(i & 0xff);`
+- **Minimized:** 36 -> 10 bytes (`eaefa751c0d7ed53`)
+- **Repro:** `/root/.aifuzz/triage/kv_config-20261220T063512/build-libfuzzer/fuzz_target /root/.aifuzz/triage/kv_config-20261220T063512/min-0`
+- **Raw artifacts retained:**
+  - `/root/.aifuzz/work/targets/kv_config/artifacts-libfuzzer-address/crash-7d2ce517e9e8da800a8eebf9c3f18b14c78301b2` (sha256 `4de91e375b91d86a`) -> `/root/.aifuzz/triage/kv_config-20261220T063512/raw/0000-4de91e375b91d86a.bin`
+

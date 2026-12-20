@@ -1,0 +1,45 @@
+{
+  "campaigns": [
+    {
+      "target": "chunked_format",
+      "duration_min": 2.0,
+      "engines": [
+        "libfuzzer",
+        "aflplusplus",
+        "honggfuzz"
+      ],
+      "corpus_final": 4809,
+      "corpus_minimized": 66,
+      "coverage_pct_final": null,
+      "functions_reached_final": null,
+      "unique_bugs": 4
+    },
+    {
+      "target": "kv_config",
+      "duration_min": 1.0,
+      "engines": [
+        "libfuzzer",
+        "aflplusplus",
+        "honggfuzz"
+      ],
+      "corpus_final": 4282,
+      "corpus_minimized": 132,
+      "coverage_pct_final": 23.5,
+      "functions_reached_final": 4,
+      "unique_bugs": 1
+    },
+    {
+      "target": "structure_demo",
+      "duration_min": 1.0,
+      "engines": [
+        "libfuzzer"
+      ],
+      "corpus_final": 30,
+      "corpus_minimized": 27,
+      "coverage_pct_final": 37.5,
+      "functions_reached_final": 6,
+      "unique_bugs": 0
+    }
+  ],
+  "failed": []
+}

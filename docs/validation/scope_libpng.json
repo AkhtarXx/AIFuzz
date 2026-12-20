@@ -1,0 +1,1256 @@
+{
+  "schema": "aifuzz.scopemap.v1",
+  "aifuzz_version": "0.2.0",
+  "target": "libpng_decode",
+  "generated": "2026-12-20T06:30:11.420853+00:00",
+  "coverage_source": "seeds",
+  "description": "libpng16 simplified-API decode pipeline. In scope: the decoder/transform core that consumes attacker-controlled PNG bytes (including x86_64 SIMD filter fast paths that are compiled into this build). Out of scope: tests, contributed code, non-x86 architecture SIMD paths, the write API (not exercised by this decode harness) and pure setter/getter APIs.",
+  "summary": {
+    "functions_total": 511,
+    "in_scope_functions": 233,
+    "out_of_scope_functions": 278,
+    "in_scope_reached": 81,
+    "in_scope_unreached": 152,
+    "in_scope_pct": 34.8,
+    "out_of_scope_reached": 16
+  },
+  "look_here": [
+    {
+      "name": "png_read_filter_row_paeth_1byte_pixel",
+      "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngrutil.c",
+      "count": 0,
+      "regions": 30,
+      "reached": false,
+      "in_scope": true,
+      "explicit": true,
+      "priority": "high",
+      "reason": "chunk readers and row/filter helpers - primary attacker-controlled parsing code",
+      "focus_score": 60.0,
+      "focus_reasons": [
+        "keyword:read",
+        "keyword:row",
+        "keyword:filter"
+      ]
+    },
+    {
+      "name": "png_read_filter_row_paeth_multibyte_pixel",
+      "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngrutil.c",
+      "count": 0,
+      "regions": 34,
+      "reached": false,
+      "in_scope": true,
+      "explicit": true,
+      "priority": "high",
+      "reason": "chunk readers and row/filter helpers - primary attacker-controlled parsing code",
+      "focus_score": 60.0,
+      "focus_reasons": [
+        "keyword:read",
+        "keyword:row",
+        "keyword:filter"
+      ]
+    },
+    {
+      "name": "png_read_filter_row",
+      "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngrutil.c",
+      "count": 0,
+      "regions": 16,
+      "reached": false,
+      "in_scope": true,
+      "explicit": true,
+      "priority": "high",
+      "reason": "chunk readers and row/filter helpers - primary attacker-controlled parsing code",
+      "focus_score": 57.2,
+      "focus_reasons": [
+        "keyword:read",
+        "keyword:row",
+        "keyword:filter"
+      ]
+    },
+    {
+      "name": "png_read_filter_row_avg",
+      "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngrutil.c",
+      "count": 0,
+      "regions": 13,
+      "reached": false,
+      "in_scope": true,
+      "explicit": true,
+      "priority": "high",
+      "reason": "chunk readers and row/filter helpers - primary attacker-controlled parsing code",
+      "focus_score": 56.6,
+      "focus_reasons": [
+        "keyword:read",
+        "keyword:row",
+        "keyword:filter"
+      ]
+    },
+    {
+      "name": "png_read_filter_row_sub",
+      "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngrutil.c",
+      "count": 0,
+      "regions": 9,
+      "reached": false,
+      "in_scope": true,
+      "explicit": true,
+      "priority": "high",
+      "reason": "chunk readers and row/filter helpers - primary attacker-controlled parsing code",
+      "focus_score": 55.8,
+      "focus_reasons": [
+        "keyword:read",
+        "keyword:row",
+        "keyword:filter"
+      ]
+    },
+    {
+      "name": "png_read_filter_row_up",
+      "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngrutil.c",
+      "count": 0,
+      "regions": 6,
+      "reached": false,
+      "in_scope": true,
+      "explicit": true,
+      "priority": "high",
+      "reason": "chunk readers and row/filter helpers - primary attacker-controlled parsing code",
+      "focus_score": 55.2,
+      "focus_reasons": [
+        "keyword:read",
+        "keyword:row",
+        "keyword:filter"
+      ]
+    },
+    {
+      "name": "png_decompress_chunk",
+      "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngrutil.c",
+      "count": 0,
+      "regions": 105,
+      "reached": false,
+      "in_scope": true,
+      "explicit": true,
+      "priority": "high",
+      "reason": "chunk readers and row/filter helpers - primary attacker-controlled parsing code",
+      "focus_score": 52.0,
+      "focus_reasons": [
+        "keyword:chunk",
+        "keyword:decompress"
+      ]
+    },
+    {
+      "name": "png_inflate_read",
+      "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngrutil.c",
+      "count": 0,
+      "regions": 49,
+      "reached": false,
+      "in_scope": true,
+      "explicit": true,
+      "priority": "high",
+      "reason": "chunk readers and row/filter helpers - primary attacker-controlled parsing code",
+      "focus_score": 52.0,
+      "focus_reasons": [
+        "keyword:read",
+        "keyword:inflate"
+      ]
+    },
+    {
+      "name": "png_read_rows",
+      "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngread.c",
+      "count": 0,
+      "regions": 41,
+      "reached": false,
+      "in_scope": true,
+      "explicit": true,
+      "priority": "high",
+      "reason": "read API and row/pixel pipeline",
+      "focus_score": 52.0,
+      "focus_reasons": [
+        "keyword:read",
+        "keyword:row"
+      ]
+    },
+    {
+      "name": "decode_gamma",
+      "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngread.c",
+      "count": 0,
+      "regions": 38,
+      "reached": false,
+      "in_scope": true,
+      "explicit": true,
+      "priority": "high",
+      "reason": "read API and row/pixel pipeline",
+      "focus_score": 44.0,
+      "focus_reasons": [
+        "keyword:decode"
+      ]
+    },
+    {
+      "name": "png_cache_unknown_chunk",
+      "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngrutil.c",
+      "count": 0,
+      "regions": 40,
+      "reached": false,
+      "in_scope": true,
+      "explicit": true,
+      "priority": "high",
+      "reason": "chunk readers and row/filter helpers - primary attacker-controlled parsing code",
+      "focus_score": 44.0,
+      "focus_reasons": [
+        "keyword:chunk"
+      ]
+    },
+    {
+      "name": "png_do_read_interlace",
+      "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngrutil.c",
+      "count": 0,
+      "regions": 143,
+      "reached": false,
+      "in_scope": true,
+      "explicit": true,
+      "priority": "high",
+      "reason": "chunk readers and row/filter helpers - primary attacker-controlled parsing code",
+      "focus_score": 44.0,
+      "focus_reasons": [
+        "keyword:read"
+      ]
+    },
+    {
+      "name": "png_do_read_intrapixel",
+      "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngread.c",
+      "count": 0,
+      "regions": 78,
+      "reached": false,
+      "in_scope": true,
+      "explicit": true,
+      "priority": "high",
+      "reason": "read API and row/pixel pipeline",
+      "focus_score": 44.0,
+      "focus_reasons": [
+        "keyword:read"
+      ]
+    },
+    {
+      "name": "png_do_read_invert_alpha",
+      "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngrtran.c",
+      "count": 0,
+      "regions": 61,
+      "reached": false,
+      "in_scope": true,
+      "explicit": true,
+      "priority": "high",
+      "reason": "read transformations (expand, palette, gamma, 16-bit, interlace)",
+      "focus_score": 44.0,
+      "focus_reasons": [
+        "keyword:read"
+      ]
+    },
+    {
+      "name": "png_do_read_swap_alpha",
+      "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngrtran.c",
+      "count": 0,
+      "regions": 60,
+      "reached": false,
+      "in_scope": true,
+      "explicit": true,
+      "priority": "high",
+      "reason": "read transformations (expand, palette, gamma, 16-bit, interlace)",
+      "focus_score": 44.0,
+      "focus_reasons": [
+        "keyword:read"
+      ]
+    },
+    {
+      "name": "png_do_unpack",
+      "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngrtran.c",
+      "count": 0,
+      "regions": 58,
+      "reached": false,
+      "in_scope": true,
+      "explicit": true,
+      "priority": "high",
+      "reason": "read transformations (expand, palette, gamma, 16-bit, interlace)",
+      "focus_score": 44.0,
+      "focus_reasons": [
+        "keyword:unpack"
+      ]
+    },
+    {
+      "name": "png_handle_bKGD",
+      "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngrutil.c",
+      "count": 0,
+      "regions": 130,
+      "reached": false,
+      "in_scope": true,
+      "explicit": true,
+      "priority": "high",
+      "reason": "chunk readers and row/filter helpers - primary attacker-controlled parsing code",
+      "focus_score": 44.0,
+      "focus_reasons": [
+        "keyword:handle"
+      ]
+    },
+    {
+      "name": "png_handle_cHRM",
+      "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngrutil.c",
+      "count": 0,
+      "regions": 34,
+      "reached": false,
+      "in_scope": true,
+      "explicit": true,
+      "priority": "high",
+      "reason": "chunk readers and row/filter helpers - primary attacker-controlled parsing code",
+      "focus_score": 44.0,
+      "focus_reasons": [
+        "keyword:handle"
+      ]
+    },
+    {
+      "name": "png_handle_eXIf",
+      "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngrutil.c",
+      "count": 0,
+      "regions": 32,
+      "reached": false,
+      "in_scope": true,
+      "explicit": true,
+      "priority": "high",
+      "reason": "chunk readers and row/filter helpers - primary attacker-controlled parsing code",
+      "focus_score": 44.0,
+      "focus_reasons": [
+        "keyword:handle"
+      ]
+    },
+    {
+      "name": "png_handle_gAMA",
+      "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngrutil.c",
+      "count": 0,
+      "regions": 35,
+      "reached": false,
+      "in_scope": true,
+      "explicit": true,
+      "priority": "high",
+      "reason": "chunk readers and row/filter helpers - primary attacker-controlled parsing code",
+      "focus_score": 44.0,
+      "focus_reasons": [
+        "keyword:handle"
+      ]
+    },
+    {
+      "name": "png_handle_hIST",
+      "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngrutil.c",
+      "count": 0,
+      "regions": 34,
+      "reached": false,
+      "in_scope": true,
+      "explicit": true,
+      "priority": "high",
+      "reason": "chunk readers and row/filter helpers - primary attacker-controlled parsing code",
+      "focus_score": 44.0,
+      "focus_reasons": [
+        "keyword:handle"
+      ]
+    },
+    {
+      "name": "png_handle_iCCP",
+      "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngrutil.c",
+      "count": 0,
+      "regions": 175,
+      "reached": false,
+      "in_scope": true,
+      "explicit": true,
+      "priority": "high",
+      "reason": "chunk readers and row/filter helpers - primary attacker-controlled parsing code",
+      "focus_score": 44.0,
+      "focus_reasons": [
+        "keyword:handle"
+      ]
+    },
+    {
+      "name": "png_handle_iTXt",
+      "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngrutil.c",
+      "count": 0,
+      "regions": 140,
+      "reached": false,
+      "in_scope": true,
+      "explicit": true,
+      "priority": "high",
+      "reason": "chunk readers and row/filter helpers - primary attacker-controlled parsing code",
+      "focus_score": 44.0,
+      "focus_reasons": [
+        "keyword:handle"
+      ]
+    },
+    {
+      "name": "png_handle_mDCV",
+      "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngrutil.c",
+      "count": 0,
+      "regions": 59,
+      "reached": false,
+      "in_scope": true,
+      "explicit": true,
+      "priority": "high",
+      "reason": "chunk readers and row/filter helpers - primary attacker-controlled parsing code",
+      "focus_score": 44.0,
+      "focus_reasons": [
+        "keyword:handle"
+      ]
+    },
+    {
+      "name": "png_handle_oFFs",
+      "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngrutil.c",
+      "count": 0,
+      "regions": 44,
+      "reached": false,
+      "in_scope": true,
+      "explicit": true,
+      "priority": "high",
+      "reason": "chunk readers and row/filter helpers - primary attacker-controlled parsing code",
+      "focus_score": 44.0,
+      "focus_reasons": [
+        "keyword:handle"
+      ]
+    }
+  ],
+  "already_covered": [
+    {
+      "name": "png_read_finish_row",
+      "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngrutil.c",
+      "count": 64,
+      "regions": 43,
+      "reached": true,
+      "in_scope": true,
+      "explicit": true,
+      "priority": "high",
+      "reason": "chunk readers and row/filter helpers - primary attacker-controlled parsing code",
+      "focus_score": 60.0,
+      "focus_reasons": [
+        "keyword:read",
+        "keyword:row",
+        "keyword:finish"
+      ]
+    },
+    {
+      "name": "check_chunk_name",
+      "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngrutil.c",
+      "count": 13,
+      "regions": 35,
+      "reached": true,
+      "in_scope": true,
+      "explicit": true,
+      "priority": "high",
+      "reason": "chunk readers and row/filter helpers - primary attacker-controlled parsing code",
+      "focus_score": 52.0,
+      "focus_reasons": [
+        "keyword:chunk",
+        "keyword:check"
+      ]
+    },
+    {
+      "name": "png_combine_row",
+      "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngrutil.c",
+      "count": 64,
+      "regions": 4808,
+      "reached": true,
+      "in_scope": true,
+      "explicit": true,
+      "priority": "high",
+      "reason": "chunk readers and row/filter helpers - primary attacker-controlled parsing code",
+      "focus_score": 52.0,
+      "focus_reasons": [
+        "keyword:row",
+        "keyword:combine"
+      ]
+    },
+    {
+      "name": "png_do_read_transformations",
+      "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngrtran.c",
+      "count": 64,
+      "regions": 315,
+      "reached": true,
+      "in_scope": true,
+      "explicit": true,
+      "priority": "high",
+      "reason": "read transformations (expand, palette, gamma, 16-bit, interlace)",
+      "focus_score": 52.0,
+      "focus_reasons": [
+        "keyword:read",
+        "keyword:transform"
+      ]
+    },
+    {
+      "name": "png_handle_chunk",
+      "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngrutil.c",
+      "count": 7,
+      "regions": 108,
+      "reached": true,
+      "in_scope": true,
+      "explicit": true,
+      "priority": "high",
+      "reason": "chunk readers and row/filter helpers - primary attacker-controlled parsing code",
+      "focus_score": 52.0,
+      "focus_reasons": [
+        "keyword:chunk",
+        "keyword:handle"
+      ]
+    },
+    {
+      "name": "png_image_finish_read",
+      "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngread.c",
+      "count": 6,
+      "regions": 107,
+      "reached": true,
+      "in_scope": true,
+      "explicit": true,
+      "priority": "high",
+      "reason": "read API and row/pixel pipeline",
+      "focus_score": 52.0,
+      "focus_reasons": [
+        "keyword:read",
+        "keyword:finish"
+      ]
+    },
+    {
+      "name": "png_read_chunk_header",
+      "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngrutil.c",
+      "count": 13,
+      "regions": 41,
+      "reached": true,
+      "in_scope": true,
+      "explicit": true,
+      "priority": "high",
+      "reason": "chunk readers and row/filter helpers - primary attacker-controlled parsing code",
+      "focus_score": 52.0,
+      "focus_reasons": [
+        "keyword:read",
+        "keyword:chunk"
+      ]
+    },
+    {
+      "name": "png_read_finish_IDAT",
+      "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngrutil.c",
+      "count": 6,
+      "regions": 34,
+      "reached": true,
+      "in_scope": true,
+      "explicit": true,
+      "priority": "high",
+      "reason": "chunk readers and row/filter helpers - primary attacker-controlled parsing code",
+      "focus_score": 52.0,
+      "focus_reasons": [
+        "keyword:read",
+        "keyword:finish"
+      ]
+    },
+    {
+      "name": "png_read_row",
+      "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngread.c",
+      "count": 64,
+      "regions": 227,
+      "reached": true,
+      "in_scope": true,
+      "explicit": true,
+      "priority": "high",
+      "reason": "read API and row/pixel pipeline",
+      "focus_score": 52.0,
+      "focus_reasons": [
+        "keyword:read",
+        "keyword:row"
+      ]
+    },
+    {
+      "name": "png_read_start_row",
+      "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngrutil.c",
+      "count": 6,
+      "regions": 286,
+      "reached": true,
+      "in_scope": true,
+      "explicit": true,
+      "priority": "high",
+      "reason": "chunk readers and row/filter helpers - primary attacker-controlled parsing code",
+      "focus_score": 52.0,
+      "focus_reasons": [
+        "keyword:read",
+        "keyword:row"
+      ]
+    },
+    {
+      "name": "png_read_transform_info",
+      "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngrtran.c",
+      "count": 6,
+      "regions": 259,
+      "reached": true,
+      "in_scope": true,
+      "explicit": true,
+      "priority": "high",
+      "reason": "read transformations (expand, palette, gamma, 16-bit, interlace)",
+      "focus_score": 52.0,
+      "focus_reasons": [
+        "keyword:read",
+        "keyword:transform"
+      ]
+    },
+    {
+      "name": "png_chunk_index_from_name",
+      "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngrutil.c",
+      "count": 7,
+      "regions": 485,
+      "reached": true,
+      "in_scope": true,
+      "explicit": true,
+      "priority": "high",
+      "reason": "chunk readers and row/filter helpers - primary attacker-controlled parsing code",
+      "focus_score": 44.0,
+      "focus_reasons": [
+        "keyword:chunk"
+      ]
+    },
+    {
+      "name": "png_crc_finish_critical",
+      "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngrutil.c",
+      "count": 13,
+      "regions": 47,
+      "reached": true,
+      "in_scope": true,
+      "explicit": true,
+      "priority": "high",
+      "reason": "chunk readers and row/filter helpers - primary attacker-controlled parsing code",
+      "focus_score": 44.0,
+      "focus_reasons": [
+        "keyword:finish"
+      ]
+    },
+    {
+      "name": "png_do_expand",
+      "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngrtran.c",
+      "count": 48,
+      "regions": 189,
+      "reached": true,
+      "in_scope": true,
+      "explicit": true,
+      "priority": "high",
+      "reason": "read transformations (expand, palette, gamma, 16-bit, interlace)",
+      "focus_score": 44.0,
+      "focus_reasons": [
+        "keyword:expand"
+      ]
+    },
+    {
+      "name": "png_do_expand_palette",
+      "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngrtran.c",
+      "count": 16,
+      "regions": 105,
+      "reached": true,
+      "in_scope": true,
+      "explicit": true,
+      "priority": "high",
+      "reason": "read transformations (expand, palette, gamma, 16-bit, interlace)",
+      "focus_score": 44.0,
+      "focus_reasons": [
+        "keyword:expand"
+      ]
+    },
+    {
+      "name": "png_do_read_filler",
+      "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngrtran.c",
+      "count": 28,
+      "regions": 111,
+      "reached": true,
+      "in_scope": true,
+      "explicit": true,
+      "priority": "high",
+      "reason": "read transformations (expand, palette, gamma, 16-bit, interlace)",
+      "focus_score": 44.0,
+      "focus_reasons": [
+        "keyword:read"
+      ]
+    },
+    {
+      "name": "png_handle_IHDR",
+      "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngrutil.c",
+      "count": 6,
+      "regions": 66,
+      "reached": true,
+      "in_scope": true,
+      "explicit": true,
+      "priority": "high",
+      "reason": "chunk readers and row/filter helpers - primary attacker-controlled parsing code",
+      "focus_score": 44.0,
+      "focus_reasons": [
+        "keyword:handle"
+      ]
+    },
+    {
+      "name": "png_handle_PLTE",
+      "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngrutil.c",
+      "count": 1,
+      "regions": 125,
+      "reached": true,
+      "in_scope": true,
+      "explicit": true,
+      "priority": "high",
+      "reason": "chunk readers and row/filter helpers - primary attacker-controlled parsing code",
+      "focus_score": 44.0,
+      "focus_reasons": [
+        "keyword:handle"
+      ]
+    },
+    {
+      "name": "png_image_begin_read_from_memory",
+      "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngread.c",
+      "count": 6,
+      "regions": 32,
+      "reached": true,
+      "in_scope": true,
+      "explicit": true,
+      "priority": "high",
+      "reason": "read API and row/pixel pipeline",
+      "focus_score": 44.0,
+      "focus_reasons": [
+        "keyword:read"
+      ]
+    },
+    {
+      "name": "png_image_read_direct",
+      "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngread.c",
+      "count": 6,
+      "regions": 432,
+      "reached": true,
+      "in_scope": true,
+      "explicit": true,
+      "priority": "high",
+      "reason": "read API and row/pixel pipeline",
+      "focus_score": 44.0,
+      "focus_reasons": [
+        "keyword:read"
+      ]
+    },
+    {
+      "name": "png_image_read_header",
+      "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngread.c",
+      "count": 6,
+      "regions": 44,
+      "reached": true,
+      "in_scope": true,
+      "explicit": true,
+      "priority": "high",
+      "reason": "read API and row/pixel pipeline",
+      "focus_score": 44.0,
+      "focus_reasons": [
+        "keyword:read"
+      ]
+    },
+    {
+      "name": "png_inflate_claim",
+      "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngrutil.c",
+      "count": 6,
+      "regions": 52,
+      "reached": true,
+      "in_scope": true,
+      "explicit": true,
+      "priority": "high",
+      "reason": "chunk readers and row/filter helpers - primary attacker-controlled parsing code",
+      "focus_score": 44.0,
+      "focus_reasons": [
+        "keyword:inflate"
+      ]
+    },
+    {
+      "name": "png_read_IDAT_data",
+      "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngrutil.c",
+      "count": 64,
+      "regions": 126,
+      "reached": true,
+      "in_scope": true,
+      "explicit": true,
+      "priority": "high",
+      "reason": "chunk readers and row/filter helpers - primary attacker-controlled parsing code",
+      "focus_score": 44.0,
+      "focus_reasons": [
+        "keyword:read"
+      ]
+    },
+    {
+      "name": "png_read_info",
+      "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngread.c",
+      "count": 6,
+      "regions": 172,
+      "reached": true,
+      "in_scope": true,
+      "explicit": true,
+      "priority": "high",
+      "reason": "read API and row/pixel pipeline",
+      "focus_score": 44.0,
+      "focus_reasons": [
+        "keyword:read"
+      ]
+    },
+    {
+      "name": "png_read_sig",
+      "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngrutil.c",
+      "count": 6,
+      "regions": 32,
+      "reached": true,
+      "in_scope": true,
+      "explicit": true,
+      "priority": "high",
+      "reason": "chunk readers and row/filter helpers - primary attacker-controlled parsing code",
+      "focus_score": 44.0,
+      "focus_reasons": [
+        "keyword:read"
+      ]
+    }
+  ],
+  "do_not_look": [
+    {
+      "pattern": "pngwrite.c",
+      "function_pattern": null,
+      "reason": "write API - not exercised by the decode harness",
+      "function_count": 44,
+      "reached_count": 0,
+      "examples": [
+        {
+          "name": "image_memory_flush",
+          "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngwrite.c",
+          "reached": false
+        },
+        {
+          "name": "image_memory_write",
+          "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngwrite.c",
+          "reached": false
+        },
+        {
+          "name": "png_convert_from_struct_tm",
+          "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngwrite.c",
+          "reached": false
+        },
+        {
+          "name": "png_convert_from_time_t",
+          "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngwrite.c",
+          "reached": false
+        },
+        {
+          "name": "png_create_write_struct",
+          "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngwrite.c",
+          "reached": false
+        }
+      ]
+    },
+    {
+      "pattern": "pngwutil.c",
+      "function_pattern": null,
+      "reason": "write helpers - not exercised by the decode harness",
+      "function_count": 54,
+      "reached_count": 0,
+      "examples": [
+        {
+          "name": "optimize_cmf",
+          "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngwutil.c",
+          "reached": false
+        },
+        {
+          "name": "png_compress_IDAT",
+          "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngwutil.c",
+          "reached": false
+        },
+        {
+          "name": "png_deflate_claim",
+          "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngwutil.c",
+          "reached": false
+        },
+        {
+          "name": "png_do_write_interlace",
+          "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngwutil.c",
+          "reached": false
+        },
+        {
+          "name": "png_free_buffer_list",
+          "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngwutil.c",
+          "reached": false
+        }
+      ]
+    },
+    {
+      "pattern": "pngwtran.c",
+      "function_pattern": null,
+      "reason": "write transforms - not exercised by the decode harness",
+      "function_count": 5,
+      "reached_count": 0,
+      "examples": [
+        {
+          "name": "png_do_pack",
+          "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngwtran.c",
+          "reached": false
+        },
+        {
+          "name": "png_do_shift",
+          "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngwtran.c",
+          "reached": false
+        },
+        {
+          "name": "png_do_write_invert_alpha",
+          "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngwtran.c",
+          "reached": false
+        },
+        {
+          "name": "png_do_write_swap_alpha",
+          "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngwtran.c",
+          "reached": false
+        },
+        {
+          "name": "png_do_write_transformations",
+          "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngwtran.c",
+          "reached": false
+        }
+      ]
+    },
+    {
+      "pattern": "pngwio.c",
+      "function_pattern": null,
+      "reason": "write I/O - not exercised by the decode harness",
+      "function_count": 5,
+      "reached_count": 0,
+      "examples": [
+        {
+          "name": "png_default_flush",
+          "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngwio.c",
+          "reached": false
+        },
+        {
+          "name": "png_default_write_data",
+          "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngwio.c",
+          "reached": false
+        },
+        {
+          "name": "png_flush",
+          "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngwio.c",
+          "reached": false
+        },
+        {
+          "name": "png_set_write_fn",
+          "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngwio.c",
+          "reached": false
+        },
+        {
+          "name": "png_write_data",
+          "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngwio.c",
+          "reached": false
+        }
+      ]
+    },
+    {
+      "pattern": "pngtest.c",
+      "function_pattern": null,
+      "reason": "test driver - not shipped in the library",
+      "function_count": 0,
+      "reached_count": 0,
+      "examples": []
+    },
+    {
+      "pattern": "contrib/*",
+      "function_pattern": null,
+      "reason": "contributed tools/examples - not part of libpng16 core",
+      "function_count": 0,
+      "reached_count": 0,
+      "examples": []
+    },
+    {
+      "pattern": "*/arm/*",
+      "function_pattern": null,
+      "reason": "ARM NEON SIMD fast paths - architecture-specific, not built for x86_64 target",
+      "function_count": 0,
+      "reached_count": 0,
+      "examples": []
+    },
+    {
+      "pattern": "*/mips/*",
+      "function_pattern": null,
+      "reason": "MIPS MSA SIMD fast paths - not built for x86_64 target",
+      "function_count": 0,
+      "reached_count": 0,
+      "examples": []
+    },
+    {
+      "pattern": "*/powerpc/*",
+      "function_pattern": null,
+      "reason": "PowerPC VSX SIMD fast paths - not built for x86_64 target",
+      "function_count": 0,
+      "reached_count": 0,
+      "examples": []
+    },
+    {
+      "pattern": "*/loongarch/*",
+      "function_pattern": null,
+      "reason": "LoongArch LSX SIMD fast paths - not built for x86_64 target",
+      "function_count": 0,
+      "reached_count": 0,
+      "examples": []
+    },
+    {
+      "pattern": "*/riscv/*",
+      "function_pattern": null,
+      "reason": "RISC-V RVV SIMD fast paths - not built for x86_64 target",
+      "function_count": 0,
+      "reached_count": 0,
+      "examples": []
+    },
+    {
+      "pattern": null,
+      "function_pattern": "png_set_*",
+      "reason": "setter API - configures decoder state from the host application, not parsing",
+      "function_count": 84,
+      "reached_count": 14,
+      "examples": [
+        {
+          "name": "png_set_option",
+          "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/png.c",
+          "reached": false
+        },
+        {
+          "name": "png_set_rgb_coefficients",
+          "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/png.c",
+          "reached": false
+        },
+        {
+          "name": "png_set_sig_bytes",
+          "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/png.c",
+          "reached": false
+        },
+        {
+          "name": "png_set_error_fn",
+          "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngerror.c",
+          "reached": true
+        },
+        {
+          "name": "png_set_longjmp_fn",
+          "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/pngerror.c",
+          "reached": false
+        }
+      ]
+    },
+    {
+      "pattern": null,
+      "function_pattern": "png_get_*",
+      "reason": "getter API - reads decoder state, no attacker-controlled parsing",
+      "function_count": 85,
+      "reached_count": 1,
+      "examples": [
+        {
+          "name": "png_get_copyright",
+          "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/png.c",
+          "reached": false
+        },
+        {
+          "name": "png_get_header_ver",
+          "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/png.c",
+          "reached": false
+        },
+        {
+          "name": "png_get_header_version",
+          "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/png.c",
+          "reached": false
+        },
+        {
+          "name": "png_get_io_ptr",
+          "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/png.c",
+          "reached": false
+        },
+        {
+          "name": "png_get_libpng_ver",
+          "file": "/tmp/tmp.7rnD8Xsxxw/libpng-libpng16/png.c",
+          "reached": false
+        }
+      ]
+    },
+    {
+      "pattern": null,
+      "function_pattern": null,
+      "reason": "not listed in scope (fail-closed)",
+      "function_count": 1,
+      "reached_count": 1,
+      "examples": [
+        {
+          "name": "LLVMFuzzerTestOneInput",
+          "file": "/content/aifuzz/targets/libpng_decode/fuzz_target.c",
+          "reached": true
+        }
+      ]
+    }
+  ],
+  "scope_rules": {
+    "in_scope": [
+      {
+        "pattern": "pngrutil.c",
+        "reason": "chunk readers and row/filter helpers - primary attacker-controlled parsing code",
+        "priority": "high"
+      },
+      {
+        "pattern": "pngread.c",
+        "reason": "read API and row/pixel pipeline",
+        "priority": "high"
+      },
+      {
+        "pattern": "pngpread.c",
+        "reason": "progressive reader state machine",
+        "priority": "high"
+      },
+      {
+        "pattern": "pngrtran.c",
+        "reason": "read transformations (expand, palette, gamma, 16-bit, interlace)",
+        "priority": "high"
+      },
+      {
+        "pattern": "pngtrans.c",
+        "reason": "shared transform helpers",
+        "priority": "medium"
+      },
+      {
+        "pattern": "png.c",
+        "reason": "core chunk parsing, CRC, error handling, struct checks",
+        "priority": "medium"
+      },
+      {
+        "pattern": "pngerror.c",
+        "reason": "error/warning paths and longjmp handling",
+        "priority": "medium"
+      },
+      {
+        "pattern": "pngmem.c",
+        "reason": "allocation wrappers and limits",
+        "priority": "medium"
+      },
+      {
+        "pattern": "pngrio.c",
+        "reason": "read I/O callback layer",
+        "priority": "medium"
+      },
+      {
+        "pattern": "*/intel/*",
+        "reason": "x86_64 SIMD filter fast paths - compiled on x86_64 and process attacker data",
+        "priority": "medium"
+      },
+      {
+        "pattern": "pngset.c",
+        "reason": "setter APIs (configuration from caller, limited attacker input)",
+        "priority": "low"
+      },
+      {
+        "pattern": "pngget.c",
+        "reason": "getter APIs (no parsing)",
+        "priority": "low"
+      }
+    ],
+    "out_of_scope": [
+      {
+        "pattern": "pngwrite.c",
+        "reason": "write API - not exercised by the decode harness"
+      },
+      {
+        "pattern": "pngwutil.c",
+        "reason": "write helpers - not exercised by the decode harness"
+      },
+      {
+        "pattern": "pngwtran.c",
+        "reason": "write transforms - not exercised by the decode harness"
+      },
+      {
+        "pattern": "pngwio.c",
+        "reason": "write I/O - not exercised by the decode harness"
+      },
+      {
+        "pattern": "pngtest.c",
+        "reason": "test driver - not shipped in the library"
+      },
+      {
+        "pattern": "contrib/*",
+        "reason": "contributed tools/examples - not part of libpng16 core"
+      },
+      {
+        "pattern": "*/arm/*",
+        "reason": "ARM NEON SIMD fast paths - architecture-specific, not built for x86_64 target"
+      },
+      {
+        "pattern": "*/mips/*",
+        "reason": "MIPS MSA SIMD fast paths - not built for x86_64 target"
+      },
+      {
+        "pattern": "*/powerpc/*",
+        "reason": "PowerPC VSX SIMD fast paths - not built for x86_64 target"
+      },
+      {
+        "pattern": "*/loongarch/*",
+        "reason": "LoongArch LSX SIMD fast paths - not built for x86_64 target"
+      },
+      {
+        "pattern": "*/riscv/*",
+        "reason": "RISC-V RVV SIMD fast paths - not built for x86_64 target"
+      },
+      {
+        "function_pattern": "png_set_*",
+        "reason": "setter API - configures decoder state from the host application, not parsing"
+      },
+      {
+        "function_pattern": "png_get_*",
+        "reason": "getter API - reads decoder state, no attacker-controlled parsing"
+      }
+    ]
+  },
+  "entry_points": [
+    {
+      "function": "LLVMFuzzerTestOneInput",
+      "file": "targets/libpng_decode/fuzz_target.c",
+      "description": "decode pipeline entry - simplified API read from memory"
+    },
+    {
+      "function": "png_image_begin_read_from_memory",
+      "description": "libpng simplified API entry point reached from the harness"
+    }
+  ],
+  "oracles": [
+    {
+      "kind": "sanitizer",
+      "name": "address",
+      "description": "ASan + LSan memory-safety oracle (instrumented libpng16 + harness)"
+    },
+    {
+      "kind": "assertion",
+      "description": "libpng error handler must not leak or longjmp past the harness"
+    }
+  ],
+  "known_bugs": [],
+  "focus": {
+    "name_keywords": [
+      "read",
+      "parse",
+      "chunk",
+      "row",
+      "filter",
+      "transform",
+      "expand",
+      "combine",
+      "inflate",
+      "decompress",
+      "decode",
+      "unpack",
+      "check",
+      "handle",
+      "process",
+      "convert",
+      "user",
+      "finish"
+    ],
+    "exclude_keywords": [
+      "set_",
+      "get_",
+      "write",
+      "init",
+      "destroy",
+      "free",
+      "version",
+      "copyright",
+      "warn",
+      "error"
+    ]
+  },
+  "limits": {
+    "max_frames": 5
+  },
+  "default_scope": false,
+  "warnings": [],
+  "fingerprint": "8ca90c2efa8457fb17bb12b7ca282a3e5eceba807228199554e9fd3e42c7af58",
+  "target_dir": "/content/aifuzz/targets/libpng_decode"
+}
