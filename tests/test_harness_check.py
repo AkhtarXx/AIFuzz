@@ -188,42 +188,77 @@ def test_lint_catches_longjmp_and_exit_underscore(tmp_path):
     assert "longjmp" in msgs
 
 
+def _target_dir(tmp_path):
+    d = tmp_path / "t"
+    d.mkdir(exist_ok=True)
+    return d
+
+
 def test_load_manifest_missing_seeds_dir(tmp_path):
-    (tmp_path / "manifest.yaml").write_text(
+    d = _target_dir(tmp_path)
+    (d / "manifest.yaml").write_text(
         "name: t\ndescription: d\nlanguage: c\nsources: [fuzz_target.c]\n"
         "engines: [libfuzzer]\nsanitizers: [address]\n"
         "fuzz:\n  seeds: nonexistent_seeds\n",
         encoding="utf-8")
-    (tmp_path / "fuzz_target.c").write_text(
+    (d / "fuzz_target.c").write_text(
         "int LLVMFuzzerTestOneInput(const unsigned char*d,unsigned long s){return 0;}\n",
         encoding="utf-8")
     with pytest.raises(hc.ManifestError) as exc:
-        hc.load_manifest(tmp_path)
+        hc.load_manifest(d)
     assert "seeds dir missing" in str(exc.value)
 
 
 def test_load_manifest_rejects_unknown_yaml(tmp_path):
-    (tmp_path / "manifest.yaml").write_text(
+    d = _target_dir(tmp_path)
+    (d / "manifest.yaml").write_text(
         "name: t\ndescription: d\nlanguage: c\nsources: [fuzz_target.c]\n"
         "engines: [libfuzzer]\nsanitizers: [address]\nfuzz:\n  expected_crashh: true\n",
         encoding="utf-8")
-    (tmp_path / "fuzz_target.c").write_text(
+    (d / "fuzz_target.c").write_text(
         "int LLVMFuzzerTestOneInput(const unsigned char*d,unsigned long s){return 0;}\n",
         encoding="utf-8")
     with pytest.raises(hc.ManifestError) as exc:
-        hc.load_manifest(tmp_path)
+        hc.load_manifest(d)
     assert "expected_crashh" in str(exc.value)
 
 
 def test_load_manifest_missing_dict_file(tmp_path):
-    (tmp_path / "manifest.yaml").write_text(
+    d = _target_dir(tmp_path)
+    (d / "manifest.yaml").write_text(
         "name: t\ndescription: d\nlanguage: c\nsources: [fuzz_target.c]\n"
         "engines: [libfuzzer]\nsanitizers: [address]\n"
         "fuzz:\n  dict: nope.txt\n",
         encoding="utf-8")
-    (tmp_path / "fuzz_target.c").write_text(
+    (d / "fuzz_target.c").write_text(
         "int LLVMFuzzerTestOneInput(const unsigned char*d,unsigned long s){return 0;}\n",
         encoding="utf-8")
     with pytest.raises(hc.ManifestError) as exc:
-        hc.load_manifest(tmp_path)
+        hc.load_manifest(d)
     assert "dictionary file missing" in str(exc.value)
+
+
+def test_load_manifest_rejects_name_dir_mismatch(tmp_path):
+    d = tmp_path / "somedir"
+    d.mkdir()
+    (d / "manifest.yaml").write_text(
+        "name: othername\ndescription: d\nlanguage: c\nsources: [fuzz_target.c]\n"
+        "engines: [libfuzzer]\nsanitizers: [address]\n",
+        encoding="utf-8")
+    (d / "fuzz_target.c").write_text(
+        "int LLVMFuzzerTestOneInput(const unsigned char*d,unsigned long s){return 0;}\n",
+        encoding="utf-8")
+    with pytest.raises(hc.ManifestError) as exc:
+        hc.load_manifest(d)
+    assert "directory name" in str(exc.value)
+
+
+def test_validate_manifest_unhashable_engine_is_error_not_crash():
+    m = dict(MINIMAL)
+    m["engines"] = [["libfuzzer"]]
+    errs = hc.validate_manifest(m)
+    assert any("unknown engine" in e for e in errs)
+    m = dict(MINIMAL)
+    m["sanitizers"] = [{"address": True}]
+    errs = hc.validate_manifest(m)
+    assert any("unknown sanitizer" in e for e in errs)

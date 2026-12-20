@@ -1,0 +1,1012 @@
+"""Independent verification of agent/human bug and coverage claims.
+
+A claim is data (JSON). The verifier never trusts the claimant's commands,
+binary, summary, or requested verification policy: it rebuilds the target from
+source, replays the artifact in a fresh process N times, classifies every run,
+checks claim descriptors against observed evidence, minimizes the reproducer,
+cross-checks on an independent engine build, scope-checks the fault site, and
+dedupes against known bugs.
+
+Verdict statuses: verified | rejected | out_of_scope | duplicate | error
+Verification levels (ladder):
+  L1 reproduced      deterministic replay + artifact integrity + descriptor match
+  L2 minimized       L1 + minimized artifact reproduces the same class/stack hash
+  L3 cross_verified  L2 + independent AFL++ build reproduces the SAME class
+  L4 triaged         L3 + in-scope + duplicate check + severity/root-cause hint
+Policy: callers may request MORE replays but never weaken the gate. `verified`
+requires at least L2 (minimized) + in-scope + not a duplicate; L3/L4 require a
+same-class cross-engine reproduction.
+"""
+from __future__ import annotations
+
+import json
+import math
+import os
+import platform
+import re
+import uuid
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from . import __version__
+from . import scope as scope_mod
+from . import validator as hc
+from .common import ROOT, dump_json, find_target_dir, now_iso, sha256_file
+
+CLAIM_SCHEMA = "aifuzz.claim.v1"
+VERDICT_SCHEMA = "aifuzz.verification.v1"
+
+CLAIM_KEYS = {
+    "schema", "claim_id", "type", "target", "claimed_by", "created_at",
+    "artifact", "artifact_sha256", "claimed_class", "claimed_stack_hash",
+    "claimed_frames", "sanitizer", "notes", "metadata",
+    # coverage claim fields
+    "baseline_corpus", "candidate_corpus", "claimed_reached", "claimed_pct",
+    "claimed_delta", "claimed_functions",
+}
+CLAIM_TYPES = {"crash", "coverage"}
+CLAIM_SANITIZERS = {"address", "undefined"}
+CRASH_LIKE_PREFIX = "asan-"
+FIXED_STATUSES = {"fixed", "resolved", "closed", "done"}
+MIN_REPLAYS = 3
+_SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
+
+
+class RegistryError(RuntimeError):
+    pass
+
+
+@dataclass
+class VerifyOptions:
+    workdir: str | None = None
+    replays: int = 5
+    # These fields are accepted for API compatibility but the verification
+    # policy always minimizes and cross-checks when the toolchain is available.
+    minimize: bool = True
+    cross_check: bool = True
+    timeout_sec: int | None = None
+    registry: str | None = None
+    min_crash_size: int = 1
+    extra: dict = field(default_factory=dict)
+
+
+def validate_claim(claim):
+    errors = []
+    if not isinstance(claim, dict):
+        return ["claim root must be a mapping"]
+    unknown = sorted(set(claim) - CLAIM_KEYS)
+    if unknown:
+        errors.append("unknown claim key(s): %s" % ", ".join(map(str, unknown)))
+    if "schema" in claim and claim["schema"] != CLAIM_SCHEMA:
+        errors.append("claim.schema must be %s" % CLAIM_SCHEMA)
+    ctype = claim.get("type", "crash")
+    if ctype not in CLAIM_TYPES:
+        errors.append("claim.type must be one of: %s" % ", ".join(sorted(CLAIM_TYPES)))
+    target = claim.get("target")
+    if not isinstance(target, str) or not target.strip():
+        errors.append("claim.target must be a non-empty string")
+    elif "/" in target or "\\" in target or ".." in target:
+        errors.append("claim.target must be a plain target name (no path separators or ..)")
+    for k in ("claim_id", "claimed_by", "created_at", "notes"):
+        if k in claim and not isinstance(claim[k], str):
+            errors.append("claim.%s must be a string" % k)
+    if "metadata" in claim and not isinstance(claim["metadata"], dict):
+        errors.append("claim.metadata must be a mapping")
+    if ctype == "crash":
+        if not isinstance(claim.get("artifact"), str) or not claim.get("artifact", "").strip():
+            errors.append("crash claim requires artifact (path string)")
+        if "sanitizer" in claim and claim["sanitizer"] not in CLAIM_SANITIZERS:
+            errors.append("claim.sanitizer must be one of: %s" % ", ".join(sorted(CLAIM_SANITIZERS)))
+        for k in ("claimed_class", "claimed_stack_hash"):
+            if k in claim and (not isinstance(claim[k], str) or not claim[k].strip()):
+                errors.append("claim.%s must be a non-empty string" % k)
+        if "artifact_sha256" in claim and (
+                not isinstance(claim["artifact_sha256"], str)
+                or not _SHA256_RE.match(claim["artifact_sha256"])):
+            errors.append("claim.artifact_sha256 must be 64 hex characters")
+        if "claimed_frames" in claim:
+            cf = claim["claimed_frames"]
+            if (not isinstance(cf, list) or not cf
+                    or not all(isinstance(x, str) and x.strip() for x in cf)):
+                errors.append("claim.claimed_frames must be a non-empty list of non-empty strings")
+    elif ctype == "coverage":
+        for k in ("baseline_corpus", "candidate_corpus"):
+            if not isinstance(claim.get(k), str) or not claim.get(k, "").strip():
+                errors.append("coverage claim requires %s (directory path)" % k)
+        if "claimed_reached" in claim and (
+                isinstance(claim["claimed_reached"], bool)
+                or not isinstance(claim["claimed_reached"], int)
+                or claim["claimed_reached"] < 0):
+            errors.append("claim.claimed_reached must be a non-negative integer")
+        if "claimed_delta" in claim and (
+                isinstance(claim["claimed_delta"], bool)
+                or not isinstance(claim["claimed_delta"], int)):
+            errors.append("claim.claimed_delta must be an integer")
+        if "claimed_pct" in claim:
+            v = claim["claimed_pct"]
+            if (isinstance(v, bool) or not isinstance(v, (int, float))
+                    or not math.isfinite(float(v)) or not 0.0 <= float(v) <= 100.0):
+                errors.append("claim.claimed_pct must be a finite number in [0, 100]")
+        if "claimed_functions" in claim:
+            cf = claim["claimed_functions"]
+            if (not isinstance(cf, list) or not cf
+                    or not all(isinstance(x, str) and x.strip() for x in cf)):
+                errors.append("claim.claimed_functions must be a non-empty list of non-empty strings")
+        if not any(k in claim for k in ("claimed_reached", "claimed_pct", "claimed_delta",
+                                        "claimed_functions")):
+            errors.append("coverage claim requires at least one quantitative descriptor "
+                          "(claimed_reached, claimed_pct, claimed_delta or claimed_functions)")
+    return errors
+
+
+def _norm_class(value):
+    s = str(value or "").strip().lower()
+    s = s.replace("addresssanitizer", "").replace("error:", "")
+    s = re.sub(r"[\s:_]+", "-", s).strip("-")
+    if s.startswith("asan-"):
+        s = s[len("asan-"):]
+    if s.startswith("ubsan-"):
+        s = "ubsan"
+    return s
+
+
+def _frame_function(frame):
+    return scope_mod.parse_frame(frame).get("function")
+
+
+def _basename(path):
+    return (path or "").replace("\\", "/").rsplit("/", 1)[-1]
+
+
+def _claim_matches(claim, observed, frames):
+    reasons = []
+    checks = []
+    if claim.get("claimed_class"):
+        want = _norm_class(claim["claimed_class"])
+        got = _norm_class(observed["class"])
+        ok = want == got
+        checks.append({"id": "claim_class", "ok": ok,
+                       "detail": "claimed %r vs observed %r" % (claim["claimed_class"], observed["class"])})
+        if not ok:
+            reasons.append("claimed class %r does not match observed class %r"
+                           % (claim["claimed_class"], observed["class"]))
+    if claim.get("claimed_stack_hash"):
+        ok = str(claim["claimed_stack_hash"]) == str(observed["stack_hash"])
+        checks.append({"id": "claim_stack_hash", "ok": ok,
+                       "detail": "claimed %s vs observed %s"
+                       % (claim["claimed_stack_hash"], observed["stack_hash"])})
+        if not ok:
+            reasons.append("claimed stack hash %s does not match observed %s"
+                           % (claim["claimed_stack_hash"], observed["stack_hash"]))
+    if claim.get("claimed_frames"):
+        def source_frames(frames):
+            out = []
+            for f in frames or []:
+                p = scope_mod.parse_frame(f)
+                if scope_mod._is_runtime_frame(p):
+                    continue
+                out.append((str(f).strip(), p))
+            return out
+        claimed = source_frames(claim["claimed_frames"])
+        obs = source_frames(observed.get("frames") or [])
+        ok = bool(claimed) and len(claimed) <= len(obs)
+        detail = "claimed %d source frame(s) vs observed %d" % (len(claimed), len(obs))
+        if ok:
+            for i, (cf, cp) in enumerate(claimed):
+                of, op = obs[i]
+                if cp.get("function") and op.get("function"):
+                    if cp["function"] != op["function"]:
+                        ok = False
+                        detail = "frame %d function %r != observed %r" % (i, cp["function"], op["function"])
+                        break
+                    if cp.get("file") and op.get("file") and _basename(cp["file"]) != _basename(op["file"]):
+                        ok = False
+                        detail = "frame %d file %r != observed %r" % (i, cp["file"], op["file"])
+                        break
+                    if cp.get("line") and op.get("line") and cp["line"] != op["line"]:
+                        ok = False
+                        detail = "frame %d line %r != observed %r" % (i, cp["line"], op["line"])
+                        break
+                elif cf != of:
+                    ok = False
+                    detail = "frame %d %r != observed %r" % (i, cf, of)
+                    break
+        checks.append({"id": "claim_frames", "ok": ok, "detail": detail})
+        if not ok:
+            reasons.append("claimed frames do not match observed frames: %s" % detail)
+    return checks, reasons
+
+
+def _crash_evidence(rc, out, cls):
+    """Strict crash evidence: nonzero exit + structured sanitizer/fuzzer output."""
+    if rc == 0:
+        return False
+    if cls.startswith(CRASH_LIKE_PREFIX):
+        m = re.search(r"ERROR: AddressSanitizer:\s*([A-Za-z0-9_-]+)", out)
+        if not m:
+            return False
+        kind = m.group(1).lower()
+        if any(k in kind for k in ("out-of-memory", "allocator", "allocation-size")):
+            return False
+        return "SUMMARY: AddressSanitizer:" in out
+    if cls == "ubsan":
+        return ("runtime error:" in out
+                and "SUMMARY: UndefinedBehaviorSanitizer" in out)
+    if cls == "signal":
+        return "ERROR: libFuzzer: deadly signal" in out
+    return False
+
+
+def _replay(binary, artifact, timeout_sec, env, fuzz=None):
+    cmd = [str(binary)]
+    if fuzz is not None:
+        cmd += ["-timeout=%d" % timeout_sec,
+                "-rss_limit_mb=%d" % fuzz["rss_limit_mb"],
+                "-malloc_limit_mb=%d" % fuzz["malloc_limit_mb"]]
+    else:
+        cmd += ["-timeout=%d" % timeout_sec]
+    cmd.append(str(artifact))
+    r = hc.run_gate(cmd, timeout=timeout_sec + 60, env=env)
+    out = r.stdout + r.stderr
+    cls, frames = hc.classify_crash_output(out)
+    crash_like = cls.startswith(CRASH_LIKE_PREFIX) or cls in ("ubsan", "signal")
+    crashed = bool(crash_like and _crash_evidence(r.returncode, out, cls))
+    stack_hash = hc.stack_hash(cls, frames) if crash_like else None
+    return {"rc": r.returncode, "class": cls, "frames": frames,
+            "stack_hash": stack_hash, "crashed": crashed, "crash_like": crash_like,
+            "tail": out[-1500:]}
+
+
+def minimize_artifact_bytes(data, predicate, max_attempts=150):
+    """Bounded delta-debugging byte minimizer.
+
+    Greedily removes chunks (sizes n/2, n/4, ..., 1) while predicate(candidate)
+    stays true. Deterministic, fast for crash artifacts, and bounded by
+    max_attempts. Returns (best_bytes, attempts, reduced).
+    """
+    best = bytes(data)
+    if not best or not predicate(best):
+        return best, 0, False
+    attempts = 0
+    chunk = max(1, len(best) // 2)
+    while chunk >= 1 and attempts < max_attempts:
+        i = 0
+        changed = False
+        while i < len(best) and attempts < max_attempts:
+            cand = best[:i] + best[i + chunk:]
+            if not cand:
+                i += chunk
+                continue
+            attempts += 1
+            if predicate(cand):
+                best = cand
+                changed = True
+            else:
+                i += chunk
+        if not changed:
+            chunk //= 2
+    return best, attempts, len(best) < len(data)
+
+
+def _severity(observed):
+    cls = _norm_class(observed.get("class"))
+    tail = observed.get("replays_tail") or ""
+    if cls in ("ubsan",):
+        return {"severity": "medium", "rationale": "undefined behavior (UBSan); severity depends on the UB kind"}
+    if cls in ("signal",):
+        return {"severity": "medium", "rationale": "fatal signal without sanitizer classification"}
+    high_classes = ("heap-buffer-overflow", "stack-buffer-overflow", "global-buffer-overflow",
+                    "use-after-free", "double-free", "stack-use-after-return",
+                    "stack-use-after-scope", "container-overflow", "dynamic-stack-buffer-overflow",
+                    "alloc-dealloc-mismatch", "negative-size-param", "memcpy-param-overlap")
+    if cls in high_classes:
+        if "WRITE of size" in tail or "WRITE" in tail:
+            return {"severity": "high", "rationale": "memory write corruption (%s)" % cls}
+        if "READ of size" in tail:
+            return {"severity": "medium", "rationale": "out-of-bounds read (%s)" % cls}
+        return {"severity": "high", "rationale": "memory safety violation (%s)" % cls}
+    if cls in ("stack-overflow",):
+        return {"severity": "medium", "rationale": "stack exhaustion / crash (DoS class)"}
+    return {"severity": "medium", "rationale": "sanitizer-detected crash (%s)" % cls}
+
+
+def _iter_registry(path):
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+    except Exception as e:  # noqa: BLE001
+        raise RegistryError("known-bug registry is not valid JSON: %s" % e)
+    if isinstance(data, dict):
+        items = data.get("bugs", data)
+        if isinstance(items, dict):
+            items = [{"stack_hash": k, **({"id": v} if isinstance(v, str) else v)}
+                     for k, v in items.items()]
+    else:
+        items = data
+    if not isinstance(items, list):
+        raise RegistryError("known-bug registry must be a list or object")
+    out = []
+    for i, b in enumerate(items):
+        if not isinstance(b, dict) or not isinstance(b.get("stack_hash"), str) or not b["stack_hash"]:
+            raise RegistryError("malformed known-bug registry entry at index %d" % i)
+        out.append(b)
+    return out
+
+
+def _hash_match(known, stack_hash):
+    if not known or not stack_hash:
+        return False
+    if known == stack_hash:
+        return True
+    return len(known) >= 12 and stack_hash.startswith(known)
+
+
+def _find_known_bug(claim, stack_hash, scope, registry):
+    """Return the first matching known-bug entry (including status), or None.
+
+    Malformed registry files fail closed by raising RegistryError.
+    """
+    items = list(scope.get("known_bugs", []) or [])
+    if registry:
+        if not Path(registry).is_file():
+            raise RegistryError("known-bug registry file not found: %s" % registry)
+        items = list(items) + _iter_registry(registry)
+    for b in items:
+        if not isinstance(b, dict):
+            continue
+        kh = str(b.get("stack_hash", ""))
+        if _hash_match(kh, stack_hash):
+            return {"id": b.get("id", "known"), "stack_hash": kh,
+                    "source": "scope.known_bugs" if b in (scope.get("known_bugs") or []) else registry,
+                    "status": b.get("status")}
+    return None
+
+
+def _read_source_line(target_dir, frame):
+    parsed = scope_mod.parse_frame(frame)
+    f = parsed.get("file")
+    line = parsed.get("line")
+    if not f or not line:
+        return None
+    candidates = [Path(target_dir) / f, Path(target_dir) / Path(f).name]
+    if f.startswith("/"):
+        candidates.append(Path(f))
+    for c in candidates:
+        try:
+            if c.is_file():
+                lines = c.read_text(encoding="utf-8", errors="replace").splitlines()
+                if 1 <= line <= len(lines):
+                    return {"file": str(c), "line": line, "text": lines[line - 1].strip()[:300]}
+        except OSError:
+            continue
+    return None
+
+
+def _base_verdict(claim, claim_path, claim_sha):
+    claim_data = claim if isinstance(claim, dict) else {}
+    out = {
+        "schema": VERDICT_SCHEMA,
+        "aifuzz_version": __version__,
+        "verdict_id": uuid.uuid4().hex,
+        "generated": now_iso(),
+        "claim": {"path": str(claim_path) if claim_path else None,
+                  "sha256": claim_sha, "data": claim_data},
+        "status": "error",
+        "verified": False,
+        "verification_level": "L0",
+        "level_name": "unverified",
+        "summary": "",
+        "checks": [],
+        "observed": {},
+        "provenance": {},
+        "reasons": [],
+        "next_actions": [],
+    }
+    if not isinstance(claim, dict):
+        out["claim"]["invalid_root_type"] = type(claim).__name__
+    return out
+
+
+def _finish(verdict, status, level, summary, reasons=None):
+    verdict["status"] = status
+    verdict["verified"] = status == "verified"
+    verdict["verification_level"] = level
+    names = {"L0": "unverified", "L1": "reproduced", "L2": "minimized",
+             "L3": "cross_verified", "L4": "triaged"}
+    verdict["level_name"] = names.get(level, "unverified")
+    verdict["summary"] = summary
+    if reasons:
+        verdict["reasons"].extend(reasons)
+    return verdict
+
+
+def _target_hashes(target_dir, manifest):
+    td = Path(target_dir)
+    out = {"manifest_sha256": sha256_file(td / "manifest.yaml"), "sources": {}}
+    sp = td / scope_mod.SCOPE_FILE
+    if sp.is_file():
+        out["scope_sha256"] = sha256_file(sp)
+    for src in manifest.get("sources", []):
+        p = td / src
+        if p.is_file():
+            out["sources"][src] = sha256_file(p)
+    return out
+
+
+def _provenance(engines, workdir, binary_hashes, extra=None):
+    tools = {"python": platform.python_version()}
+    if engines.get("libfuzzer"):
+        tools["clang"] = engines["libfuzzer"].get("detail")
+    if engines.get("aflplusplus"):
+        tools["aflplusplus"] = engines["aflplusplus"].get("detail")
+    if engines.get("honggfuzz"):
+        tools["honggfuzz"] = engines["honggfuzz"].get("detail")
+    out = {
+        "verifier": "aifuzz.verify",
+        "aifuzz_version": __version__,
+        "generated": now_iso(),
+        "host": {"platform": platform.platform(), "machine": platform.machine()},
+        "tools": tools,
+        "git": hc.git_info(),
+        "workdir": str(workdir),
+        "binary_sha256": binary_hashes,
+    }
+    if extra:
+        out.update(extra)
+    return out
+
+
+def _verify_crash(claim, base_dir, opts, verdict, claim_path, claim_sha):
+    target_name = claim["target"]
+    target_dir = find_target_dir(target_name)
+    if target_dir is None:
+        verdict["reasons"].append("target not found: %s" % target_name)
+        verdict["next_actions"].append("check target name with `aifuzz list`")
+        return _finish(verdict, "error", "L0", "verification error: target not found")
+    try:
+        manifest = hc.load_manifest(target_dir)
+    except hc.ManifestError as e:
+        verdict["reasons"].append("manifest error: %s" % e)
+        return _finish(verdict, "error", "L0", "verification error: invalid manifest")
+    hc.load_env_file()
+    fuzz = manifest["fuzz"]
+    timeout_sec = opts.timeout_sec or fuzz["timeout_sec"]
+    checks = verdict["checks"]
+
+    # 1) artifact integrity (cheap, no toolchain required) ------------------
+    art_raw = Path(claim["artifact"])
+    artifact = art_raw if art_raw.is_absolute() else (Path(base_dir) / art_raw)
+    max_size = max(int(fuzz["max_len"]) * 8, 1 << 20)
+    if not artifact.is_file():
+        checks.append({"id": "artifact_exists", "ok": False, "detail": str(artifact)})
+        verdict["reasons"].append("artifact not found: %s" % artifact)
+        return _finish(verdict, "rejected", "L0", "rejected: artifact missing")
+    size = artifact.stat().st_size
+    art_sha = sha256_file(artifact)
+    checks.append({"id": "artifact_exists", "ok": True, "detail": "%s (%d bytes)" % (artifact, size)})
+    if size < opts.min_crash_size or size > max_size:
+        checks.append({"id": "artifact_size", "ok": False,
+                       "detail": "size %d outside [%d, %d]" % (size, opts.min_crash_size, max_size)})
+        verdict["reasons"].append("artifact size %d outside allowed range" % size)
+        return _finish(verdict, "rejected", "L0", "rejected: artifact size out of range")
+    checks.append({"id": "artifact_size", "ok": True, "detail": "%d bytes" % size})
+    if claim.get("artifact_sha256"):
+        ok = str(claim["artifact_sha256"]).lower() == art_sha
+        checks.append({"id": "artifact_sha256", "ok": ok,
+                       "detail": "claimed %s vs observed %s" % (claim["artifact_sha256"], art_sha)})
+        if not ok:
+            verdict["reasons"].append("artifact sha256 mismatch (claim %s != actual %s)"
+                                      % (claim["artifact_sha256"], art_sha))
+            return _finish(verdict, "rejected", "L0", "rejected: artifact hash mismatch")
+
+    sanitizer = claim.get("sanitizer", "address")
+    if sanitizer not in (manifest.get("sanitizers") or []):
+        verdict["reasons"].append("manifest does not declare sanitizer %r" % sanitizer)
+        return _finish(verdict, "rejected", "L0", "rejected: sanitizer not declared by target")
+    engines = hc.detect_engines()
+    if not engines.get("libfuzzer"):
+        verdict["reasons"].append("libFuzzer/clang toolchain unavailable")
+        return _finish(verdict, "error", "L0", "verification error: libFuzzer toolchain unavailable")
+    work = Path(opts.workdir) if opts.workdir else (Path.home() / ".aifuzz" / "verify")
+    work = work / ("%s-%s" % (manifest["name"], verdict["verdict_id"][:8]))
+    hc.fresh_dir(work)
+    src_before = _target_hashes(target_dir, manifest)
+
+    # 2) clean build + deterministic replay --------------------------------
+    binary, err = hc.build_target(target_dir, manifest, "libfuzzer", sanitizer,
+                                  work / "build-libfuzzer", engines)
+    if binary is None:
+        verdict["reasons"].append("verifier build failed: %s" % (err or "")[-800:])
+        return _finish(verdict, "error", "L0", "verification error: build failed")
+    env = hc.sanitizer_env(sanitizer, fuzz)
+    replays = max(MIN_REPLAYS, int(opts.replays))
+    if int(opts.replays) < MIN_REPLAYS:
+        checks.append({"id": "replay_policy", "ok": True,
+                       "detail": "requested %d replays clamped to policy minimum %d"
+                                 % (int(opts.replays), MIN_REPLAYS)})
+    runs = [_replay(binary, artifact, timeout_sec, env, fuzz) for _ in range(replays)]
+    crashed = [r for r in runs if r["crashed"]]
+    classes = {r["class"] for r in crashed}
+    hashes = {r["stack_hash"] for r in crashed}
+    deterministic = (len(crashed) == replays and len(classes) == 1 and len(hashes) == 1)
+    observed = {
+        "class": runs[0]["class"] if crashed else (runs[0]["class"] if runs else "unknown"),
+        "frames": runs[0]["frames"] if crashed else [],
+        "stack_hash": runs[0]["stack_hash"] if crashed else None,
+        "deterministic": deterministic,
+        "replays_requested": replays,
+        "replays_crashed": len(crashed),
+        "replay_runs": [{"rc": r["rc"], "class": r["class"], "stack_hash": r["stack_hash"],
+                         "crashed": r["crashed"]} for r in runs],
+        "replays_tail": runs[0]["tail"] if runs else "",
+        "sanitizer": sanitizer,
+        "oracle": ("sanitizer" if str(runs[0]["class"]).startswith(CRASH_LIKE_PREFIX)
+                   else ("ubsan" if runs[0]["class"] == "ubsan" else "signal")),
+    }
+    verdict["observed"] = observed
+    checks.append({"id": "replay_deterministic", "ok": deterministic,
+                   "detail": "%d/%d crash-like, classes=%s, hashes=%s"
+                   % (len(crashed), replays, sorted(classes), sorted(hashes))})
+    if not deterministic:
+        if crashed and any(r["crash_like"] for r in crashed) and len(crashed) < replays:
+            reason = "non-deterministic crash: %d/%d replays crashed" % (len(crashed), replays)
+        elif not crashed and runs:
+            reason = "artifact does not reproduce a crash (class=%s, rc=%s)" % (
+                runs[0]["class"], runs[0]["rc"])
+        else:
+            reason = "non-deterministic crash: varying class/stack hash across replays"
+        verdict["reasons"].append(reason)
+        verdict["next_actions"].append("re-run the artifact with the validator build; if it is a timeout/OOM/leak it is not an accepted crash")
+        return _finish(verdict, "rejected", "L0", "rejected: " + reason)
+
+    # 3) claim descriptors vs observed -------------------------------------
+    match_checks, match_reasons = _claim_matches(claim, observed, observed["frames"])
+    checks.extend(match_checks)
+    if match_reasons:
+        verdict["reasons"].extend(match_reasons)
+        return _finish(verdict, "rejected", "L0", "rejected: claim does not match observed crash")
+    checks.append({"id": "claim_match", "ok": True,
+                   "detail": "all provided claim descriptors match observed evidence"})
+    level = "L1"
+
+    # 4) minimize (policy: always attempted; required for verified/L2) -----
+    # Bounded delta debugging with a same-class/same-hash predicate. (libFuzzer's
+    # -minimize_crash has a 600s internal budget and can stall verification.)
+    verified_artifact = artifact
+    verified_sha = art_sha
+    verified_size = size
+    observed["minimized"] = {"attempted": True, "ok": False}
+    min_candidate = work / "min_candidate"
+    min_path = work / "minimized"
+
+    def _still_same_crash(cand_bytes):
+        try:
+            min_candidate.write_bytes(cand_bytes)
+        except OSError:
+            return False
+        rr = _replay(binary, min_candidate, timeout_sec, env, fuzz)
+        return bool(rr["crashed"] and rr["class"] == observed["class"]
+                    and rr["stack_hash"] == observed["stack_hash"])
+
+    min_data, min_attempts, min_reduced = minimize_artifact_bytes(
+        artifact.read_bytes(), _still_same_crash, max_attempts=150)
+    min_path.write_bytes(min_data)
+    min_ok = False
+    min_detail = "minimized artifact did not reproduce the same class/hash deterministically"
+    m_runs = [_replay(binary, min_path, timeout_sec, env, fuzz) for _ in range(min(3, replays))]
+    m_det = (all(x["crashed"] for x in m_runs)
+             and len({x["class"] for x in m_runs}) == 1
+             and len({x["stack_hash"] for x in m_runs}) == 1)
+    if m_det and m_runs[0]["class"] == observed["class"] and m_runs[0]["stack_hash"] == observed["stack_hash"]:
+        min_ok = True
+        msha = sha256_file(min_path)
+        msize = min_path.stat().st_size
+        if min_reduced:
+            verified_artifact = min_path
+            verified_sha = msha
+            verified_size = msize
+        min_detail = ("delta-debugged %d -> %d bytes in %d attempts, reproduces same class/hash"
+                      % (size, msize, min_attempts) if min_reduced else
+                      "no byte removal preserved the crash; original %d bytes reproduces same class/hash"
+                      % size)
+    observed["minimized"] = {"attempted": True, "ok": min_ok, "detail": min_detail,
+                             "attempts": min_attempts, "reduced": min_reduced,
+                             "path": str(verified_artifact), "sha256": verified_sha,
+                             "size": verified_size, "original_size": size}
+    checks.append({"id": "minimize", "ok": min_ok, "detail": min_detail})
+    if min_ok:
+        level = "L2"
+
+    # 5) scope check --------------------------------------------------------
+    try:
+        scope = scope_mod.load_scope(target_dir, manifest)
+    except scope_mod.ScopeError as e:
+        verdict["reasons"].append("scope error: %s" % e)
+        return _finish(verdict, "error", level, "verification error: invalid scope.yaml")
+    scope_res = scope_mod.check_frames_scope(observed["frames"], scope, manifest)
+    observed["scope"] = scope_res
+    checks.append({"id": "scope_in_scope", "ok": scope_res["ok"],
+                   "detail": scope_res["reason"]})
+    top = scope_res.get("top_frame") or {}
+    observed["root_cause"] = {
+        "function": top.get("function"), "file": top.get("file"), "line": top.get("line"),
+        "reason": scope_res.get("reason"),
+        "source_line": _read_source_line(target_dir, observed["frames"][0]) if observed["frames"] else None,
+    }
+    observed["severity_guess"] = _severity(observed)
+
+    # 6) duplicate / known-bug check ---------------------------------------
+    try:
+        match = _find_known_bug(claim, observed["stack_hash"], scope, opts.registry)
+    except RegistryError as e:
+        verdict["reasons"].append(str(e))
+        return _finish(verdict, "error", level, "verification error: invalid known-bug registry")
+    dup = None
+    regression_of = None
+    if match is not None:
+        if str(match.get("status") or "").lower() in FIXED_STATUSES:
+            regression_of = match
+        else:
+            dup = match
+    observed["duplicate_of"] = dup
+    observed["regression_of"] = regression_of
+    checks.append({"id": "not_duplicate", "ok": dup is None,
+                   "detail": ("known bug %s" % dup) if dup
+                   else ("regression of fixed bug %s" % regression_of) if regression_of
+                   else "no matching known bug"})
+
+    # 7) independent cross-engine check ------------------------------------
+    cross = {"attempted": False, "ok": None, "detail": "AFL++ toolchain unavailable"}
+    if dup is not None or not scope_res["ok"]:
+        cross["detail"] = "skipped: already decided (%s)" % (
+            "duplicate" if dup is not None else "out_of_scope")
+    elif engines.get("aflplusplus"):
+        afl_bin, afl_err = hc.build_target(target_dir, manifest, "aflplusplus", sanitizer,
+                                           work / "build-afl", engines)
+        if afl_bin is None:
+            cross = {"attempted": True, "ok": False, "engine": "aflplusplus",
+                     "detail": "AFL++ build failed: %s" % (afl_err or "")[-400:]}
+        else:
+            afl_env = {**hc.AFL_ENV, **(hc.sanitizer_env(sanitizer, fuzz, afl=True) or {})}
+            aruns = []
+            for _ in range(3):
+                # libAFLDriver parses argv itself as input file paths; do not pass
+                # libFuzzer-style flags to the AFL++ driver binary.
+                r = hc.run_gate([str(afl_bin), str(verified_artifact)],
+                                timeout=timeout_sec + 60, env=afl_env)
+                out = r.stdout + r.stderr
+                cls, frames = hc.classify_crash_output(out)
+                crash_like = cls.startswith(CRASH_LIKE_PREFIX) or cls in ("ubsan", "signal")
+                ev = _crash_evidence(r.returncode, out, cls)
+                aruns.append({"rc": r.returncode, "class": cls, "crashed": bool(crash_like and ev)})
+            a_ok = all(x["crashed"] for x in aruns)
+            same_class = a_ok and all(_norm_class(x["class"]) == _norm_class(observed["class"])
+                                      for x in aruns)
+            cross = {"attempted": True, "ok": a_ok, "engine": "aflplusplus",
+                     "class": aruns[0]["class"], "class_match": same_class,
+                     "runs": aruns,
+                     "detail": "AFL++ build: %d/3 reproduced (class=%s, same=%s)"
+                     % (sum(1 for x in aruns if x["crashed"]), aruns[0]["class"], same_class)}
+            if a_ok and same_class and level == "L2":
+                level = "L3"
+    observed["cross_check"] = cross
+    checks.append({"id": "cross_engine", "ok": cross.get("ok"),
+                   "detail": cross.get("detail")})
+
+    # 8) source stability + final status ------------------------------------
+    src_after = _target_hashes(target_dir, manifest)
+    stable = src_before == src_after
+    checks.append({"id": "source_stable", "ok": stable,
+                   "detail": "target manifest/scope/sources unchanged during verification" if stable
+                   else "target files changed during verification"})
+    if not stable:
+        verdict["reasons"].append("target source/manifest/scope changed during verification")
+        return _finish(verdict, "rejected", level, "rejected: target files changed during verification")
+
+    verdict["artifacts"] = {
+        "original": {"path": str(artifact), "sha256": art_sha, "size": size},
+        "verified": {"path": str(verified_artifact), "sha256": verified_sha, "size": verified_size},
+        "repro_cmd": "%s %s" % (binary, verified_artifact),
+        "build_dir": str(work / "build-libfuzzer"),
+    }
+    binary_hashes = {"libfuzzer": sha256_file(binary)}
+    if (work / "build-afl" / "fuzz_target").is_file():
+        binary_hashes["aflplusplus"] = sha256_file(work / "build-afl" / "fuzz_target")
+    verdict["provenance"] = _provenance(engines, work, binary_hashes, extra={
+        "target": {"name": manifest["name"], "sanitizer": sanitizer, "hashes": src_before,
+                   "git_dirty": (hc.git_info() or {}).get("dirty")},
+        "claim_file": verdict["claim"]["path"],
+        "policy": {"min_replays": MIN_REPLAYS, "replays": replays,
+                   "minimize_required": True, "cross_check_when_available": True},
+    })
+
+    if not scope_res["ok"]:
+        reason = "crash confirmed but out of scope: %s" % scope_res["reason"]
+        verdict["reasons"].append(reason)
+        verdict["next_actions"].append("report only in-scope findings; see `aifuzz scope --target %s`" % manifest["name"])
+        return _finish(verdict, "out_of_scope", level, "out of scope: " + scope_res["reason"])
+    if dup is not None:
+        reason = "crash confirmed but duplicate of known bug %s" % dup.get("id")
+        verdict["reasons"].append(reason)
+        return _finish(verdict, "duplicate", level, "duplicate: " + reason)
+    if level == "L1":
+        reason = ("crash reproduced but minimization did not preserve the same class/hash; "
+                  "cannot be verified above L1")
+        verdict["reasons"].append(reason)
+        return _finish(verdict, "rejected", "L1", "rejected: " + reason)
+    if level == "L3":
+        level = "L4"
+    summary = ("verified %s crash %s in %s (level %s, deterministic %d/%d, minimized=%s, "
+               "cross_engine=%s, scope=%s)"
+               % (observed["class"], observed["stack_hash"], manifest["name"], level,
+                  len(crashed), replays, observed.get("minimized", {}).get("ok"),
+                  cross.get("ok"), scope_res["verdict"]))
+    return _finish(verdict, "verified", level, summary)
+
+
+def _coverage_measure_all(target_dir, manifest, engines, corpus, work, tag):
+    binary, err = hc.build_coverage_binary(target_dir, manifest, work / ("build-cov-" + tag), engines)
+    if binary is None:
+        return None, None, err or "coverage build failed"
+    summary = hc.measure_coverage(binary, corpus, work / ("build-cov-" + tag), manifest)
+    if "skipped" in summary:
+        return None, None, summary["skipped"]
+    funcs, ferr = hc.coverage_function_details(binary, corpus, work / ("build-cov-" + tag), manifest)
+    return summary, funcs, ferr
+
+
+def _verify_coverage(claim, base_dir, opts, verdict, claim_path, claim_sha):
+    target_dir = find_target_dir(claim["target"])
+    if target_dir is None:
+        verdict["reasons"].append("target not found: %s" % claim["target"])
+        return _finish(verdict, "error", "L0", "verification error: target not found")
+    try:
+        manifest = hc.load_manifest(target_dir)
+    except hc.ManifestError as e:
+        verdict["reasons"].append("manifest error: %s" % e)
+        return _finish(verdict, "error", "L0", "verification error: invalid manifest")
+    hc.load_env_file()
+    engines = hc.detect_engines()
+    if not engines.get("libfuzzer"):
+        verdict["reasons"].append("libFuzzer/clang toolchain unavailable")
+        return _finish(verdict, "error", "L0", "verification error: toolchain unavailable")
+
+    def resolve(p):
+        q = Path(p)
+        return q if q.is_absolute() else (Path(base_dir) / q)
+
+    base_corpus = resolve(claim["baseline_corpus"])
+    cand_corpus = resolve(claim["candidate_corpus"])
+    checks = verdict["checks"]
+    for cid, d in (("baseline_corpus_exists", base_corpus),
+                   ("candidate_corpus_exists", cand_corpus)):
+        ok = d.is_dir()
+        checks.append({"id": cid, "ok": ok, "detail": str(d)})
+        if not ok:
+            verdict["reasons"].append("%s directory not found: %s" % (cid, d))
+            return _finish(verdict, "rejected", "L0", "rejected: corpus directory missing")
+    work = Path(opts.workdir) if opts.workdir else (Path.home() / ".aifuzz" / "verify")
+    work = work / ("%s-%s" % (manifest["name"], verdict["verdict_id"][:8]))
+    hc.fresh_dir(work)
+    base_sum, base_funcs, err = _coverage_measure_all(target_dir, manifest, engines,
+                                                      base_corpus, work, "base")
+    if base_sum is None:
+        verdict["reasons"].append("baseline coverage failed: %s" % err)
+        return _finish(verdict, "error", "L0", "verification error: baseline coverage failed")
+    cand_sum, cand_funcs, err = _coverage_measure_all(target_dir, manifest, engines,
+                                                      cand_corpus, work, "cand")
+    if cand_sum is None:
+        verdict["reasons"].append("candidate coverage failed: %s" % err)
+        return _finish(verdict, "error", "L0", "verification error: candidate coverage failed")
+    b = base_sum.get("all_functions", {})
+    c = cand_sum.get("all_functions", {})
+    delta = int(c.get("reached", 0)) - int(b.get("reached", 0))
+    base_reached = {f["name"] for f in (base_funcs or []) if f.get("count", 0) > 0}
+    cand_map = {f["name"]: f for f in (cand_funcs or []) if f.get("count", 0) > 0}
+    new_entries = [cand_map[n] for n in sorted(set(cand_map) - base_reached)]
+    try:
+        scope = scope_mod.load_scope(target_dir, manifest)
+    except scope_mod.ScopeError as e:
+        verdict["reasons"].append("scope error: %s" % e)
+        return _finish(verdict, "error", "L0", "verification error: invalid scope.yaml")
+    new_in_scope = [f for f in new_entries
+                    if scope_mod.classify_function(f["name"], f["file"], scope, manifest)["in_scope"]]
+    observed = {
+        "baseline": base_sum, "candidate": cand_sum,
+        "measured_reached": c.get("reached"), "measured_pct": c.get("pct"),
+        "measured_delta": delta,
+        "new_functions": [f["name"] for f in new_entries][:50],
+        "new_functions_in_scope": [f["name"] for f in new_in_scope][:50],
+    }
+    verdict["observed"] = observed
+    ok = True
+    if "claimed_reached" in claim:
+        match = int(claim["claimed_reached"]) == int(c.get("reached", -1))
+        checks.append({"id": "claim_reached", "ok": match,
+                       "detail": "claimed %s vs measured %s" % (claim["claimed_reached"], c.get("reached"))})
+        ok = ok and match
+        if not match:
+            verdict["reasons"].append("claimed reached %s != measured %s"
+                                      % (claim["claimed_reached"], c.get("reached")))
+    if "claimed_pct" in claim:
+        match = abs(float(claim["claimed_pct"]) - float(c.get("pct", -999))) <= 0.15
+        checks.append({"id": "claim_pct", "ok": match,
+                       "detail": "claimed %s vs measured %s" % (claim["claimed_pct"], c.get("pct"))})
+        ok = ok and match
+        if not match:
+            verdict["reasons"].append("claimed pct %s != measured %s"
+                                      % (claim["claimed_pct"], c.get("pct")))
+    if "claimed_delta" in claim:
+        match = int(claim["claimed_delta"]) == delta
+        checks.append({"id": "claim_delta", "ok": match,
+                       "detail": "claimed %s vs measured %s" % (claim["claimed_delta"], delta)})
+        ok = ok and match
+        if not match:
+            verdict["reasons"].append("claimed delta %s != measured %s"
+                                      % (claim["claimed_delta"], delta))
+    in_scope_names = {f["name"] for f in new_in_scope}
+    if claim.get("claimed_functions"):
+        missing = [fn for fn in claim["claimed_functions"]
+                   if fn not in cand_map or fn in base_reached]
+        out_scope = [fn for fn in claim["claimed_functions"]
+                     if fn in cand_map and fn not in base_reached and fn not in in_scope_names]
+        checks.append({"id": "claim_functions", "ok": not missing and not out_scope,
+                       "detail": ("not newly reached: %s" % missing) if missing
+                       else ("out of scope: %s" % out_scope) if out_scope
+                       else "all claimed functions newly reached and in scope"})
+        if missing:
+            ok = False
+            verdict["reasons"].append("claimed newly-reached functions not reproduced: %s" % missing)
+        if out_scope:
+            ok = False
+            verdict["reasons"].append("claimed newly-reached functions are out of scope: %s" % out_scope)
+    gain_ok = delta > 0
+    checks.append({"id": "coverage_gain", "ok": gain_ok,
+                   "detail": "baseline reached %s -> candidate %s (delta %+d)"
+                   % (b.get("reached"), c.get("reached"), delta)})
+    if not gain_ok:
+        verdict["reasons"].append("candidate corpus does not improve coverage (delta %d)" % delta)
+    scope_gain_ok = len(new_in_scope) > 0
+    checks.append({"id": "coverage_gain_in_scope", "ok": scope_gain_ok,
+                   "detail": "%d newly reached function(s), %d in scope%s"
+                   % (len(new_entries), len(new_in_scope),
+                      (" (e.g. %s)" % ", ".join(f["name"] for f in new_in_scope[:5])) if new_in_scope else "")})
+    verdict["provenance"] = _provenance(engines, work, {}, extra={
+        "target": {"name": manifest["name"], "hashes": _target_hashes(target_dir, manifest)},
+        "claim_file": verdict["claim"]["path"],
+    })
+    if not gain_ok:
+        return _finish(verdict, "rejected", "L0", "rejected: coverage claim not reproduced")
+    if not scope_gain_ok:
+        verdict["reasons"].append("coverage gain is only in out-of-scope/harness code")
+        return _finish(verdict, "out_of_scope", "L0",
+                       "out of scope: no newly reached in-scope functions")
+    if not ok:
+        return _finish(verdict, "rejected", "L0", "rejected: coverage claim not reproduced")
+    return _finish(verdict, "verified", "L1",
+                   "verified coverage gain +%d reached functions (%s -> %s, %s%%), %d newly reached in scope"
+                   % (delta, b.get("reached"), c.get("reached"), c.get("pct"), len(new_in_scope)))
+
+
+def verify_claim_data(claim, base_dir=".", opts=None, claim_path=None, claim_sha=None):
+    """Verify a claim dict. Never raises: returns a verdict dict with status=error on failure."""
+    opts = opts or VerifyOptions()
+    verdict = _base_verdict(claim, claim_path, claim_sha)
+    try:
+        errors = validate_claim(claim)
+        if errors:
+            verdict["reasons"].extend(errors)
+            verdict["checks"].append({"id": "claim_schema", "ok": False, "detail": "; ".join(errors)})
+            return _finish(verdict, "rejected", "L0", "rejected: invalid claim schema")
+        verdict["checks"].append({"id": "claim_schema", "ok": True, "detail": "valid"})
+        ctype = claim.get("type", "crash")
+        if ctype == "crash":
+            return _verify_crash(claim, base_dir, opts, verdict, claim_path, claim_sha)
+        if ctype == "coverage":
+            return _verify_coverage(claim, base_dir, opts, verdict, claim_path, claim_sha)
+        verdict["reasons"].append("unsupported claim type: %s" % ctype)
+        return _finish(verdict, "error", "L0", "verification error: unsupported claim type")
+    except Exception as e:  # noqa: BLE001 — verifier must never crash on bad input
+        import traceback
+        verdict["reasons"].append("verifier internal error: %s" % e)
+        verdict["observed"]["traceback"] = traceback.format_exc()[-1500:]
+        return _finish(verdict, "error", "L0", "verification error: internal error")
+
+
+def verify_claim_file(path, opts=None):
+    path = Path(path)
+    if not path.is_file():
+        verdict = _base_verdict({}, path, None)
+        verdict["reasons"].append("claim file not found: %s" % path)
+        return _finish(verdict, "error", "L0", "verification error: claim file not found")
+    raw = path.read_bytes()
+    try:
+        claim = json.loads(raw.decode("utf-8-sig"))
+    except ValueError as e:
+        verdict = _base_verdict({}, path, sha256_file(path))
+        verdict["reasons"].append("claim is not valid JSON: %s" % e)
+        return _finish(verdict, "rejected", "L0", "rejected: invalid JSON")
+    return verify_claim_data(claim, base_dir=str(path.parent), opts=opts,
+                             claim_path=str(path), claim_sha=sha256_file(path))
+
+
+def render_verdict_text(verdict):
+    lines = []
+    lines.append("=== VERIFICATION %s ===" % verdict.get("verdict_id", "")[:8])
+    lines.append("status: %s | verified: %s | level: %s (%s)"
+                 % (verdict.get("status"), verdict.get("verified"),
+                    verdict.get("verification_level"), verdict.get("level_name")))
+    lines.append("summary: %s" % verdict.get("summary"))
+    for c in verdict.get("checks", []):
+        mark = "PASS" if c.get("ok") is True else ("FAIL" if c.get("ok") is False else "SKIP")
+        lines.append("  [%s] %-22s %s" % (mark, c.get("id"), c.get("detail", "")))
+    obs = verdict.get("observed", {})
+    if obs.get("class"):
+        lines.append("observed: class=%s stack_hash=%s frames=%s"
+                     % (obs.get("class"), obs.get("stack_hash"), obs.get("frames", [])[:3]))
+    if obs.get("severity_guess"):
+        lines.append("severity guess: %s (%s)" % (obs["severity_guess"].get("severity"),
+                                                  obs["severity_guess"].get("rationale")))
+    arts = verdict.get("artifacts", {})
+    if arts.get("repro_cmd"):
+        lines.append("repro: %s" % arts["repro_cmd"])
+    if verdict.get("reasons"):
+        lines.append("reasons:")
+        for r in verdict["reasons"]:
+            lines.append("  - %s" % r)
+    if verdict.get("next_actions"):
+        lines.append("next actions:")
+        for r in verdict["next_actions"]:
+            lines.append("  - %s" % r)
+    return "\n".join(lines)
+
+
+def render_verdict_markdown(verdict):
+    obs = verdict.get("observed", {}) or {}
+    claim = verdict.get("claim", {}) or {}
+    data = claim.get("data") if isinstance(claim.get("data"), dict) else {}
+    lines = ["# Verification Verdict", ""]
+    lines.append("- **Status:** `%s` (verified=%s, level **%s** `%s`)"
+                 % (verdict.get("status"), verdict.get("verified"),
+                    verdict.get("verification_level"), verdict.get("level_name")))
+    lines.append("- **Target:** `%s`" % data.get("target"))
+    lines.append("- **Generated:** %s" % verdict.get("generated"))
+    lines.append("- **Summary:** %s" % verdict.get("summary"))
+    lines.append("")
+    lines.append("## Checks")
+    lines.append("")
+    lines.append("| Check | Result | Detail |")
+    lines.append("|---|---|---|")
+    for c in verdict.get("checks", []):
+        mark = "PASS" if c.get("ok") is True else ("FAIL" if c.get("ok") is False else "SKIP")
+        detail = str(c.get("detail", "")).replace("|", "\\|")[:200]
+        lines.append("| `%s` | %s | %s |" % (c.get("id"), mark, detail))
+    if obs.get("class"):
+        lines.append("")
+        lines.append("## Observed Crash")
+        lines.append("")
+        lines.append("- class: `%s`" % obs.get("class"))
+        lines.append("- stack hash: `%s`" % obs.get("stack_hash"))
+        lines.append("- deterministic: `%s` (%s/%s replays)" % (
+            obs.get("deterministic"), obs.get("replays_crashed"), obs.get("replays_requested")))
+        lines.append("- top frames:")
+        for f in (obs.get("frames") or [])[:5]:
+            lines.append("  - `%s`" % f)
+        if obs.get("scope"):
+            lines.append("- scope: `%s` - %s" % (obs["scope"].get("verdict"), obs["scope"].get("reason")))
+        if obs.get("severity_guess"):
+            lines.append("- severity guess: **%s** - %s" % (
+                obs["severity_guess"].get("severity"), obs["severity_guess"].get("rationale")))
+    arts = verdict.get("artifacts", {}) or {}
+    if arts.get("repro_cmd"):
+        lines.append("")
+        lines.append("## Reproducer")
+        lines.append("")
+        lines.append("```")
+        lines.append(arts["repro_cmd"])
+        lines.append("```")
+    if verdict.get("reasons"):
+        lines.append("")
+        lines.append("## Reasons")
+        for r in verdict["reasons"]:
+            lines.append("- %s" % r)
+    return "\n".join(lines) + "\n"

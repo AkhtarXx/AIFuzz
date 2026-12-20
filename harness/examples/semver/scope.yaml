@@ -1,0 +1,31 @@
+schema: aifuzz.scope.v1
+target: semver
+description: >-
+  Clean parser target (semantic version parser/comparator). fuzz_target.c is in
+  scope; seed files are data.
+in_scope:
+  - pattern: fuzz_target.c
+    priority: high
+    reason: version parser and comparator implementation
+out_of_scope:
+  - pattern: "seeds/*"
+    reason: committed corpus data, not code
+entry_points:
+  - function: LLVMFuzzerTestOneInput
+    file: fuzz_target.c
+    description: semver parser/comparator entry point
+oracles:
+  - kind: sanitizer
+    name: address
+    description: ASan memory-safety oracle
+  - kind: sanitizer
+    name: undefined
+    description: UBSan undefined-behavior oracle
+known_bugs: []
+focus:
+  name_keywords: [parse, compare, version, read, number]
+  exclude_keywords: [seed, test]
+  min_regions: 1
+  max_look_here: 10
+limits:
+  max_frames: 5

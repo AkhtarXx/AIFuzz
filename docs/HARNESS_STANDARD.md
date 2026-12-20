@@ -1,8 +1,11 @@
-# AIFuzz Harness Standard (v0.1)
+# AIFuzz Harness Standard (v1.0)
 
 This document defines the contract every AIFuzz fuzz target must follow. It is based on the
-research in `RESEARCH_REPORT.md` (libFuzzer/AFL++/OSS-Fuzz conventions, Google's
-good-fuzz-target rules) so that one harness runs under every engine we orchestrate.
+research in `RESEARCH_REPORT.md` and `docs/research/` (libFuzzer/AFL++/OSS-Fuzz conventions,
+Google's good-fuzz-target rules, and 2026 verification research) so that one harness runs
+under every engine we orchestrate and every AI/human claim about it can be independently
+verified. The agent-facing scope + verification layer is specified in
+`docs/AGENT_HARNESS.md` and summarized in §10–§12 below.
 
 ## 1. The ABI (cross-engine standard)
 
@@ -39,7 +42,9 @@ This is the libFuzzer ABI and it is driven by:
 7. Threads must be joined before returning.
 8. No unbounded allocations; declare memory ceiling via manifest.
 
-Violations of 1–3 are caught by `tools/harness_check.py` lint; 4 is caught by the exec/s gate.
+A subset of violations of 1–3 is caught by the comment-aware regex lint in the validator
+(and the smoke/stability/UB checks); lint is a fast heuristic, not a proof of rule
+compliance. Rule 4 is caught by the exec/s gate.
 
 ## 3. Target layout
 
@@ -79,8 +84,8 @@ tags: [example, binary-format]
 ```
 
 Manifests are **strictly validated**: unknown keys, wrong types (e.g. `expected_crash: truu`),
-or missing declared files (sources/dict/seed_gen) are hard target-level failures — a typo can
-never silently disable a gate. Note: with ASan builds, AFL campaigns run with `-m none`
+missing declared files (sources/dict/seed_gen), or a `name` that does not equal the target
+directory name are hard target-level failures — a typo can never silently disable a gate. Note: with ASan builds, AFL campaigns run with `-m none`
 (ASan reserves huge virtual address space); libFuzzer enforces rss/malloc limits in-process.
 
 ## 5. Input consumption helpers
@@ -200,3 +205,87 @@ Source of truth is this repo (Windows side). Builds and fuzzing run inside WSL U
 the Linux filesystem (fast I/O) after `scripts/sync_to_wsl.sh`. Closed-source Windows PE
 targets later go through a separate adapter (WinAFL/Jackalope worker), but every
 source-available target uses this single standard.
+
+Targets may also live outside this repo: set `AIFUZZ_TARGETS_DIRS` to an
+`os.pathsep`-separated list of directories containing target subdirectories with
+`manifest.yaml`. Every command (`list`, `scope`, `check`, `fuzz`, `triage`, `verify`,
+`mcp`) discovers them.
+
+## 10. Scope contract (where to look / where not to look)
+
+Every target may declare a `scope.yaml` (schema `aifuzz.scope.v1`) next to
+`manifest.yaml` with: `in_scope` / `out_of_scope` rules (file globs and/or function
+globs, each with a mandatory `reason`; in-scope rules carry `priority: high|medium|low`),
+`entry_points`, `oracles`, `known_bugs`, `focus` keywords and limits. Strict
+validation rejects unknown keys and missing reasons.
+
+Rules:
+1. Explicit `out_of_scope` always wins over `in_scope`.
+2. Manifest sources that are not listed in `in_scope` are classified as harness/entry
+   glue and are **out of scope for bug claims** — a crash rooted in harness code is a
+   harness bug, not a target finding. Planted-bug self-test targets list
+   `fuzz_target.c` in `in_scope` explicitly.
+3. Without `scope.yaml` a fail-closed default scope applies: **no function is in
+   scope** until `scope.yaml` declares `in_scope` rules.
+4. Unmatched functions/frames are out of scope (`not listed in scope (fail-closed)`).
+5. Frame scope checks classify every frame (`root`/`in_scope`/`harness`/
+   `out_of_scope`/`runtime`/`unparsed`), skip runtime/sanitizer interceptor frames,
+   and let the topmost non-runtime frame decide. Paths are canonicalised before glob
+   matching; scope-map cache keys include manifest, scope, source hashes, env.sh and
+   corpus contents; failed/empty coverage collection is never cached.
+
+`aifuzz scope --target <name>` produces a coverage-backed scope map: ranked unreached
+in-scope functions (`look_here`), reached functions (`already_covered`), and aggregated
+out-of-scope rules with counts and examples (`do_not_look`). Coverage comes from a
+`-fprofile-instr-generate -fcoverage-mapping` build replayed on seeds/corpus and exported
+with `llvm-cov export` (function names normalised; `file.c:func` prefixes stripped).
+The same rules classify crash stack frames (`aifuzz scope-check`, verifier scope check,
+triage scope check).
+
+## 11. Verification contract (claims and verdicts)
+
+An AI agent or human finding is a claim (`aifuzz.claim.v1`), never a fact. Claim types:
+`crash` (artifact path, optional SHA-256, claimed class / stack hash / frame sequence,
+sanitizer `address|undefined`) and `coverage` (baseline + candidate corpora, plus at
+least one quantitative descriptor: claimed reached / pct / delta / new functions).
+Claims are strictly validated (unknown keys, bad types, non-finite numbers and empty
+frame strings rejected; BOM-tolerant JSON; non-object roots rejected without crashing).
+
+`aifuzz verify claim.json` independently rebuilds the target from source and produces a
+verdict (`aifuzz.verification.v1`) with status `verified | rejected | out_of_scope |
+duplicate | error` (exit 0/1/1/1/2) and verification level:
+
+* **L1 reproduced** — artifact integrity + clean rebuild + N/N deterministic replay
+  (one class, one stack hash, nonzero exit + structured sanitizer evidence) + every
+  provided claim descriptor matches;
+* **L2 minimized** — L1 + minimized artifact reproduces the same class/stack hash;
+* **L3 cross_verified** — L2 + independent AFL++ driver build reproduces the same class;
+* **L4 triaged** — L3 + in-scope root frame + not a known duplicate + severity/root-cause
+  evidence.
+
+Verification policy is server-side: `--replays` is clamped to >= 3, minimization and
+cross-engine checks always run when available, and `verified` requires L2 or higher.
+OOM (including ASan out-of-memory/allocator reports), timeout, leak, wall-timeout,
+unknown exits, fake sanitizer text with exit 0 and non-deterministic crashes are
+rejected, never counted as bugs. Fixed known bugs matched by stack hash are reported
+as regressions, not duplicates. Coverage gains must include newly reached in-scope
+functions. Verdicts carry per-check evidence, observed frames, artifact/binary
+SHA-256s, target manifest/scope/source hashes (and source stability check), tool
+versions, git state and a one-line repro command. The verifier never executes the
+claimant's command and never trusts the claimant's binary.
+
+## 12. Agent harness contract (MCP + CLI + harness agent)
+
+* **MCP server** (`aifuzz mcp`, stdio JSON-RPC): `aifuzz_scope`, `aifuzz_agent_guidance`,
+  `aifuzz_scope_check`, `aifuzz_verify_claim`, `aifuzz_triage`, `aifuzz_validate`,
+  `aifuzz_list_targets`, `aifuzz_last_report`. Server instructions require agents to
+  report only verdicts with status `verified`.
+* **Harness agent** (`aifuzz agent`): prompt includes the standard, full `fzdata.h` API,
+  optional scope guidance (`--scope-target`), and structured validator diagnostics for
+  repair; every iteration is transcribed (`transcript.jsonl`); acceptance writes
+  `agent-result.json`; expected-crash artifacts are auto-submitted to the verifier and
+  must return `verified`.
+* **One-repo CLI**: `aifuzz doctor|list|scope|scope-check|check|fuzz|orchestrate|triage|
+  verify|corpus|report|agent|mcp`. Legacy `tools/*.py` scripts are compatibility shims.
+* **Report evidence**: validator crash entries now include artifact `sha256` and `size`
+  in addition to class, top frames, stack hash, determinism and repro command.

@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aifuzz.local/schemas/verification.schema.json",
+  "title": "AIFuzz Verification Verdict (aifuzz.verification.v1)",
+  "type": "object",
+  "required": ["schema", "verdict_id", "generated", "claim", "status", "verified",
+               "verification_level", "level_name", "summary", "checks", "observed",
+               "provenance", "reasons"],
+  "properties": {
+    "schema": {"const": "aifuzz.verification.v1"},
+    "aifuzz_version": {"type": "string"},
+    "verdict_id": {"type": "string"},
+    "generated": {"type": "string"},
+    "claim": {
+      "type": "object",
+      "required": ["data"],
+      "properties": {
+        "path": {"type": ["string", "null"]},
+        "sha256": {"type": ["string", "null"]},
+        "data": {"type": "object"}
+      }
+    },
+    "status": {"enum": ["verified", "rejected", "out_of_scope", "duplicate", "error"]},
+    "verified": {"type": "boolean"},
+    "verification_level": {"enum": ["L0", "L1", "L2", "L3", "L4"]},
+    "level_name": {"enum": ["unverified", "reproduced", "minimized", "cross_verified", "triaged"]},
+    "summary": {"type": "string"},
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "ok", "detail"],
+        "properties": {
+          "id": {"type": "string"},
+          "ok": {"type": ["boolean", "null"]},
+          "detail": {"type": "string"}
+        }
+      }
+    },
+    "observed": {"type": "object"},
+    "artifacts": {"type": "object"},
+    "provenance": {"type": "object"},
+    "reasons": {"type": "array", "items": {"type": "string"}},
+    "next_actions": {"type": "array", "items": {"type": "string"}}
+  }
+}

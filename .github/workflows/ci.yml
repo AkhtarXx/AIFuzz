@@ -7,7 +7,7 @@ on:
 jobs:
   validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -16,16 +16,35 @@ jobs:
           export AIFUZZ_BUILD_HONGGFUZZ=1
           bash scripts/setup_wsl.sh
 
-      - name: validator unit tests
+      - name: unit + integration tests (validator, scope, verify, triage, MCP, CLI, agent)
         run: python3 -m pytest tests -q
 
+      - name: CLI smoke + scope map + scope check
+        run: |
+          python3 -m aifuzz doctor
+          python3 -m aifuzz list
+          python3 -m aifuzz scope --target libpng_decode --refresh --json /tmp/scope.json --format json > /dev/null
+          python3 -m aifuzz scope-check --target libpng_decode --frame "png_read_row pngread.c:42"
+          if python3 -m aifuzz scope-check --target libpng_decode --frame "png_set_foo pngset.c:9" > /dev/null; then
+            echo "out-of-scope frame should fail"; exit 1
+          fi
+
+      - name: e2e verification self-test (positive + negative claims)
+        run: python3 scripts/e2e_verify.py --json /tmp/e2e.json
+
       - name: harness validation (examples + real targets, all engines)
-        run: python3 tools/harness_check.py --crash-timeout 30 --smoke-box 20
+        run: python3 -m aifuzz check --crash-timeout 30 --smoke-box 20
+
+      - name: crash triage smoke (Markdown + JSON)
+        run: |
+          python3 -m aifuzz triage --target kv_config \
+            --artifacts "$HOME/.aifuzz/work/targets/kv_config/artifacts-libfuzzer-address" \
+            --json /tmp/triage.json --md /tmp/triage.md
 
       - name: harness agent loop (stub LLM repair proof)
         run: |
           rm -f /tmp/aifuzz_agent_stub_count
-          python3 tools/harness_agent.py \
+          python3 -m aifuzz agent \
             --spec specs/agent_demo.yaml \
             --llm-command 'sh tools/agent_fixtures/stub_llm.sh' \
             --workdir "$HOME/.aifuzz/agent" \
@@ -37,6 +56,11 @@ jobs:
           mkdir -p reports
           cp "$HOME/.aifuzz/work/report.json" reports/validator-report.json 2>/dev/null || true
           cp "$HOME/.aifuzz/agent/hcheck-report.json" reports/agent-report.json 2>/dev/null || true
+          cp "$HOME/.aifuzz/agent/agent-result.json" reports/agent-result.json 2>/dev/null || true
+          cp /tmp/e2e.json reports/e2e.json 2>/dev/null || true
+          cp /tmp/scope.json reports/scope-libpng.json 2>/dev/null || true
+          cp /tmp/triage.json reports/triage-kv_config.json 2>/dev/null || true
+          cp /tmp/triage.md reports/triage-kv_config.md 2>/dev/null || true
 
       - name: upload reports
         if: always()

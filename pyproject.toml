@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aifuzz"
+version = "0.2.0"
+description = "Verification-first, AI-led fuzzing harness: scope maps, validator gates, multi-engine campaigns, independent claim verification, triage and an MCP server for agents."
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "Apache-2.0"}
+authors = [{name = "AIFuzz contributors"}]
+dependencies = ["PyYAML>=6.0"]
+
+[project.optional-dependencies]
+dev = ["pytest>=7"]
+
+[project.scripts]
+aifuzz = "aifuzz.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["aifuzz*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

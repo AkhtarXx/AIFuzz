@@ -1,0 +1,12 @@
+# Short multi-target validation plan (used on the Colab T4/high-RAM worker).
+# ~14 minutes wall clock with parallel=2 on 8 vCPUs.
+parallel: 2
+campaigns:
+  - target: libpng_decode
+    duration_min: 10
+  - target: structure_demo
+    duration_min: 4
+  - target: chunked_format
+    duration_min: 4
+  - target: kv_config
+    duration_min: 4

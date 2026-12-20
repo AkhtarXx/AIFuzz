@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aifuzz.local/schemas/scope.schema.json",
+  "title": "AIFuzz Scope (aifuzz.scope.v1)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["in_scope", "out_of_scope"],
+  "properties": {
+    "schema": {"const": "aifuzz.scope.v1"},
+    "target": {"type": "string"},
+    "description": {"type": "string"},
+    "in_scope": {"type": "array", "items": {"$ref": "#/$defs/rule"}},
+    "out_of_scope": {"type": "array", "items": {"$ref": "#/$defs/rule"}},
+    "entry_points": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["function"],
+        "properties": {
+          "function": {"type": "string"},
+          "file": {"type": "string"},
+          "description": {"type": "string"}
+        }
+      }
+    },
+    "oracles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind"],
+        "properties": {
+          "kind": {"type": "string"},
+          "name": {"type": "string"},
+          "description": {"type": "string"}
+        }
+      }
+    },
+    "known_bugs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["stack_hash"],
+        "properties": {
+          "stack_hash": {"type": "string"},
+          "id": {"type": "string"},
+          "status": {"type": "string"},
+          "description": {"type": "string"},
+          "notes": {"type": "string"}
+        }
+      }
+    },
+    "focus": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name_keywords": {"type": "array", "items": {"type": "string"}},
+        "exclude_keywords": {"type": "array", "items": {"type": "string"}},
+        "min_regions": {"type": "integer", "minimum": 0},
+        "max_look_here": {"type": "integer", "minimum": 0}
+      }
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"max_frames": {"type": "integer", "minimum": 1}}
+    },
+    "notes": {"type": "string"}
+  },
+  "$defs": {
+    "rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reason"],
+      "anyOf": [{"required": ["pattern"]}, {"required": ["function_pattern"]}],
+      "properties": {
+        "pattern": {"type": "string", "minLength": 1},
+        "function_pattern": {"type": "string", "minLength": 1},
+        "reason": {"type": "string", "minLength": 1},
+        "priority": {"enum": ["high", "medium", "low"]},
+        "tags": {"type": "array", "items": {"type": "string"}}
+      }
+    }
+  }
+}

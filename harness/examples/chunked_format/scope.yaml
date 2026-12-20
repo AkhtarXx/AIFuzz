@@ -1,0 +1,30 @@
+schema: aifuzz.scope.v1
+target: chunked_format
+description: >-
+  Planted-bug self-test target (chunked binary format). fuzz_target.c holds the
+  parser and the planted bugs; seeds/dictionary are data.
+in_scope:
+  - pattern: fuzz_target.c
+    priority: high
+    reason: parser logic and planted memory bugs live in the harness source
+out_of_scope:
+  - pattern: "seeds/*"
+    reason: committed corpus data, not code
+  - pattern: dictionary.txt
+    reason: dictionary data, not code
+entry_points:
+  - function: LLVMFuzzerTestOneInput
+    file: fuzz_target.c
+    description: chunked-format parser entry point
+oracles:
+  - kind: sanitizer
+    name: address
+    description: ASan memory-safety oracle for planted chunk bugs
+known_bugs: []
+focus:
+  name_keywords: [parse, chunk, process, copy, read, record]
+  exclude_keywords: [seed, test]
+  min_regions: 1
+  max_look_here: 10
+limits:
+  max_frames: 5

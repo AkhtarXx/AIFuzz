@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aifuzz.local/schemas/claim.schema.json",
+  "title": "AIFuzz Claim (aifuzz.claim.v1)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["target"],
+  "properties": {
+    "schema": {"const": "aifuzz.claim.v1"},
+    "claim_id": {"type": "string"},
+    "type": {"enum": ["crash", "coverage"], "default": "crash"},
+    "target": {"type": "string", "minLength": 1},
+    "claimed_by": {"type": "string"},
+    "created_at": {"type": "string"},
+    "notes": {"type": "string"},
+    "metadata": {"type": "object"},
+    "artifact": {"type": "string", "minLength": 1},
+    "artifact_sha256": {"type": "string", "pattern": "^[0-9a-fA-F]{64}$"},
+    "claimed_class": {"type": "string", "minLength": 1},
+    "claimed_stack_hash": {"type": "string", "minLength": 1},
+    "claimed_frames": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
+    "sanitizer": {"enum": ["address", "undefined"], "default": "address"},
+    "baseline_corpus": {"type": "string", "minLength": 1},
+    "candidate_corpus": {"type": "string", "minLength": 1},
+    "claimed_reached": {"type": "integer", "minimum": 0},
+    "claimed_pct": {"type": "number", "minimum": 0, "maximum": 100},
+    "claimed_delta": {"type": "integer"},
+    "claimed_functions": {"type": "array", "items": {"type": "string"}}
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"type": {"const": "crash"}}, "required": ["type"]},
+      "then": {"required": ["artifact"]}
+    },
+    {
+      "if": {"properties": {"type": {"const": "coverage"}}, "required": ["type"]},
+      "then": {
+        "required": ["baseline_corpus", "candidate_corpus"],
+        "anyOf": [
+          {"required": ["claimed_reached"]},
+          {"required": ["claimed_pct"]},
+          {"required": ["claimed_delta"]},
+          {"required": ["claimed_functions"]}
+        ]
+      }
+    }
+  ]
+}

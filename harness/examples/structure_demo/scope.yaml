@@ -1,0 +1,33 @@
+schema: aifuzz.scope.v1
+target: structure_demo
+description: >-
+  Structure-aware demo target with LLVMFuzzerCustomMutator. The record parser
+  and mutator live in fuzz_target.c (in scope); generated seeds are data.
+in_scope:
+  - pattern: fuzz_target.c
+    priority: high
+    reason: record parser and custom mutator implementation
+out_of_scope:
+  - pattern: "seeds/*"
+    reason: generated corpus data, not code
+  - function_pattern: "make_seeds*"
+    reason: seed generator helper, not part of the fuzz target
+entry_points:
+  - function: LLVMFuzzerTestOneInput
+    file: fuzz_target.c
+    description: record-based parser entry point
+oracles:
+  - kind: sanitizer
+    name: address
+    description: ASan memory-safety oracle
+  - kind: sanitizer
+    name: undefined
+    description: UBSan undefined-behavior oracle
+known_bugs: []
+focus:
+  name_keywords: [parse, record, read, count, chunk, mutator]
+  exclude_keywords: [seed, test]
+  min_regions: 1
+  max_look_here: 10
+limits:
+  max_frames: 5

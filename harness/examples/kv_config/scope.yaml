@@ -1,0 +1,33 @@
+schema: aifuzz.scope.v1
+target: kv_config
+description: >-
+  Planted-bug self-test target. The harness source contains the parser and the
+  planted heap overflow, so fuzz_target.c is in scope; corpus/dictionary files
+  are data, not code.
+in_scope:
+  - pattern: fuzz_target.c
+    priority: high
+    reason: parser logic and planted heap overflow live in the harness source
+out_of_scope:
+  - pattern: "seeds/*"
+    reason: committed corpus data, not code
+  - pattern: dictionary.txt
+    reason: dictionary data, not code
+  - function_pattern: "make_seeds*"
+    reason: seed generator helper, not part of the fuzz target
+entry_points:
+  - function: LLVMFuzzerTestOneInput
+    file: fuzz_target.c
+    description: line-based key=value parser entry point
+oracles:
+  - kind: sanitizer
+    name: address
+    description: ASan heap-buffer-overflow oracle for the planted repeat-directive bug
+known_bugs: []
+focus:
+  name_keywords: [split, fill, apply, parse, buffer, line]
+  exclude_keywords: [seed, test]
+  min_regions: 1
+  max_look_here: 10
+limits:
+  max_frames: 5

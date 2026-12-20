@@ -1,0 +1,120 @@
+schema: aifuzz.scope.v1
+target: libpng_decode
+description: >-
+  libpng16 simplified-API decode pipeline. In scope: the decoder/transform core
+  that consumes attacker-controlled PNG bytes (including x86_64 SIMD filter fast
+  paths that are compiled into this build). Out of scope: tests, contributed
+  code, non-x86 architecture SIMD paths, the write API (not exercised by this
+  decode harness) and pure setter/getter APIs.
+in_scope:
+  - pattern: pngrutil.c
+    priority: high
+    reason: chunk readers and row/filter helpers - primary attacker-controlled parsing code
+  - pattern: pngread.c
+    priority: high
+    reason: read API and row/pixel pipeline
+  - pattern: pngpread.c
+    priority: high
+    reason: progressive reader state machine
+  - pattern: pngrtran.c
+    priority: high
+    reason: read transformations (expand, palette, gamma, 16-bit, interlace)
+  - pattern: pngtrans.c
+    priority: medium
+    reason: shared transform helpers
+  - pattern: png.c
+    priority: medium
+    reason: core chunk parsing, CRC, error handling, struct checks
+  - pattern: pngerror.c
+    priority: medium
+    reason: error/warning paths and longjmp handling
+  - pattern: pngmem.c
+    priority: medium
+    reason: allocation wrappers and limits
+  - pattern: pngrio.c
+    priority: medium
+    reason: read I/O callback layer
+  - pattern: "*/intel/*"
+    priority: medium
+    reason: x86_64 SIMD filter fast paths - compiled on x86_64 and process attacker data
+  - pattern: pngset.c
+    priority: low
+    reason: setter APIs (configuration from caller, limited attacker input)
+  - pattern: pngget.c
+    priority: low
+    reason: getter APIs (no parsing)
+out_of_scope:
+  - pattern: pngwrite.c
+    reason: write API - not exercised by the decode harness
+  - pattern: pngwutil.c
+    reason: write helpers - not exercised by the decode harness
+  - pattern: pngwtran.c
+    reason: write transforms - not exercised by the decode harness
+  - pattern: pngwio.c
+    reason: write I/O - not exercised by the decode harness
+  - pattern: pngtest.c
+    reason: test driver - not shipped in the library
+  - pattern: contrib/*
+    reason: contributed tools/examples - not part of libpng16 core
+  - pattern: "*/arm/*"
+    reason: ARM NEON SIMD fast paths - architecture-specific, not built for x86_64 target
+  - pattern: "*/mips/*"
+    reason: MIPS MSA SIMD fast paths - not built for x86_64 target
+  - pattern: "*/powerpc/*"
+    reason: PowerPC VSX SIMD fast paths - not built for x86_64 target
+  - pattern: "*/loongarch/*"
+    reason: LoongArch LSX SIMD fast paths - not built for x86_64 target
+  - pattern: "*/riscv/*"
+    reason: RISC-V RVV SIMD fast paths - not built for x86_64 target
+  - function_pattern: "png_set_*"
+    reason: setter API - configures decoder state from the host application, not parsing
+  - function_pattern: "png_get_*"
+    reason: getter API - reads decoder state, no attacker-controlled parsing
+entry_points:
+  - function: LLVMFuzzerTestOneInput
+    file: targets/libpng_decode/fuzz_target.c
+    description: decode pipeline entry - simplified API read from memory
+  - function: png_image_begin_read_from_memory
+    description: libpng simplified API entry point reached from the harness
+oracles:
+  - kind: sanitizer
+    name: address
+    description: ASan + LSan memory-safety oracle (instrumented libpng16 + harness)
+  - kind: assertion
+    description: libpng error handler must not leak or longjmp past the harness
+known_bugs: []
+focus:
+  name_keywords:
+    - read
+    - parse
+    - chunk
+    - row
+    - filter
+    - transform
+    - expand
+    - combine
+    - inflate
+    - decompress
+    - decode
+    - unpack
+    - check
+    - handle
+    - process
+    - convert
+    - user
+    - finish
+  exclude_keywords:
+    - set_
+    - get_
+    - write
+    - init
+    - destroy
+    - free
+    - version
+    - copyright
+    - warn
+    - error
+  min_regions: 2
+  max_look_here: 25
+limits:
+  max_frames: 5

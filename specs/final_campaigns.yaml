@@ -1,0 +1,9 @@
+# Short final validation plan (Colab T4/high-RAM worker), ~4-5 min wall.
+parallel: 2
+campaigns:
+  - target: chunked_format
+    duration_min: 2
+  - target: kv_config
+    duration_min: 1
+  - target: structure_demo
+    duration_min: 1
