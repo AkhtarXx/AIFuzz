@@ -38,7 +38,7 @@ KNOWN_BUG_KEYS = {"stack_hash", "dedup_key", "id", "status", "description", "not
 FOCUS_KEYS = {"name_keywords", "exclude_keywords", "min_regions", "max_look_here"}
 LIMIT_KEYS = {"max_frames"}
 STATIC_KEYS = {"source_dirs", "extra_sources", "reachability_file",
-               "max_files", "max_file_bytes"}
+               "max_files", "max_file_bytes", "engine"}
 PRIORITIES = {"high", "medium", "low"}
 
 DEFAULT_FOCUS_KEYWORDS = [
@@ -227,6 +227,8 @@ def validate_scope(scope, manifest=None):
         for k in ("max_files", "max_file_bytes"):
             if k in st and (isinstance(st[k], bool) or not isinstance(st[k], int) or st[k] < 1):
                 errors.append("scope.static.%s must be a positive integer" % k)
+        if "engine" in st and st["engine"] not in ("auto", "clang-ast", "heuristic"):
+            errors.append("scope.static.engine must be one of auto/clang-ast/heuristic")
     return errors
 
 
