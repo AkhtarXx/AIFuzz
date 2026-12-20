@@ -92,21 +92,26 @@ SARIF regions completed.
   medium) when they carry libFuzzer deadly-signal output.
 - **Persona reviews are synthetic**; no live human interviews or usage telemetry.
 
-## Sign-off status after remediation
+## Sign-off status after all remediation (Pass 3 final)
 
-- **VETERAN:** all P0 trust-boundary findings addressed in code (policy, pinning,
-  scope attribution, evidence bundle, dedup status semantics); remaining P1s
-  (static reachability, fix-differential, CASR-style clustering, target-fidelity
-  symbol proof) are documented as roadmap, so "verified" is now scoped to
-  *reproduced + minimized + in-scope + not duplicate* evidence, not a vulnerability
-  confirmation.
-- **MID:** daily loop is usable end-to-end on Colab; triage retention/budget and
-  verifier soundness fixed; static reachability remains the main gap for large repos.
-- **NEW:** setup is distro/path agnostic, no-clang commands are documented, dead links
-  resolved, first "it is real" demo is `scripts/e2e_verify.py`.
-- **ADVERSARIAL:** all Critical/High findings fixed and covered by tests; re-verified
-  by the full suite on Colab (**94 passed**: 87 unit + 7 integration), the e2e suite
-  (**16/16**), the full validator (**17/17**), triage and final campaigns
-  (see `docs/VALIDATION_REPORT.md`). Two additional coverage-replay bugs found during
-  Colab campaigns (crashy batch abort, thousands of per-pid profile files) were also
+- **VETERAN:** P0/P1 trust-boundary items are implemented and tested: server-side
+  verification policy, source pinning, scope attribution, clang-AST static
+  reachability with dynamic-consistency override, L5 fix-differential (in-scope patch
+  only + seed regression guard), CASR-inspired clustering, target-fidelity/symbol
+  collision/semantic usage gates. "Verified" remains scoped to *reproduced + minimized
+  + in-scope + not duplicate* evidence (L2+), never a vulnerability confirmation.
+  Remaining non-goals are documented (Rust/Java/Go adapters, Windows binary-only lane,
+  distributed workers, functional-test/variant-PoC fix verification).
+- **MID:** daily loop is usable end-to-end on Colab; Python/Atheris targets, SARIF
+  2.1.0 export, clustering, regression gate, bisect and sandbox probe are available.
+- **NEW:** setup is distro/path agnostic, no-clang commands documented, dead links
+  resolved, first "it is real" demo is `scripts/e2e_verify.py`; Python targets use the
+  documented Atheris adapter (`harness/examples/python_semantic`).
+- **ADVERSARIAL:** all Critical/High findings fixed and covered by tests; final Colab
+  verification: **161 passed** (146 unit + 15 integration), e2e **19/19**, full
+  validator **19/19 PASS, 0 SKIP** (7 targets incl. semantic-oracle C + Python/Atheris),
+  clang-AST libpng scope with **0 dynamic/static mismatches**, real-LLM libpng harness
+  accepted iteration 1 with both return values checked, and a final fresh-context
+  expert review (`docs/reviews/final_expert_review.md`) with its findings remediated
+  (see validation report). Two coverage-replay bugs found during campaigns were also
   fixed (`_coverage_export` per-file fallback + `%m` profile merging).
