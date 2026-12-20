@@ -105,6 +105,14 @@ def test_claim_validate_rejects_empty_frames_and_bad_fields():
     assert any("notes" in e for e in errs)
 
 
+def test_patch_target_files_parses_unified_diff_headers():
+    txt = ("--- a/fuzz_target.c\n+++ b/fuzz_target.c\n@@ -1 +1 @@\n-x\n+y\n"
+           "--- /dev/null\n+++ b/new_file.c\n")
+    assert vf._patch_target_files(txt) == ["fuzz_target.c", "new_file.c"]
+    assert vf._patch_target_files("no headers here") == []
+    assert vf._patch_target_files("+++ b/a.c\n+++ b/a.c\n") == ["a.c"]
+
+
 def test_claim_validate_fix_requires_patch():
     base = {"type": "fix", "target": "kv_config", "artifact": "crash.bin"}
     errs = vf.validate_claim(base)

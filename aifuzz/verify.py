@@ -903,6 +903,22 @@ def _verify_coverage(claim, base_dir, opts, verdict, claim_path, claim_sha):
                    % (delta, b.get("reached"), c.get("reached"), c.get("pct"), len(new_in_scope)))
 
 
+def _patch_target_files(patch_text):
+    """Return the list of file paths modified by a unified diff (from +++ headers)."""
+    out = []
+    for line in str(patch_text or "").splitlines():
+        if not line.startswith("+++ "):
+            continue
+        p = line[4:].strip().split("\t")[0].strip()
+        if not p or p == "/dev/null":
+            continue
+        if p.startswith("b/"):
+            p = p[2:]
+        if p not in out:
+            out.append(p)
+    return out
+
+
 def _verify_fix(claim, verdict, base_dir, opts):
     """Fix-differential step on top of a verified crash: artifact must be clean on the patched build."""
     import shutil
@@ -928,6 +944,25 @@ def _verify_fix(claim, verdict, base_dir, opts):
     patch_sha = sha256_file(patch)
     checks.append({"id": "fix_patch_exists", "ok": True,
                    "detail": "%s (sha256 %s)" % (patch, patch_sha[:16])})
+    # The patch must modify at least one in-scope target source (not just docs/tests).
+    try:
+        scope = scope_mod.load_scope(target_dir, manifest)
+    except scope_mod.ScopeError as e:
+        verdict["reasons"].append("scope error: %s" % e)
+        return _finish(verdict, "error", verdict["verification_level"],
+                       "verification error: invalid scope.yaml")
+    patch_files = _patch_target_files(patch.read_text(encoding="utf-8", errors="replace"))
+    in_scope_files = [f for f in patch_files
+                      if scope_mod.classify_function("", f, scope, manifest)["in_scope"]]
+    scope_ok = bool(in_scope_files)
+    checks.append({"id": "fix_patch_scope", "ok": scope_ok,
+                   "detail": ("modifies in-scope source(s): %s" % ", ".join(in_scope_files[:5]))
+                   if scope_ok else "patch modifies no in-scope target source: %s"
+                   % (", ".join(patch_files) or "no file headers found")})
+    if not scope_ok:
+        verdict["reasons"].append("fix_patch does not modify any in-scope target source")
+        return _finish(verdict, "rejected", verdict["verification_level"],
+                       "rejected: fix_patch does not modify in-scope target code")
     if not shutil.which("patch"):
         verdict["reasons"].append("`patch` tool not available")
         return _finish(verdict, "error", verdict["verification_level"],
@@ -973,8 +1008,34 @@ def _verify_fix(claim, verdict, base_dir, opts):
     if not fix_ok:
         verdict["reasons"].append(detail)
         return _finish(verdict, "rejected", verdict["verification_level"], "rejected: " + detail)
+    # Regression guard: the patched build must still replay the target's seeds cleanly.
+    reg_ok = True
+    reg_detail = "no seeds available to replay on patched build"
+    try:
+        corpus, _notes, seed_err = hc.ensure_seeds(target_dir, manifest, work / "fix-seedwork")
+        seed_files = sorted(p for p in Path(corpus).iterdir() if p.is_file())[:100] if corpus else []
+        if seed_err:
+            reg_ok = False
+            reg_detail = "seed generation failed: %s" % seed_err
+        elif seed_files:
+            bad_seeds = []
+            for sf in seed_files:
+                rr = _replay(fixed_bin, sf, timeout_sec, env, fuzz)
+                if rr["crashed"] or rr["rc"] != 0:
+                    bad_seeds.append(sf.name)
+            reg_ok = not bad_seeds
+            reg_detail = ("patched build replays %d seed(s) cleanly" % len(seed_files) if reg_ok
+                          else "patched build regresses on seed(s): %s" % ", ".join(bad_seeds[:5]))
+    except Exception as e:  # noqa: BLE001
+        reg_ok = False
+        reg_detail = "seed regression replay failed: %s" % e
+    checks.append({"id": "fix_regression_clean", "ok": reg_ok, "detail": reg_detail})
+    verdict["observed"]["fix_differential"]["regression_clean"] = reg_ok
+    if not reg_ok:
+        verdict["reasons"].append(reg_detail)
+        return _finish(verdict, "rejected", verdict["verification_level"], "rejected: " + reg_detail)
     return _finish(verdict, "verified", "L5",
-                   verdict["summary"] + "; fix verified: artifact no longer crashes on patched build (3/3 clean)")
+                   verdict["summary"] + "; fix verified: artifact clean 3/3 + seed corpus clean on patched build")
 
 
 def verify_claim_data(claim, base_dir=".", opts=None, claim_path=None, claim_sha=None):

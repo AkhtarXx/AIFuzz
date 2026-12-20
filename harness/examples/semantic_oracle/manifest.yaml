@@ -1,0 +1,13 @@
+name: semantic_oracle
+description: Record codec with a round-trip semantic oracle (planted semantic bug drops val=0xFFFF records; oracle failure becomes a crash)
+language: c
+sources: [fuzz_target.c]
+fuzz:
+  max_len: 128
+  timeout_sec: 10
+  dict: dictionary.txt
+  seeds: seeds
+  expected_crash: true
+engines: [libfuzzer]
+sanitizers: [address]
+tags: [example, semantic-oracle, planted-bug]

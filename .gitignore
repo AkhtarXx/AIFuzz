@@ -10,3 +10,4 @@ artifacts/
 build/
 dist/
 reports/
+.worktrees/

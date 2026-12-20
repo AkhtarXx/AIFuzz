@@ -214,7 +214,8 @@ def test_repo_scope_yaml_files_are_valid():
     targets = [ROOT / "targets" / "libpng_decode", ROOT / "harness" / "examples" / "kv_config",
                ROOT / "harness" / "examples" / "chunked_format",
                ROOT / "harness" / "examples" / "semver",
-               ROOT / "harness" / "examples" / "structure_demo"]
+               ROOT / "harness" / "examples" / "structure_demo",
+               ROOT / "harness" / "examples" / "semantic_oracle"]
     for td in targets:
         manifest = hc.load_manifest(td)
         scope = sc.load_scope(td, manifest)

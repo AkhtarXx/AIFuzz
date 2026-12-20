@@ -1,0 +1,34 @@
+schema: aifuzz.scope.v1
+target: semantic_oracle
+description: >-
+  Semantic-oracle self-test target. fuzz_target.c holds the codec, the planted
+  semantic bug and the round-trip oracle (oracle failure becomes a crash);
+  corpus/dictionary files are data.
+in_scope:
+  - pattern: fuzz_target.c
+    priority: high
+    reason: codec logic, semantic oracle and planted bug live in the harness source
+out_of_scope:
+  - pattern: "seeds/*"
+    reason: committed corpus data, not code
+  - pattern: dictionary.txt
+    reason: dictionary data, not code
+entry_points:
+  - function: LLVMFuzzerTestOneInput
+    file: fuzz_target.c
+    description: record codec entry point; oracle_fail signals invariant violation
+oracles:
+  - kind: semantic_invariant
+    name: roundtrip_decode_encode
+    description: decode(encode(records)) must equal records (planted bug drops val=0xFFFF)
+  - kind: sanitizer
+    name: address
+    description: ASan turns oracle_fail's SIGSEGV into a classified crash report
+known_bugs: []
+focus:
+  name_keywords: [parse, encode, oracle, roundtrip, record, decode]
+  exclude_keywords: [seed, test]
+  min_regions: 1
+  max_look_here: 10
+limits:
+  max_frames: 5
