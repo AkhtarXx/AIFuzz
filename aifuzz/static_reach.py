@@ -23,6 +23,7 @@ import bisect
 import json
 import os
 import re
+import shutil
 from pathlib import Path
 
 from . import validator as hc
@@ -225,19 +226,8 @@ def load_external(path, target_dir):
     }, None
 
 
-def analyze(target_dir, manifest, scope):
-    """Return a static reachability info dict (never raises on source issues)."""
-    st = scope.get("static") or {}
-    warnings = []
-    if st.get("reachability_file"):
-        info, err = load_external(st["reachability_file"], target_dir)
-        if info is not None:
-            info["entry_functions"] = _entries(scope)
-            return info
-        warnings.append(err or "external reachability unavailable")
-    files, w = resolve_sources(target_dir, manifest, scope)
-    warnings.extend(w)
-    entries = _entries(scope)
+def _analyze_heuristic(target_dir, manifest, scope, files, entries, warnings):
+    """Heuristic regex/identifier call-graph reachability (legacy engine)."""
     funcs = []
     file_scope = {}
     for f in files:
@@ -290,6 +280,44 @@ def analyze(target_dir, manifest, scope):
         "unresolved_calls": sorted(unresolved)[:100],
         "warnings": warnings,
     }
+
+
+def analyze(target_dir, manifest, scope):
+    """Return a static reachability info dict (never raises on source issues)."""
+    st = scope.get("static") or {}
+    warnings = []
+    if st.get("reachability_file"):
+        info, err = load_external(st["reachability_file"], target_dir)
+        if info is not None:
+            info["entry_functions"] = _entries(scope)
+            return info
+        warnings.append(err or "external reachability unavailable")
+    files, w = resolve_sources(target_dir, manifest, scope)
+    warnings.extend(w)
+    entries = _entries(scope)
+    engine = str(st.get("engine") or "auto").strip().lower()
+    if engine not in ("auto", "clang-ast", "heuristic"):
+        engine = "auto"
+    if engine == "heuristic":
+        return _analyze_heuristic(target_dir, manifest, scope, files, entries, warnings)
+    if engine == "clang-ast":
+        from . import static_ast
+        info = static_ast.analyze_ast(target_dir, manifest, scope, files, entries)
+        info["warnings"] = list(warnings) + list(info.get("warnings") or [])
+        return info
+    clang_bin = shutil.which("clang")
+    if files and clang_bin:
+        from . import static_ast
+        info = static_ast.analyze_ast(target_dir, manifest, scope, files, entries)
+        if info.get("available"):
+            info["warnings"] = list(warnings) + list(info.get("warnings") or [])
+            return info
+        reason = "; ".join(info.get("warnings") or []) or "clang AST analysis unavailable"
+        warnings.append("clang AST engine unavailable; fell back to heuristic: %s" % reason)
+        return _analyze_heuristic(target_dir, manifest, scope, files, entries, warnings)
+    if not clang_bin:
+        warnings.append("clang not found in PATH; static reachability fell back to heuristic")
+    return _analyze_heuristic(target_dir, manifest, scope, files, entries, warnings)
 
 
 def _entries(scope):
