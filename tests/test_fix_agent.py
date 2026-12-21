@@ -691,7 +691,7 @@ def test_non_fixable_verdict_stops_immediately(monkeypatch, tmp_path):
     assert any("out of scope" in r for r in result["reasons"])
 
 
-def test_verifier_exception_becomes_error_verdict_and_is_fed_back(monkeypatch, tmp_path):
+def test_verifier_exception_becomes_error_verdict_and_stops(monkeypatch, tmp_path):
     td, artifact, work = _setup(monkeypatch, tmp_path)
     fake = FakeVerifier(fix_verdicts=[_fix_verdict("verified", "L5")],
                         fix_exc_first=True)
@@ -699,15 +699,35 @@ def test_verifier_exception_becomes_error_verdict_and_is_fed_back(monkeypatch, t
     result = fa.run_fix_agent(
         "fixdemo", str(artifact), cmd, str(work),
         max_iterations=2, verifier=fake, quiet=True)
-    assert result["status"] == "accepted" and result["iterations"] == 2
-    prompts = _read_prompts(log)
-    assert "verifier exception" in prompts[1]
-    assert "boom from verifier" in prompts[1]
+    assert result["status"] == "rejected" and result["accepted"] is False
+    assert result["stop_reason"] == "non_fixable_verdict"
+    assert result["iterations"] == 1
+    assert len(_read_prompts(log)) == 1
     iters = _iteration_entries(_read_transcript(work))
     assert iters[0]["verdict"]["status"] == "error"
     assert iters[0]["verdict"]["verification_level"] == "L0"
     assert any("boom from verifier" in r for r in iters[0]["verdict"]["reasons"])
     assert iters[0]["accepted"] is False
+
+
+def test_target_mutation_rejects_acceptance(monkeypatch, tmp_path):
+    td, artifact, work = _setup(monkeypatch, tmp_path)
+    fake = FakeVerifier(fix_verdicts=[_fix_verdict("verified", "L5")])
+    script = tmp_path / "mutating_llm.py"
+    script.write_text(
+        "import pathlib, sys\n"
+        "sys.stdin.read()\n"
+        "pathlib.Path(%r).open('a', encoding='utf-8').write('// mutated\\n')\n"
+        "sys.stdout.write(%r)\n" % (str(td / "fuzz_target.c"), VALID_PATCH),
+        encoding="utf-8")
+    cmd = '"%s" "%s"' % (sys.executable, script)
+    result = fa.run_fix_agent(
+        "fixdemo", str(artifact), cmd, str(work),
+        max_iterations=1, verifier=fake, quiet=True)
+    assert result["status"] == "rejected" and result["accepted"] is False
+    assert result["stop_reason"] == "target_mutated"
+    assert result["target_unchanged"] is False
+    assert result["target_changed_files"]
 
 
 # ---------------------------------------------------------------------------

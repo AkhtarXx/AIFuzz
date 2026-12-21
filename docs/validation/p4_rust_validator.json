@@ -1,8 +1,8 @@
 {
   "schema_version": 2,
   "aifuzz_version": "0.2.0",
-  "run_id": "20261221T113155Z-fd480858",
-  "generated": "2026-12-21T11:31:55.093677+00:00",
+  "run_id": "20261221T125723Z-c74f992b",
+  "generated": "2026-12-21T12:57:23.044218+00:00",
   "host": {
     "platform": "Linux-6.6.159+-x86_64-with-glibc2.39",
     "machine": "x86_64"
@@ -93,7 +93,7 @@
           "gates": {
             "build": {
               "ok": true,
-              "seconds": 17.3
+              "seconds": 20.0
             },
             "smoke": {
               "ok": true,
@@ -103,7 +103,7 @@
               "early_crash": true
             },
             "speed": {
-              "exec_per_sec": 626,
+              "exec_per_sec": 601,
               "ok": true,
               "issue": "asan-crash",
               "early_crash": true
@@ -124,7 +124,7 @@
               "replay_truncated": false,
               "crashes": [
                 {
-                  "artifact": "/root/.aifuzz/work/targets/rust_demo/artifacts-libfuzzer-address/crash-2deb1bb4344e17f4b9f2c1063fc8a02b2fe6dc86",
+                  "artifact": "/root/.aifuzz/work/targets/rust_demo/artifacts-libfuzzer-address/crash-baa6ea23c94b7b92d5aa2371b4435b9f1ec4ad36",
                   "class": "asan-heap-buffer-overflow",
                   "top_frames": [
                     "write_volatile<u8> /rustc/47a8f579a69d8698076118bb70e11452ce91d6b3/library/core/src/ptr/mod.rs:2304:9",
@@ -133,13 +133,13 @@
                     "rust_fuzzer_test_input /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/libfuzzer-sys-0.4.13/src/lib.rs:276:60",
                     "{closure#0} /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/libfuzzer-sys-0.4.13/src/lib.rs:62:9"
                   ],
-                  "stack_hash": "cf0174db4801399e",
+                  "stack_hash": "aefe83c933fcf3ff",
                   "deterministic": true,
-                  "sha256": "0e30c5cd9887fe2123022c51714abd11de3cd6c0b2d48f14fc7baa68c84c36b4",
-                  "size": 4
+                  "sha256": "338d6697898a4b935b26f0c77f39182da8dd9aae4e236227753517794af5efaf",
+                  "size": 6
                 }
               ],
-              "repro_cmd": "/root/.aifuzz/work/targets/rust_demo/build-libfuzzer-address/fuzz/target/x86_64-unknown-linux-gnu/release/rust_demo /root/.aifuzz/work/targets/rust_demo/artifacts-libfuzzer-address/crash-2deb1bb4344e17f4b9f2c1063fc8a02b2fe6dc86",
+              "repro_cmd": "/root/.aifuzz/work/targets/rust_demo/build-libfuzzer-address/fuzz/target/x86_64-unknown-linux-gnu/release/rust_demo /root/.aifuzz/work/targets/rust_demo/artifacts-libfuzzer-address/crash-baa6ea23c94b7b92d5aa2371b4435b9f1ec4ad36",
               "crash_class": "asan-heap-buffer-overflow"
             }
           },

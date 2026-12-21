@@ -206,6 +206,7 @@ def _find_crash_artifact(target_report):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(
+        prog="aifuzz agent",
         description="AIFuzz Harness Agent: LLM proposes a harness, the validator judges it, failures are fed back for repair",
         epilog="llm-command contract: reads the prompt on stdin, writes the complete C source on stdout. "
                "Examples: 'ollama run qwen2.5-coder', 'python3 my_api_script.py', 'cat fixtures/good_harness.c'")

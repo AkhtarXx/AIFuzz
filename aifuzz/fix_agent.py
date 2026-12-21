@@ -19,6 +19,7 @@ import json
 import re
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -31,10 +32,12 @@ from .common import (dump_json, find_target_dir, now_iso, sha256_file,
 
 RESULT_SCHEMA = "aifuzz.fix_result.v1"
 DEFAULT_ACCEPTED_LEVELS = ("L5", "L6")
-NON_FIXABLE_VERDICT_STATUSES = {"out_of_scope", "duplicate"}
+NON_FIXABLE_VERDICT_STATUSES = {"out_of_scope", "duplicate", "error"}
 DEFAULT_LLM_TIMEOUT = 600
 MAX_PATCH_TEXT_IN_TRANSCRIPT = 20000
 MAX_LLM_RESPONSE_IN_TRANSCRIPT = 20000
+MAX_LLM_OUTPUT_BYTES = 2 * 1024 * 1024
+MAX_PATCH_BYTES = 1 << 20
 
 PATCH_RULES = """PATCH RULES:
 - Output ONLY a unified diff that fixes the verified crash at its root cause. You may wrap it in one ```diff fenced block or emit the raw diff starting with `--- a/<path>`.
@@ -151,18 +154,46 @@ def extract_diff(text):
 # LLM invocation (stdin -> stdout, shell command)
 # ---------------------------------------------------------------------------
 def run_llm_fix(command, prompt, timeout=DEFAULT_LLM_TIMEOUT):
-    """Run the LLM shell command with prompt on stdin. Returns (stdout, error)."""
+    """Run the LLM shell command with prompt on stdin. Returns (stdout, error).
+
+    Output is redirected to temporary files and read with a hard byte cap so a
+    runaway/malicious command cannot exhaust memory or fill the transcript.
+    """
+    out_path = err_path = None
     try:
-        r = subprocess.run(command, shell=True, input=prompt, capture_output=True,
-                           text=True, timeout=timeout)
-    except subprocess.TimeoutExpired:
-        return None, "llm-command timed out after %ss" % timeout
+        with tempfile.NamedTemporaryFile(delete=False, mode="w+", encoding="utf-8",
+                                         errors="replace") as out_f, \
+                tempfile.NamedTemporaryFile(delete=False, mode="w+", encoding="utf-8",
+                                            errors="replace") as err_f:
+            out_path, err_path = out_f.name, err_f.name
+            proc = subprocess.Popen(
+                command, shell=True, stdin=subprocess.PIPE, stdout=out_f,
+                stderr=err_f, text=True, encoding="utf-8", errors="replace")
+            try:
+                proc.communicate(input=prompt, timeout=timeout)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.communicate()
+                return None, "llm-command timed out after %ss" % timeout
+        with open(out_path, "r", encoding="utf-8", errors="replace") as fh:
+            out = fh.read(MAX_LLM_OUTPUT_BYTES + 1)
+        if len(out.encode("utf-8", "replace")) > MAX_LLM_OUTPUT_BYTES:
+            return None, "llm-command output exceeded %d bytes" % MAX_LLM_OUTPUT_BYTES
+        with open(err_path, "r", encoding="utf-8", errors="replace") as fh:
+            err = fh.read(4096)
+        if proc.returncode != 0:
+            return None, ("llm-command failed (rc=%d): %s"
+                          % (proc.returncode, err[-500:]))
+        return out, None
     except OSError as e:
         return None, "llm-command failed to start: %s" % e
-    if r.returncode != 0:
-        stderr = (r.stderr or "")[-500:]
-        return None, "llm-command failed (rc=%d): %s" % (r.returncode, stderr)
-    return (r.stdout or ""), None
+    finally:
+        for p in (out_path, err_path):
+            if p:
+                try:
+                    Path(p).unlink()
+                except OSError:
+                    pass
 
 
 # ---------------------------------------------------------------------------
@@ -575,9 +606,17 @@ class FixAgent:
         result["target_unchanged"] = (before_hashes == after_hashes)
         if before_hashes != after_hashes:
             changed = sorted(set(before_hashes) | set(after_hashes))
-            result["target_changed_files"] = [
-                f for f in changed if before_hashes.get(f) != after_hashes.get(f)
-            ]
+            changed = [f for f in changed if before_hashes.get(f) != after_hashes.get(f)]
+            result["target_changed_files"] = changed
+            if result.get("accepted") or result.get("status") == "accepted":
+                msg = ("target tree changed during fix-agent run: %s"
+                       % ", ".join(changed[:8]))
+                result.update(
+                    status="rejected", accepted=False,
+                    stop_reason="target_mutated", error=msg,
+                    last_error=msg,
+                    reasons=list(result.get("reasons") or []) + [msg],
+                )
         result["elapsed_seconds"] = round(time.time() - started, 3)
         result["transcript"] = str(self.transcript_path)
         result["result_path"] = str(self.result_path)
@@ -896,8 +935,20 @@ class FixAgent:
                 self._append_transcript(entry)
                 continue
 
+            patch_bytes = patch.encode("utf-8")
+            if len(patch_bytes) > MAX_PATCH_BYTES:
+                err = "LLM patch exceeded %d bytes" % MAX_PATCH_BYTES
+                last_error = err
+                previous_error = err
+                entry.update({
+                    "patch_path": None, "patch_sha256": None, "patch_text": None,
+                    "error": err, "verdict": None, "accepted": False,
+                    "elapsed_seconds": round(time.time() - iter_started, 3),
+                })
+                self._append_transcript(entry)
+                continue
             patch_path = work / ("iter-%d.patch" % iteration)
-            patch_path.write_bytes(patch.encode("utf-8"))
+            patch_path.write_bytes(patch_bytes)
             patch_sha = sha256_file(patch_path)
             last_patch_path = patch_path
             last_patch_sha = patch_sha
@@ -1021,6 +1072,7 @@ def run_fix_agent(target, artifact=None, llm_command=None, workdir=None,
 # ---------------------------------------------------------------------------
 def main(argv=None):
     ap = argparse.ArgumentParser(
+        prog="aifuzz fix-agent",
         description=("AIFuzz Fix Agent: LLM proposes a unified-diff fix for a verified "
                      "crash; independent verification gates each attempt and rejection "
                      "reasons are fed back for iterative repair"),
@@ -1028,7 +1080,8 @@ def main(argv=None):
                 "(raw or in a fenced code block) on stdout. Examples: "
                 "'ollama run qwen2.5-coder', 'python3 my_api_script.py', 'cat fix.patch'"))
     ap.add_argument("--target", required=True, help="target name")
-    ap.add_argument("--artifact", required=True, help="verified crash artifact path")
+    ap.add_argument("--artifact", default=None,
+                    help="verified crash artifact path (optional when --claim includes artifact)")
     ap.add_argument("--llm-command", required=True)
     ap.add_argument("--workdir", default=None,
                     help="work directory for patches/transcript/result (must not be inside the target)")
@@ -1053,6 +1106,9 @@ def main(argv=None):
         except Exception as e:  # noqa: BLE001
             print("error: cannot read claim JSON %s: %s" % (opts.claim, e), file=sys.stderr)
             return 2
+    if not opts.artifact and not (isinstance(claim, dict) and claim.get("artifact")):
+        print("error: --artifact is required unless --claim provides artifact", file=sys.stderr)
+        return 2
     accepted_levels = ("L6",) if opts.require_level == "L6" else ("L5", "L6")
     sanitizer = None if opts.sanitizer == "auto" else opts.sanitizer
     workdir = opts.workdir or str(Path.home() / ".aifuzz" / "fix-agent"

@@ -183,7 +183,9 @@ class CorpusStore:
         dest = self._blob_path(digest)
         try:
             if dest.is_file() and dest.stat().st_size == len(data):
-                return
+                # Verify stored bytes match the content address; repair corruption.
+                if hashlib.sha256(dest.read_bytes()).hexdigest() == digest:
+                    return
         except OSError:
             pass
         _atomic_write_bytes(dest, data)

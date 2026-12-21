@@ -312,7 +312,10 @@ def _run_fix_flow(tmp_path, monkeypatch, verify_cfg, *, functional_script=None,
                   patch_content=None):
     target_dir = tmp_path / "target-t"
     target_dir.mkdir(parents=True, exist_ok=True)
-    (target_dir / "fuzz_target.c").write_text("int x;\n", encoding="utf-8")
+    (target_dir / "fuzz_target.c").write_text(
+        "int x;\n"
+        "int LLVMFuzzerTestOneInput(const unsigned char *d, unsigned long s) { return 0; }\n",
+        encoding="utf-8")
     (target_dir / "scope.yaml").write_text(
         "schema: aifuzz.scope.v1\n"
         "target: t\n"

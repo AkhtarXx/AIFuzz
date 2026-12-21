@@ -1,9 +1,9 @@
---- a/fuzz_target.c
-+++ b/fuzz_target.c
+--- a/parser.c
++++ b/parser.c
 @@ -8,5 +8,5 @@
      if (!p) return 0;
      /* Planted heap-buffer-overflow: 16 bytes past an 8-byte allocation. */
 -    *(volatile char *)(p + 16) = 1;
 +    *(volatile char *)(p + 4) = 1;
      free(p);
-   }
+     return 1;

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import contextlib
 import hashlib
+import http.client
 import io
 import json
 import sys
@@ -48,11 +49,15 @@ class HttpClient:
             hdrs["Content-Type"] = content_type
         req = urllib.request.Request(self.base_url + path, data=data,
                                      method=method, headers=hdrs)
-        try:
-            with self._opener.open(req, timeout=10) as resp:
-                return resp.status, resp.read(), resp.headers
-        except urllib.error.HTTPError as exc:
-            return exc.code, exc.read(), exc.headers
+        for attempt in range(2):
+            try:
+                with self._opener.open(req, timeout=10) as resp:
+                    return resp.status, resp.read(), resp.headers
+            except urllib.error.HTTPError as exc:
+                return exc.code, exc.read(), exc.headers
+            except (ConnectionAbortedError, ConnectionResetError, http.client.RemoteDisconnected):
+                if attempt:
+                    raise
 
 
 def get_json(client, path, token=_UNSET):

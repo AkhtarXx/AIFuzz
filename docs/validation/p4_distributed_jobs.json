@@ -1,0 +1,42 @@
+[
+  {
+    "job_id": "job-770c4e06309c48f9bd5651c1be05e531",
+    "target": "kv_config",
+    "state": "done",
+    "attempts": 1,
+    "error": null,
+    "stats": {
+      "unique_bugs": 1,
+      "crash_count": 20,
+      "corpus_final": 120,
+      "corpus_minimized": 119,
+      "coverage_pct_final": 23.5,
+      "functions_reached_final": 4,
+      "elapsed_sec": 40.0,
+      "worker_uploaded_files": 175,
+      "exit_code": 0
+    },
+    "artifact_digest_count": 55,
+    "corpus_digest_count": 120
+  },
+  {
+    "job_id": "job-28b80050cae84bf9b579e37ba8492484",
+    "target": "chunked_format",
+    "state": "done",
+    "attempts": 1,
+    "error": null,
+    "stats": {
+      "unique_bugs": 1,
+      "crash_count": 20,
+      "corpus_final": 53,
+      "corpus_minimized": 52,
+      "coverage_pct_final": 63.2,
+      "functions_reached_final": 12,
+      "elapsed_sec": 40.0,
+      "worker_uploaded_files": 145,
+      "exit_code": 0
+    },
+    "artifact_digest_count": 92,
+    "corpus_digest_count": 53
+  }
+]

@@ -26,17 +26,17 @@ instrumented libpng16 build; the script now also keeps the pristine libpng sourc
 `~/.aifuzz/src/libpng16` and exports `AIFUZZ_LIBPNG16_SRC` for static reachability, and
 installs `patch` for fix-differential verification).
 
-## 1. Test suite — 357 passed (Pass 4 final code)
+## 1. Test suite — 372 passed (Pass 4 final code + review remediation)
 
 Command: `cd /content/aifuzz && python3 -m pytest tests -q`
 
-Result: **357 passed in 62.67 s** on the Colab T4 worker with Rust nightly +
+Result: **372 passed in 71.48 s** on the Colab T4 final session with Rust nightly +
 cargo-fuzz installed (**0 skipped**). Pass 3 post-remediation had 183 passed; Pass 4
-adds 174 unit/integration tests for distributed fabric, adaptive scheduler,
-benchmark, L6 verification, Rust adapter, fix-agent, and integration wiring. Local
-Windows: **346 passed, 16 skipped** (clang/Atheris/Rust integration tests skip by
-design). Integration tests build real targets with clang/ASan/Atheris/Rust and
-exercise:
+adds unit/integration tests for distributed fabric, adaptive scheduler, benchmark,
+L6 verification, Rust adapter, fix-agent, integration wiring and adversarial-review
+regressions. Local Windows: **356 passed, 16 skipped** (clang/Atheris/Rust integration
+tests skip by design). Integration tests build real targets with clang/ASan/Atheris/Rust
+and exercise:
 
 * planted `kv_config` crash hunting + positive/tampered claim verification (class/hash/
   SHA mismatch, non-crashing artifact, duplicate registry, out-of-scope frames);
@@ -69,7 +69,7 @@ exercise:
   manifest rejection.
 
 Pass 1 had 94 passed; Pass 2 had 111; Pass 3 pre-remediation had 161; post-remediation
-had 183; Pass 4 has **357 passed** (all unit + integration tests, including every
+had 183; Pass 4 has **372 passed** (all unit + integration tests, including every
 previously skipped clang/Atheris/Rust test on the Colab toolchain).
 
 ## 2. End-to-end verification self-test — 20/20 (Pass 4)
@@ -80,7 +80,7 @@ Command: `python3 scripts/e2e_verify.py --json /content/p4_e2e.json`
 |---|---|---|
 | positive_planted_crash | PASS | `status=verified level=L4 class=asan-heap-buffer-overflow` |
 | positive_has_provenance | PASS | binary + artifact SHA-256 present |
-| positive_minimized | PASS | delta-debugged **34 -> 10 bytes** |
+| positive_minimized | PASS | delta-debugged **18 -> 10 bytes** |
 | positive_cross_engine | PASS | AFL++ build 3/3 reproduced, same class |
 | reject_wrong_class | PASS | rejected: claimed class != observed |
 | reject_wrong_stack_hash | PASS | rejected: claimed hash != observed |
@@ -94,7 +94,7 @@ Command: `python3 scripts/e2e_verify.py --json /content/p4_e2e.json`
 | **positive_fix_differential** | PASS | `status=verified level=L5` - patch applies, patched build clean 3/3 + seed corpus clean |
 | **reject_bad_fix_patch** | PASS | rejected: patched build still crashes (3/3) |
 | **reject_out_of_scope_fix_patch** | PASS | rejected: patch modifies out-of-scope/forbidden file README.md |
-| **positive_fix_remediated_l6** | PASS | `status=verified level=L6 functional=True variants=True` - L6 demo patch + functional test + 4 variant PoCs clean |
+| **positive_fix_remediated_l6** | PASS | `status=verified level=L6 functional=True variants=True valid=4` - parser.c patch + functional test + 4 variant PoCs clean (3/3 fixed) |
 | positive_coverage_claim | PASS | verified +1 newly reached in-scope function (1 -> 2, 100%) |
 | reject_fabricated_coverage | PASS | rejected: claimed delta 5 != measured 1 |
 | reject_no_coverage_gain | PASS | rejected: delta 0 |
@@ -108,7 +108,7 @@ Result: exit 0, **PASS 20 FAIL 0 SKIP 0** across 8 targets; every coverage targe
 |---|---|---|---|
 | chunked_format | libfuzzer, aflplusplus, honggfuzz / address (3) | 63.2% (12/19) | planted stack-buffer-overflow found by all 3; gate ok |
 | kv_config | libfuzzer, aflplusplus, honggfuzz / address (3) | 23.5% (4/17) | planted heap-buffer-overflow found by all 3; gate ok |
-| **l6_demo** | libfuzzer / address (1) | 63.2%-class planted heap-buffer-overflow | new L6 remediation demo (functional test + variant PoCs); crash found; lint clean; gate ok |
+| **l6_demo** | libfuzzer / address (1) | 100.0% (2/2); `target_functions: parse_packet` reached | parser.c target bug + fuzz_target.c harness; semantic audit available; L6 remediation demo (functional test + variant PoCs); crash found; lint clean; gate ok |
 | python_semantic | libfuzzer / python (1) | coverage skipped (Atheris) | semantic-oracle AssertionError -> `python-exception` crash found; lint clean; gate ok |
 | semantic_oracle | libfuzzer / address (1) | 50.0% (9/18) | round-trip oracle failure -> `asan-SEGV` crash found; gate ok |
 | semver | libfuzzer, aflplusplus, honggfuzz / address+undefined (6) | 18.8% (3/16) | clean; gate ok |
@@ -283,7 +283,8 @@ python3 -m aifuzz orchestrate --plan specs/final_campaigns.yaml --workdir /tmp/c
 Raw evidence in `docs/validation/`: Pass 4 files `p4_validator_report.json`,
 `p4_e2e_report.json`, `p4_adaptive_campaign.json`, `p4_benchmark.json`/`.md`,
 `p4_fix_agent_result.json`/transcript/patch, `p4_rust_validator.json`,
-`p4_distributed_summary.json`/worker log/enqueue; Pass 3 files
+`p4_rust_verify_result.json`, `p4_pytest_colab.log`, `p4_distributed_summary.json`/
+jobs/worker log/enqueue/metrics.prom; Pass 3 files
 `validator_report.json`, `validator_report.sarif`, `e2e_report.json`,
 `scope_libpng.json`, `triage_kv.md`/`triage_kv.json`/`triage_kv.sarif`,
 `reg_clean.json`/`reg_clean.sarif`/`reg_bad.json`, `agent-libpng/` (agent result,
@@ -330,29 +331,36 @@ Five parallel worktree agents implemented isolated modules on branches from
 
 | Branch | Module(s) | Verification |
 |---|---|---|
-| `p4-distributed` | `corpus_store.py`, `distributed.py` (HTTP/SQLite coordinator, leased jobs, worker, metrics) | 14 unit tests; Colab coordinator+worker run: 2/2 jobs done, 0 failed, 177 corpus blobs (10,981 B), 161 crash artifacts (11,663 B), 1 unique bug per target, coverage 63.2% (chunked_format) / 23.5% (kv_config); `aifuzz jobs --status` JSON + Prometheus metrics endpoint |
-| `p4-scheduler` | `scheduler.py`, `benchmark.py`, `campaign.py --scheduler adaptive` | 57 unit tests; Colab adaptive campaign (kv_config, 1 min, slice 15 s): 3 slices, libFuzzer 40.09 s / 66.8% (mean reward 0.4959) vs AFL++ 19.91 s / 33.2% (mean reward 0.4812), 1 unique asan-heap-buffer-overflow; benchmark self-test: **score 88.67, precision 1.0, recall 1.0, 2/2 targets, 0 FP/FN**, avg time-to-first-crash 3.53 s, 100.4 s wall |
-| `p4-verify-l6` | `verify.py` L6 fix_remediated + `validator.py` `verify:` schema + verification schema | 45 unit tests (local); Colab e2e `positive_fix_remediated_l6` PASS: functional test rc 0, 4 variant PoCs crash vulnerable build with same class/stack hash and clean 3/3 on patched build |
-| `p4-rust` | `rust_adapter.py`, `examples/rust/rust_demo`, `scripts/setup_rust.sh` | 66 unit tests; Colab T4 worker with Rust 1.103 nightly + cargo-fuzz 0.13.2: validator `rust_demo` **PASS** (build 17.3 s, ASan heap-buffer-overflow found in 0.2 s, lint clean, coverage skipped) |
-| `p4-fix-agent` | `fix_agent.py` (AI patch loop + verifier gate) | 20 unit tests; Colab end-to-end with scripted LLM command: accepted on iteration 1, `L6 fix_remediated`, patch sha256 `b1659813...`, transcript + result JSON written |
+| `p4-distributed` | `corpus_store.py`, `distributed.py` (HTTP/SQLite coordinator, leased jobs, worker, metrics) | 14 unit tests + review regressions; Colab coordinator+worker run: 2/2 jobs done, 0 failed, 173 corpus blobs (8,929 B), 147 crash artifacts (10,457 B), 1 unique bug per target (kv_config coverage 23.5%, chunked_format 63.2%), 40 s each; `jobs --status`/`--metrics`/`--prometheus` verified |
+| `p4-scheduler` | `scheduler.py`, `benchmark.py`, `campaign.py --scheduler adaptive` | 57 unit tests + review regressions; Colab adaptive campaign (kv_config, 1 min, slice 15 s): 4 slices, libFuzzer 30.37 s / 50.6% (mean reward 0.4254) vs AFL++ 29.63 s / 49.4% (mean reward 0.4218), 0 slice errors, 11 synced inputs, 1 unique asan-heap-buffer-overflow; benchmark self-test: **score 88.67, precision 1.0, recall 1.0, 2/2 targets, 0 FP/FN**, avg time-to-first-crash 1.536 s, 100.5 s wall, schema `aifuzz.benchmark.v1` |
+| `p4-verify-l6` | `verify.py` L6 fix_remediated + `validator.py` `verify:` schema + verification schema | 45+ unit tests; Colab e2e `positive_fix_remediated_l6` PASS: parser.c fix, functional test rc 0, 4 variant PoCs crash vulnerable build with same class/stack hash and clean 3/3 on patched build; patched lint/semantic gates active |
+| `p4-rust` | `rust_adapter.py`, `examples/rust/rust_demo`, `scripts/setup_rust.sh` | 66 unit tests; Colab T4 with Rust 1.103 nightly + cargo-fuzz 0.13.2: validator `rust_demo` **PASS** (build 20.0 s, ASan heap-buffer-overflow found in 0.2 s, lint clean, coverage skipped); verify claim **verified L2** with scope `in_scope` (root `process_input`, `/rustc/` and cargo-registry frames skipped; AFL++ cross-check skipped) |
+| `p4-fix-agent` | `fix_agent.py` (AI patch loop + verifier gate) | 20 unit tests + review regressions; Colab end-to-end with committed scripted LLM fixture: accepted on iteration 1, `L6 fix_remediated`, patch sha256 `0c130f02...`, functional tests + 4 variant PoCs passed, transcript + result JSON written |
 
-Two simultaneous Colab sessions were used: `aifuzz-p4-worker` (T4 high-RAM: full
-pytest **357 passed**, Rust validator) and `aifuzz-p4-main` (CPU high-RAM: validator
-**20/20**, e2e **20/20**, benchmark, adaptive campaign, distributed cluster, fix-agent).
-Raw evidence: `docs/validation/p4_*`.
+Two simultaneous Colab sessions were used for the final post-review revalidation:
+`aifuzz-p4-final` (T4 high-RAM: full pytest **372 passed**, benchmark, Rust validator +
+L2 verify) and `aifuzz-p4-aux` (CPU high-RAM: validator **20/20**, e2e **20/20**,
+adaptive campaign, distributed coordinator+worker, fix-agent L6). The earlier Pass 4
+run used `aifuzz-p4-worker` + `aifuzz-p4-main`; all evidence under `docs/validation/p4_*`
+was refreshed by the final run. Two fresh-context adversarial reviews of the first
+Pass 4 commit found 3 High/8 Medium/5 Low (security) plus integration gaps; all were
+remediated with regression tests and documented in `docs/reviews/pass4_expert_reviews.md`.
 
 ## 12. Honest remaining gaps (after Pass 3 + remediation + Pass 4)
 
 * **Languages**: C/C++ (clang/AFL++/honggfuzz), Python/Atheris, and Rust/cargo-fuzz
   are implemented and validated; Java (Jazzer), Go and other adapters are not. Rust
-  coverage measurement and AFL++ cross-check are skipped (L2+ verification).
+  coverage measurement and AFL++ cross-check are skipped (maximum verified level L2;
+  Rust scope frames skip std/core/alloc/cargo-registry and map copied source paths).
 * **Binary-only / Windows lane**: WinAFL/Jackalope PE targets and AFL++ QEMU/Frida
   binary-only mode are not implemented/tested here (Linux/Colab environment).
 * **Distributed fabric**: HTTP/SQLite coordinator + worker pool + content-addressed
-  store are implemented and validated on one host (coordinator + worker in the same
+  store are implemented and validated on one host (coordinator + one worker in the same
   Colab session); cross-host deployment requires a reachable coordinator/TLS reverse
   proxy, and there is no RBAC/multi-tenant auth or remote build farm yet. Shared token
-  auth is not persisted across coordinator restarts unless the token is passed again.
+  auth is not persisted across coordinator restarts unless the token is passed again;
+  workers need the same checkout/targets/toolchain. `worker --once` leases one job and
+  exits; `jobs --metrics --prometheus` exposes metrics.
 * **Adaptive scheduler / benchmark**: UCB1 and the self-test benchmark are validated on
   short planted-bug suites; hyperparameters and scoring weights are not calibrated on
   large labelled corpora or real-world CVE suites yet.

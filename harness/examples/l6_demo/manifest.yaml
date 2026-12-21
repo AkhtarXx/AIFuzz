@@ -1,13 +1,15 @@
 name: l6_demo
-description: L6 remediation-verification demo target with a planted heap overflow triggered by BOOM and functional/variant-PoC fix checks
+description: L6 remediation-verification demo target with a parser library bug triggered by BOOM and functional/variant-PoC fix checks
 language: c
-sources: [fuzz_target.c]
+sources: [fuzz_target.c, parser.c]
 fuzz:
   max_len: 64
   timeout_sec: 5
   dict: dictionary.txt
   seeds: seeds
   expected_crash: true
+  target_functions: [parse_packet]
+  require_checked_returns: [parse_packet]
 verify:
   functional_tests: functional_test.py
   variant_pocs: true

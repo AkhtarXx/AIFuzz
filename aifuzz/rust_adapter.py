@@ -123,6 +123,8 @@ def _valid_cargo_dep_spec(spec):
     s = spec.strip()
     if _CARGO_CRATE_RE.match(s):
         return True
+    if re.search(r"\b(?:path|git|registry|branch|tag|rev)\s*=", s):
+        return False
     return bool(_CARGO_DEP_RE.match(s))
 
 
@@ -415,6 +417,18 @@ def _parse_use_aliases(code):
     return aliases
 
 
+def _parse_use_wildcards(code):
+    """Return module prefixes imported with ``use path::*;``."""
+    prefixes = []
+    for m in re.finditer(
+            r"\buse\s+((?:::)?[A-Za-z_][A-Za-z0-9_]*(?:\s*::\s*[A-Za-z_][A-Za-z0-9_]*)*)"
+            r"\s*::\s*\*\s*;", code, re.S):
+        prefix = re.sub(r"\s+", "", m.group(1)).lstrip(":")
+        if prefix and prefix not in prefixes:
+            prefixes.append(prefix)
+    return prefixes
+
+
 def _blank_use_statements(code):
     out = list(code)
     for m in re.finditer(r"\buse\s+[^;]+;", code, re.S):
@@ -508,6 +522,55 @@ def _bare_import_rules(aliases):
                            "std::env::set_var", "std::env::remove_var"):
             rules.append(("warn", re.compile(r"\b%s\b" % esc),
                           "getenv() can break determinism"))
+        elif canonical == "std::process":
+            rules.append(("error",
+                          re.compile(r"\b%s\s*::\s*(?:exit|abort)\s*\(" % esc),
+                          "process::exit()/abort() breaks the fuzz loop"))
+            rules.append(("error", re.compile(r"\b%s\s*::\s*Command\b" % esc),
+                          "std::process::Command is forbidden in targets"))
+        elif canonical == "std::time":
+            rules.append(("error",
+                          re.compile(r"\b%s\s*::\s*(?:Instant|SystemTime)\b" % esc),
+                          "std::time::Instant/SystemTime breaks determinism"))
+        elif canonical == "std::fs":
+            rules.append(("warn", re.compile(r"\b%s\s*::" % esc),
+                          "file I/O slows fuzzing"))
+        elif canonical == "std::net":
+            rules.append(("error", re.compile(r"\b%s\s*::" % esc),
+                          "network I/O is forbidden in targets"))
+        elif canonical == "std::env":
+            rules.append(("warn",
+                          re.compile(r"\b%s\s*::\s*(?:var|vars|var_os|set_var|remove_var)\b" % esc),
+                          "getenv() can break determinism"))
+        elif canonical == "rand":
+            rules.append(("error",
+                          re.compile(r"\b%s\s*::\s*(?:thread_rng|random)\b" % esc),
+                          "thread_rng()/rand::random breaks determinism"))
+    return rules
+
+
+def _wildcard_rules(prefixes):
+    """Rules for wildcard-imported items (best-effort, fail-closed lexical)."""
+    rules = []
+    for prefix in prefixes:
+        if prefix == "std::process":
+            rules.append(("error", re.compile(r"(?<![\w:])(?:exit|abort)\s*\("),
+                          "process::exit()/abort() breaks the fuzz loop"))
+            rules.append(("error", re.compile(r"(?<![\w:])Command\b"),
+                          "std::process::Command is forbidden in targets"))
+        elif prefix == "std::time":
+            rules.append(("error",
+                          re.compile(r"(?<![\w:])(?:Instant|SystemTime)\b"),
+                          "std::time::Instant/SystemTime breaks determinism"))
+        elif prefix == "std::net":
+            rules.append(("error", re.compile(r"(?<![\w:])net\s*::|\bTcpStream\b|\bUdpSocket\b"),
+                          "network I/O is forbidden in targets"))
+        elif prefix == "std::fs":
+            rules.append(("warn", re.compile(r"(?<![\w:])(?:File|read_to_string|write)\b"),
+                          "file I/O slows fuzzing"))
+        elif prefix == "rand":
+            rules.append(("error", re.compile(r"(?<![\w:])(?:thread_rng|random)\s*\("),
+                          "thread_rng()/rand::random breaks determinism"))
     return rules
 
 
@@ -547,8 +610,10 @@ def lint_rust_target(target_dir, manifest):
         if _FUZZ_TARGET_MACRO_RE.search(stripped) or _LLVMFUZZER_ENTRY_RE.search(stripped):
             entry_seen = True
         aliases = _parse_use_aliases(stripped)
+        wildcards = _parse_use_wildcards(stripped)
         body = _blank_use_statements(stripped)
-        rules = list(_RUST_QUALIFIED_RULES) + _bare_import_rules(aliases)
+        rules = (list(_RUST_QUALIFIED_RULES) + _bare_import_rules(aliases)
+                 + _wildcard_rules(wildcards))
         file_findings = []
         seen = set()
         for sev, rx, msg in rules:
@@ -920,28 +985,21 @@ def build_rust_target(target_dir, manifest, engine, sanitizer, build_dir,
 
 
 def validator_integration_notes():
-    """Wiring checklist for main (this module does not edit shared files)."""
+    """Summary of how the Rust adapter is wired into the AIFuzz pipeline."""
     return [
-        "validator.LANGUAGES: add 'rust'; validator.BUILD_KEYS: add 'cargo_deps'; "
-        "load_manifest: setdefault build.cargo_deps = [] for rust.",
-        "validator.validate_manifest: when language == 'rust', call "
-        "rust_adapter.validate_rust_manifest(manifest) and extend errors (skip "
-        "C/C++/python-specific checks or keep language guards).",
-        "validator.lint_target: route language == 'rust' to "
-        "rust_adapter.lint_rust_target(target_dir, manifest).",
-        "validator.build_target: route language == 'rust' to "
-        "rust_adapter.build_rust_target(target_dir, manifest, engine, sanitizer, "
-        "build_dir, engines) (returns (binary, err) like existing branches).",
-        "validator.detect_engines: optionally add engines['rust'] = "
-        "rust_adapter.detect_rust_toolchain() for reporting; build_rust_target "
-        "probes the toolchain itself if not wired.",
-        "validator.build_coverage_binary: return a clear skip for rust like python "
-        "(llvm-cov on cargo-fuzz binaries needs separate wiring); target_functions/"
-        "semantic gates are rejected by validate_rust_manifest.",
-        "verify/triage: Rust ASan reports already classify via "
-        "validator.classify_crash_output as 'asan-*' with '#N 0x... in ...' frames. "
-        "For plain Rust panics (class currently 'signal'), optionally check "
-        "rust_adapter.is_rust_panic_output(out) first to emit a 'rust-panic' class.",
+        "validator: language 'rust', build.cargo_deps, validate_rust_manifest, "
+        "lint_rust_target, build_rust_target and coverage-skip are wired; "
+        "doctor reports detect_rust_toolchain() availability.",
+        "validator.build_target routes rust/libfuzzer builds to build_rust_target "
+        "(returns (binary, err)); cargo-fuzz output is a libFuzzer binary.",
+        "validator.build_coverage_binary reports coverage skipped for rust; "
+        "target_functions/semantic gates are rejected by validate_rust_manifest.",
+        "scope.py skips Rust std/core/alloc and cargo registry frames and maps the "
+        "cargo-fuzz copied source path back to the manifest source for scope checks.",
+        "verify/triage: ASan paths work unchanged; AFL++ cross-check is skipped for "
+        "rust (maximum verified level L2 unless a non-AFL++ cross-check is added); "
+        "plain panics may be distinguished with is_rust_panic_output as rust-panic.",
         "CI/Colab: run scripts/setup_rust.sh (rustup nightly + cargo-fuzz, idempotent) "
-        "before validating examples/rust/rust_demo.",
+        "before validating examples/rust/rust_demo; set AIFUZZ_TARGETS_DIRS=examples/rust "
+        "for non-check commands.",
     ]

@@ -2,7 +2,7 @@
   "schema_version": 1,
   "campaign": {
     "target": "kv_config",
-    "run_id": "20261221T114559Z",
+    "run_id": "20261221T130011Z",
     "duration_min": 1.0,
     "elapsed_sec": 60.0,
     "engines": [
@@ -24,65 +24,65 @@
       "engines": {
         "libfuzzer": {
           "pulls": 2,
-          "total_reward": 0.9918183431345916,
-          "mean_reward": 0.49593003815310177,
-          "avg_reward": 0.4959091715672958,
-          "decayed_reward": 0.943506897586276,
-          "decayed_pulls": 1.9024999999999999,
-          "total_seconds": 40.0943745010004,
-          "last_reward": 0.49631633751084236,
+          "total_reward": 0.8510752897042513,
+          "mean_reward": 0.42542900980639947,
+          "avg_reward": 0.42553764485212564,
+          "decayed_reward": 0.7689097565988411,
+          "decayed_pulls": 1.8073749999999997,
+          "total_seconds": 30.369913816452026,
+          "last_reward": 0.42341786870346765,
           "last_meta": null,
           "meta": null
         },
         "aflplusplus": {
-          "pulls": 1,
-          "total_reward": 0.481193987309391,
-          "mean_reward": 0.481193987309391,
-          "avg_reward": 0.481193987309391,
-          "decayed_reward": 0.4571342879439214,
-          "decayed_pulls": 0.95,
-          "total_seconds": 19.905625498999598,
-          "last_reward": 0.481193987309391,
+          "pulls": 2,
+          "total_reward": 0.8435824609048023,
+          "mean_reward": 0.42183762595755486,
+          "avg_reward": 0.42179123045240113,
+          "decayed_reward": 0.802546083384248,
+          "decayed_pulls": 1.9024999999999999,
+          "total_seconds": 29.630086183547974,
+          "last_reward": 0.42269653761706694,
           "last_meta": null,
           "meta": null
         }
       },
       "allocations": {
         "libfuzzer": {
-          "seconds": 40.0943745010004,
-          "allocation_pct": 66.82395750166734,
+          "seconds": 30.369913816452026,
+          "allocation_pct": 50.616523027420044,
           "slices": 2,
-          "total_reward": 0.9918183431345916,
-          "mean_reward": 0.49593003815310177,
-          "avg_reward": 0.4959091715672958,
-          "last_reward": 0.49631633751084236
+          "total_reward": 0.8510752897042513,
+          "mean_reward": 0.42542900980639947,
+          "avg_reward": 0.42553764485212564,
+          "last_reward": 0.42341786870346765
         },
         "aflplusplus": {
-          "seconds": 19.905625498999598,
-          "allocation_pct": 33.17604249833266,
-          "slices": 1,
-          "total_reward": 0.481193987309391,
-          "mean_reward": 0.481193987309391,
-          "avg_reward": 0.481193987309391,
-          "last_reward": 0.481193987309391
+          "seconds": 29.630086183547974,
+          "allocation_pct": 49.383476972579956,
+          "slices": 2,
+          "total_reward": 0.8435824609048023,
+          "mean_reward": 0.42183762595755486,
+          "avg_reward": 0.42179123045240113,
+          "last_reward": 0.42269653761706694
         }
       },
       "rewards": {
         "libfuzzer": {
-          "total_reward": 0.9918183431345916,
-          "mean_reward": 0.49593003815310177,
-          "avg_reward": 0.4959091715672958,
-          "last_reward": 0.49631633751084236
+          "total_reward": 0.8510752897042513,
+          "mean_reward": 0.42542900980639947,
+          "avg_reward": 0.42553764485212564,
+          "last_reward": 0.42341786870346765
         },
         "aflplusplus": {
-          "total_reward": 0.481193987309391,
-          "mean_reward": 0.481193987309391,
-          "avg_reward": 0.481193987309391,
-          "last_reward": 0.481193987309391
+          "total_reward": 0.8435824609048023,
+          "mean_reward": 0.42183762595755486,
+          "avg_reward": 0.42179123045240113,
+          "last_reward": 0.42269653761706694
         }
       },
-      "total_updates": 3,
-      "total_slices": 3,
+      "total_updates": 4,
+      "total_slices": 4,
       "total_seconds": 60.0,
       "config": {
         "seed": null,
@@ -95,32 +95,33 @@
         {
           "index": 0,
           "engine": "libfuzzer",
-          "seconds": 23.59408574600002,
+          "seconds": 15.05931830406189,
           "requested_seconds": 15.0,
-          "reward": 0.49550200562374924,
+          "reward": 0.42765742100078363,
           "coverage_gain": 0.0,
-          "crashes": 52,
-          "crash_files": 52,
-          "execs": 1867880,
+          "crashes": 1,
+          "crash_files": 36,
+          "execs": 1049806,
           "non_reproducible": 0,
+          "synced_from_other_engines": 0,
           "meta": null,
           "coverage": {
             "reached": 4.0,
             "pct": 23.5
-          },
-          "error": "engine exited with code 1"
+          }
         },
         {
           "index": 1,
           "engine": "aflplusplus",
-          "seconds": 19.905625498999598,
+          "seconds": 15.106333017349243,
           "requested_seconds": 15.0,
-          "reward": 0.481193987309391,
+          "reward": 0.42088592328773533,
           "coverage_gain": 0.0,
-          "crashes": 14,
+          "crashes": 1,
           "crash_files": 14,
-          "execs": 259041,
+          "execs": 244820,
           "non_reproducible": 0,
+          "synced_from_other_engines": 8,
           "meta": null,
           "coverage": {
             "reached": 4.0,
@@ -130,48 +131,72 @@
         {
           "index": 2,
           "engine": "libfuzzer",
-          "seconds": 16.500288755000383,
+          "seconds": 15.310595512390137,
           "requested_seconds": 15.0,
-          "reward": 0.49631633751084236,
+          "reward": 0.42341786870346765,
           "coverage_gain": 0.0,
-          "crashes": 71,
-          "crash_files": 71,
-          "execs": 1044277,
+          "crashes": 1,
+          "crash_files": 57,
+          "execs": 407840,
           "non_reproducible": 0,
+          "synced_from_other_engines": 0,
           "meta": null,
           "coverage": {
             "reached": 4.0,
             "pct": 23.5
-          },
-          "error": "engine exited with code 1"
+          }
+        },
+        {
+          "index": 3,
+          "engine": "aflplusplus",
+          "seconds": 14.52375316619873,
+          "requested_seconds": 14.52375316619873,
+          "reward": 0.42269653761706694,
+          "coverage_gain": 0.0,
+          "crashes": 1,
+          "crash_files": 12,
+          "execs": 225068,
+          "non_reproducible": 0,
+          "synced_from_other_engines": 3,
+          "meta": null,
+          "coverage": {
+            "reached": 4.0,
+            "pct": 23.5
+          }
         }
       ]
     }
   },
   "corpus": {
     "initial_files": 2,
-    "final_files": 136,
-    "synced_from_other_engines": 0,
-    "minimized_files": 122
+    "final_files": 134,
+    "synced_from_other_engines": 11,
+    "minimized_files": 125
   },
   "coverage_samples": [
     {
-      "t_min": 0.4,
+      "t_min": 0.3,
       "reached": 4.0,
       "pct": 23.5,
       "engine": "libfuzzer"
     },
     {
-      "t_min": 0.7,
+      "t_min": 0.5,
       "reached": 4.0,
       "pct": 23.5,
       "engine": "aflplusplus"
     },
     {
-      "t_min": 1.0,
+      "t_min": 0.8,
       "reached": 4.0,
       "pct": 23.5,
       "engine": "libfuzzer"
+    },
+    {
+      "t_min": 1.0,
+      "reached": 4.0,
+      "pct": 23.5,
+      "engine": "aflplusplus"
     }
   ],
   "final_coverage": {
@@ -188,960 +213,1165 @@
   },
   "engine_stats": {
     "libfuzzer": {
-      "execs_done": 2912157,
+      "execs_done": 1457646,
       "slices": 2,
-      "seconds": 40.0943745010004,
-      "crash_files": 123,
+      "seconds": 30.369913816452026,
+      "crash_files": 93,
       "non_reproducible_or_resource": 0,
-      "execs_per_sec": 72632.56
+      "execs_per_sec": 47996.38
     },
     "aflplusplus": {
-      "execs_done": 259041,
-      "slices": 1,
-      "seconds": 19.905625498999598,
-      "crash_files": 14,
+      "execs_done": 469888,
+      "slices": 2,
+      "seconds": 29.630086183547974,
+      "crash_files": 26,
       "non_reproducible_or_resource": 0,
-      "execs_per_sec": 13013.46
+      "execs_per_sec": 15858.48
     }
   },
   "crashes": [
     {
-      "artifact": "/content/p4_adaptive_work/kv_config/20261221T114559Z/crashes/libfuzzer/crash-00c3f5cf80a98b21d17350675e6b859954426bd6",
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/crashes/libfuzzer/crash-076553d9a96b75ca0a29df2b7188e78fb146bb1c",
       "class": "asan-heap-buffer-overflow",
       "top_frames": [
         "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
         "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
         "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
-        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
-        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
+        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
+        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
       ],
-      "stack_hash": "a8a67a2ce788a00d",
+      "stack_hash": "221a5cfcd614d03b",
       "deterministic": true,
-      "sha256": "d45b61f3f3175862ad49cc89b851b514f59b39bd23798d1dd95a5dd3d729c1d3",
-      "size": 39,
+      "sha256": "ec80f05112862f513312db9fd62475304b0898dafb8b1855773b7b8c182ee4c6",
+      "size": 117,
       "engine": "libfuzzer",
       "slice_index": 0
     },
     {
-      "artifact": "/content/p4_adaptive_work/kv_config/20261221T114559Z/crashes/libfuzzer/crash-0336e1446b22d36e43c3585ab7b4d02f889fa60c",
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/crashes/libfuzzer/crash-102b74d7adf78b0a4f715c8f9951a2e0f4ce4d55",
       "class": "asan-heap-buffer-overflow",
       "top_frames": [
         "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
         "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
         "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
-        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
-        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
+        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
+        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
       ],
-      "stack_hash": "a8a67a2ce788a00d",
+      "stack_hash": "221a5cfcd614d03b",
       "deterministic": true,
-      "sha256": "91296d9d721306a34a2d9fa36b1356f2b54acfe9c74c5b9fb76f870a811c527f",
-      "size": 73,
+      "sha256": "f41373504edeaacab98861e2f922934a6f6a6a0237ca7a203445cd3505f4bd30",
+      "size": 134,
       "engine": "libfuzzer",
       "slice_index": 0
     },
     {
-      "artifact": "/content/p4_adaptive_work/kv_config/20261221T114559Z/crashes/libfuzzer/crash-0a671822a592f5ceefe64b24f698b870bf104d2e",
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/crashes/libfuzzer/crash-106b781fcd4f7518116889f452ea517c7362e995",
       "class": "asan-heap-buffer-overflow",
       "top_frames": [
         "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
         "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
         "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
-        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
-        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
+        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
+        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
       ],
-      "stack_hash": "a8a67a2ce788a00d",
+      "stack_hash": "221a5cfcd614d03b",
       "deterministic": true,
-      "sha256": "32d96ababa8b4ea5f502e51fa6fa8b65d4a79638cec24d1e99a75e2e796a50b5",
-      "size": 30,
+      "sha256": "c73aaa66100fbcdfd109d1b910a25e27b4fc0074d42b66ff872ee3e2410a1bf1",
+      "size": 62,
       "engine": "libfuzzer",
       "slice_index": 0
     },
     {
-      "artifact": "/content/p4_adaptive_work/kv_config/20261221T114559Z/crashes/libfuzzer/crash-1032eb1c95ed5d498df9c4052b361925a33ebf69",
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/crashes/libfuzzer/crash-15e5e24c738b37ed44fb53ced34a44ea212580cb",
       "class": "asan-heap-buffer-overflow",
       "top_frames": [
         "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
         "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
         "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
-        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
-        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
+        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
+        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
       ],
-      "stack_hash": "a8a67a2ce788a00d",
+      "stack_hash": "221a5cfcd614d03b",
       "deterministic": true,
-      "sha256": "28b7b16cce84c853c8e82132252c795847ba4610e3091e74e7d5ae7503c4aa52",
-      "size": 21,
+      "sha256": "afc4937e03a43087ddb48657614647fdfefe4eefd783eceeaa38a6857bc28df1",
+      "size": 150,
       "engine": "libfuzzer",
       "slice_index": 0
     },
     {
-      "artifact": "/content/p4_adaptive_work/kv_config/20261221T114559Z/crashes/libfuzzer/crash-12593c160e83917e3b6d0f0c2356a34b8788674f",
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/crashes/libfuzzer/crash-188ce64318e187d727a85fba07ef98eb71255c21",
       "class": "asan-heap-buffer-overflow",
       "top_frames": [
         "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
         "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
         "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
-        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
-        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
+        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
+        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
       ],
-      "stack_hash": "a8a67a2ce788a00d",
+      "stack_hash": "221a5cfcd614d03b",
       "deterministic": true,
-      "sha256": "0f4150b19e1a6a2373f02b2714ab71c5397aac55764874faac9b455710ea3420",
-      "size": 142,
+      "sha256": "4ecd59f538c9f0f1d7ab58530ee3e8f388e4449b5c9abd981e0c99d841e5f2e3",
+      "size": 88,
       "engine": "libfuzzer",
       "slice_index": 0
     },
     {
-      "artifact": "/content/p4_adaptive_work/kv_config/20261221T114559Z/crashes/libfuzzer/crash-13f85db0c3ad4e1a6901ddd6dbdb15feabd12eb9",
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/crashes/libfuzzer/crash-21480ec87e3bc5a20489760caa680f3528b916e1",
       "class": "asan-heap-buffer-overflow",
       "top_frames": [
         "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
         "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
         "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
-        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
-        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
+        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
+        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
       ],
-      "stack_hash": "a8a67a2ce788a00d",
+      "stack_hash": "221a5cfcd614d03b",
       "deterministic": true,
-      "sha256": "44db4d86f12bc40f34dc12c77754155125f3fbe1b9823651ddbd917087ee3327",
-      "size": 24,
+      "sha256": "814d02327cafb05a82104968d81a364f98a5a72c0ed59724dba306199d7f601b",
+      "size": 90,
       "engine": "libfuzzer",
       "slice_index": 0
     },
     {
-      "artifact": "/content/p4_adaptive_work/kv_config/20261221T114559Z/crashes/libfuzzer/crash-18d6eab6ac793ef0155354a7c1f6e1ec4f2617c1",
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/crashes/libfuzzer/crash-21d19e674917bbf68238583408a6f98f34e319d8",
       "class": "asan-heap-buffer-overflow",
       "top_frames": [
         "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
         "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
         "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
-        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
-        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
+        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
+        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
       ],
-      "stack_hash": "a8a67a2ce788a00d",
+      "stack_hash": "221a5cfcd614d03b",
       "deterministic": true,
-      "sha256": "0b7d79c60e858530cdf004fb09a00014d6690c945105f7568f28d3bef17ee15c",
-      "size": 56,
+      "sha256": "9326be3aecb63725cf08cd214730cf8e103e76571c9112a0284d1b0d9e705b52",
+      "size": 46,
       "engine": "libfuzzer",
       "slice_index": 0
     },
     {
-      "artifact": "/content/p4_adaptive_work/kv_config/20261221T114559Z/crashes/libfuzzer/crash-1906049c729447d082b26c5e1fd2dc255225e3c7",
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/crashes/libfuzzer/crash-2bc6e9da36bc9afbc6001c92ff2a07b226d1939f",
       "class": "asan-heap-buffer-overflow",
       "top_frames": [
         "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
         "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
         "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
-        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
-        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
+        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
+        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
       ],
-      "stack_hash": "a8a67a2ce788a00d",
+      "stack_hash": "221a5cfcd614d03b",
       "deterministic": true,
-      "sha256": "e5717abf9f5c185b5db8aee4c7bb1911ee1250a412c464667415120828bff5ca",
+      "sha256": "aead58ba6f0425ad2bd4752dd2b5e868c3d5ff6558c000c4f16b4a3b22927f72",
+      "size": 144,
+      "engine": "libfuzzer",
+      "slice_index": 0
+    },
+    {
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/crashes/libfuzzer/crash-2be50156973f42156173358cfcbc5329757ddb34",
+      "class": "asan-heap-buffer-overflow",
+      "top_frames": [
+        "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
+        "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
+        "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
+        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
+        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
+      ],
+      "stack_hash": "221a5cfcd614d03b",
+      "deterministic": true,
+      "sha256": "17a5f7d7322f7e7c24a6b809bb95d2e3b80d5156a91855a6a9d170ec63416734",
+      "size": 63,
+      "engine": "libfuzzer",
+      "slice_index": 0
+    },
+    {
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/crashes/libfuzzer/crash-2d808bd5f7b1b3a6a10c086978692c3b90739c9d",
+      "class": "asan-heap-buffer-overflow",
+      "top_frames": [
+        "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
+        "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
+        "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
+        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
+        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
+      ],
+      "stack_hash": "221a5cfcd614d03b",
+      "deterministic": true,
+      "sha256": "a28fb6dabc21d32254ad5ad94fda40f585a20ffecc4a777c020cd7ca074e93d5",
+      "size": 179,
+      "engine": "libfuzzer",
+      "slice_index": 0
+    },
+    {
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/crashes/libfuzzer/crash-33abca6d52dccb17644c87d81ddc3e9f8771b5d0",
+      "class": "asan-heap-buffer-overflow",
+      "top_frames": [
+        "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
+        "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
+        "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
+        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
+        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
+      ],
+      "stack_hash": "221a5cfcd614d03b",
+      "deterministic": true,
+      "sha256": "50f399da6778451465ac1a6231f9017732d3df3b16008b9b13802b8a6e81e1a5",
+      "size": 34,
+      "engine": "libfuzzer",
+      "slice_index": 0
+    },
+    {
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/crashes/libfuzzer/crash-40e6c857a96a7a38e1846ecfa1d5ed098121e227",
+      "class": "asan-heap-buffer-overflow",
+      "top_frames": [
+        "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
+        "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
+        "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
+        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
+        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
+      ],
+      "stack_hash": "221a5cfcd614d03b",
+      "deterministic": true,
+      "sha256": "394b82dc31d045063010a4b58b797ac37af1d71714e33d1834640b739486c444",
+      "size": 163,
+      "engine": "libfuzzer",
+      "slice_index": 0
+    },
+    {
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/crashes/libfuzzer/crash-55c5debf2c98369e40e7a85c36a58c737bbbbe4d",
+      "class": "asan-heap-buffer-overflow",
+      "top_frames": [
+        "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
+        "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
+        "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
+        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
+        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
+      ],
+      "stack_hash": "221a5cfcd614d03b",
+      "deterministic": true,
+      "sha256": "7002fa3e16151e111171ec4f8c3af28e9f07cf7fa0d3efa692bdaa80dfba3195",
+      "size": 161,
+      "engine": "libfuzzer",
+      "slice_index": 0
+    },
+    {
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/crashes/libfuzzer/crash-57fa79b462e3d313c75485f00f4724cc39997df8",
+      "class": "asan-heap-buffer-overflow",
+      "top_frames": [
+        "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
+        "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
+        "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
+        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
+        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
+      ],
+      "stack_hash": "221a5cfcd614d03b",
+      "deterministic": true,
+      "sha256": "a293ab348fa9eadc0b82dcb06415ff7a0759851a70b5e1e33c2b910c8297aa48",
+      "size": 116,
+      "engine": "libfuzzer",
+      "slice_index": 0
+    },
+    {
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/crashes/libfuzzer/crash-8558cac9ae50ca57e8411eeb58e71b2a75b2ddc1",
+      "class": "asan-heap-buffer-overflow",
+      "top_frames": [
+        "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
+        "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
+        "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
+        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
+        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
+      ],
+      "stack_hash": "221a5cfcd614d03b",
+      "deterministic": true,
+      "sha256": "10883bf2be30b79ed0089fbf1291eb63c6c07e851bfe502af0f77b617fb5e7d3",
+      "size": 107,
+      "engine": "libfuzzer",
+      "slice_index": 0
+    },
+    {
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/crashes/libfuzzer/crash-88b84e994a52beb022ed823046dc86e4f39a88e5",
+      "class": "asan-heap-buffer-overflow",
+      "top_frames": [
+        "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
+        "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
+        "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
+        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
+        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
+      ],
+      "stack_hash": "221a5cfcd614d03b",
+      "deterministic": true,
+      "sha256": "13e7bdfcf7fa6c0f6021540a6c1daec174417e27f30a75ebf823e906c573d2e5",
+      "size": 14,
+      "engine": "libfuzzer",
+      "slice_index": 0
+    },
+    {
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/crashes/libfuzzer/crash-8a93720e75eaa3dbeec91ff6e5cf53bbfd17f06a",
+      "class": "asan-heap-buffer-overflow",
+      "top_frames": [
+        "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
+        "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
+        "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
+        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
+        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
+      ],
+      "stack_hash": "221a5cfcd614d03b",
+      "deterministic": true,
+      "sha256": "84a929a0e5319926112a50ff25b0cd60da0c4801806b5075652f6941f3286e92",
+      "size": 53,
+      "engine": "libfuzzer",
+      "slice_index": 0
+    },
+    {
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/crashes/libfuzzer/crash-9e28b288a6f187011ddb98dc369118a73f03ea15",
+      "class": "asan-heap-buffer-overflow",
+      "top_frames": [
+        "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
+        "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
+        "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
+        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
+        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
+      ],
+      "stack_hash": "221a5cfcd614d03b",
+      "deterministic": true,
+      "sha256": "31824b03fcf94be5685364cbfa321c001740f9fa47f48191ed6a0028506869f2",
+      "size": 78,
+      "engine": "libfuzzer",
+      "slice_index": 0
+    },
+    {
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/crashes/libfuzzer/crash-9e4cf97d55eb212ca4fbf76a8f67cc3bd07d9d8c",
+      "class": "asan-heap-buffer-overflow",
+      "top_frames": [
+        "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
+        "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
+        "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
+        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
+        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
+      ],
+      "stack_hash": "221a5cfcd614d03b",
+      "deterministic": true,
+      "sha256": "425f3da43406c7905062874087ac4ea422edfc2383d91b8516edb1886a5b6430",
       "size": 215,
       "engine": "libfuzzer",
       "slice_index": 0
     },
     {
-      "artifact": "/content/p4_adaptive_work/kv_config/20261221T114559Z/crashes/libfuzzer/crash-1ef284d493907cb2634f5315664f47ee5895fe15",
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/crashes/libfuzzer/crash-a288965566d952a6ab7065c7cbbb54b8256b5a44",
       "class": "asan-heap-buffer-overflow",
       "top_frames": [
         "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
         "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
         "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
-        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
-        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
+        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
+        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
       ],
-      "stack_hash": "a8a67a2ce788a00d",
+      "stack_hash": "221a5cfcd614d03b",
       "deterministic": true,
-      "sha256": "7c71e613eeca061442ba2d330be5bd962a02b90165b2a9b4238d7b70def0271d",
-      "size": 149,
+      "sha256": "d0d266bda1bfd925e31bc6d2a1b6ec866944dbecf901c0f832ad802896dc4944",
+      "size": 81,
       "engine": "libfuzzer",
       "slice_index": 0
     },
     {
-      "artifact": "/content/p4_adaptive_work/kv_config/20261221T114559Z/crashes/libfuzzer/crash-20d0243745c2a6149f52429fa47c6fb86fb80c9e",
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/slices/001-aflplusplus/out/default/crashes/id:000000,sig:06,src:000008,time:7,execs:408,op:havoc,rep:5",
       "class": "asan-heap-buffer-overflow",
       "top_frames": [
         "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
         "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
         "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
-        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
-        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
-      ],
-      "stack_hash": "a8a67a2ce788a00d",
-      "deterministic": true,
-      "sha256": "8928fa085a563e6dee478e97f570ebb59e67c99ee231c203f1b23a50fe964351",
-      "size": 22,
-      "engine": "libfuzzer",
-      "slice_index": 0
-    },
-    {
-      "artifact": "/content/p4_adaptive_work/kv_config/20261221T114559Z/crashes/libfuzzer/crash-241a2ea52e7ca7b7786c71d570dcaa77b28752de",
-      "class": "asan-heap-buffer-overflow",
-      "top_frames": [
-        "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
-        "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
-        "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
-        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
-        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
-      ],
-      "stack_hash": "a8a67a2ce788a00d",
-      "deterministic": true,
-      "sha256": "4261ab68ac11c30ec1d3ba065002b82b416e628378dfc5957efbab99cf238424",
-      "size": 100,
-      "engine": "libfuzzer",
-      "slice_index": 0
-    },
-    {
-      "artifact": "/content/p4_adaptive_work/kv_config/20261221T114559Z/crashes/libfuzzer/crash-3299fe9eb7d331ffbb1b42cc131d1bf106a6ad31",
-      "class": "asan-heap-buffer-overflow",
-      "top_frames": [
-        "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
-        "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
-        "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
-        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
-        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
-      ],
-      "stack_hash": "a8a67a2ce788a00d",
-      "deterministic": true,
-      "sha256": "3daeb6667c239a913df35deffdc358aee2b8a212464b78a8f30a98c10d63b282",
-      "size": 153,
-      "engine": "libfuzzer",
-      "slice_index": 0
-    },
-    {
-      "artifact": "/content/p4_adaptive_work/kv_config/20261221T114559Z/crashes/libfuzzer/crash-32ef03a54bcf9f815245aa01d24e91fca8e621d5",
-      "class": "asan-heap-buffer-overflow",
-      "top_frames": [
-        "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
-        "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
-        "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
-        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
-        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
-      ],
-      "stack_hash": "a8a67a2ce788a00d",
-      "deterministic": true,
-      "sha256": "75ab7ce9af080b20ef4c6dd6de3f523fd1773f5ada7863d62cfd29310eca0110",
-      "size": 153,
-      "engine": "libfuzzer",
-      "slice_index": 0
-    },
-    {
-      "artifact": "/content/p4_adaptive_work/kv_config/20261221T114559Z/crashes/libfuzzer/crash-383c1b5ae3e6c82bace90a015e53b6dee0936a83",
-      "class": "asan-heap-buffer-overflow",
-      "top_frames": [
-        "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
-        "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
-        "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
-        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
-        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
-      ],
-      "stack_hash": "a8a67a2ce788a00d",
-      "deterministic": true,
-      "sha256": "c96bf12414706c7597c8499bc61b52c24bce17e348136769fb34cb8d273b634e",
-      "size": 18,
-      "engine": "libfuzzer",
-      "slice_index": 0
-    },
-    {
-      "artifact": "/content/p4_adaptive_work/kv_config/20261221T114559Z/crashes/libfuzzer/crash-4cdc4ecad352ec96e43359b42ab00044c98fc053",
-      "class": "asan-heap-buffer-overflow",
-      "top_frames": [
-        "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
-        "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
-        "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
-        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
-        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
-      ],
-      "stack_hash": "a8a67a2ce788a00d",
-      "deterministic": true,
-      "sha256": "bae6b0c3afbf7a35a34c842214f71d939fb8046a19f2c630e4d747f7f3e30dd9",
-      "size": 78,
-      "engine": "libfuzzer",
-      "slice_index": 0
-    },
-    {
-      "artifact": "/content/p4_adaptive_work/kv_config/20261221T114559Z/crashes/libfuzzer/crash-4ef74677330ebcf6a0a0bf21213c9e578dcf0e48",
-      "class": "asan-heap-buffer-overflow",
-      "top_frames": [
-        "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
-        "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
-        "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
-        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
-        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
-      ],
-      "stack_hash": "a8a67a2ce788a00d",
-      "deterministic": true,
-      "sha256": "75d1d6ef8d74e55053353cd05f2abb372524f4d626815263da9e630919d41f04",
-      "size": 87,
-      "engine": "libfuzzer",
-      "slice_index": 0
-    },
-    {
-      "artifact": "/content/p4_adaptive_work/kv_config/20261221T114559Z/crashes/libfuzzer/crash-511a7a48d2aa83da99e16f515550608b01d55fe7",
-      "class": "asan-heap-buffer-overflow",
-      "top_frames": [
-        "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
-        "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
-        "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
-        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
-        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
-      ],
-      "stack_hash": "a8a67a2ce788a00d",
-      "deterministic": true,
-      "sha256": "63bfe2543a9456b70505aeaca83640ceef820dd80e4e2f7924347f6431e775b5",
-      "size": 95,
-      "engine": "libfuzzer",
-      "slice_index": 0
-    },
-    {
-      "artifact": "/content/p4_adaptive_work/kv_config/20261221T114559Z/crashes/libfuzzer/crash-6adb2934f61f0aa2f6abdf7310fc13bc670bfecf",
-      "class": "asan-heap-buffer-overflow",
-      "top_frames": [
-        "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
-        "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
-        "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
-        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
-        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
-      ],
-      "stack_hash": "a8a67a2ce788a00d",
-      "deterministic": true,
-      "sha256": "472321068b1ee51bcdcc42ad71a3629c60cfcc6aec4d2f8b11643cd50ebb8e1e",
-      "size": 176,
-      "engine": "libfuzzer",
-      "slice_index": 0
-    },
-    {
-      "artifact": "/content/p4_adaptive_work/kv_config/20261221T114559Z/crashes/libfuzzer/crash-6d5eb37423454c4c04c4cd89220957291cfae090",
-      "class": "asan-heap-buffer-overflow",
-      "top_frames": [
-        "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
-        "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
-        "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
-        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
-        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
-      ],
-      "stack_hash": "a8a67a2ce788a00d",
-      "deterministic": true,
-      "sha256": "2d926c556886307e1cee7d95c85d54a9c9667439bbaeaf2c8c8722882cad262f",
-      "size": 78,
-      "engine": "libfuzzer",
-      "slice_index": 0
-    },
-    {
-      "artifact": "/content/p4_adaptive_work/kv_config/20261221T114559Z/crashes/libfuzzer/crash-71b75f19867091272de891b61504470024cbd545",
-      "class": "asan-heap-buffer-overflow",
-      "top_frames": [
-        "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
-        "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
-        "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
-        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
-        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
-      ],
-      "stack_hash": "a8a67a2ce788a00d",
-      "deterministic": true,
-      "sha256": "c5f02e73072bd99e3b40c288997d250d4c6fc53051f2312274943127ee0cc116",
-      "size": 51,
-      "engine": "libfuzzer",
-      "slice_index": 0
-    },
-    {
-      "artifact": "/content/p4_adaptive_work/kv_config/20261221T114559Z/slices/001-aflplusplus/out/default/crashes/id:000000,sig:06,src:000121,time:50,execs:1386,op:havoc,rep:4",
-      "class": "asan-heap-buffer-overflow",
-      "top_frames": [
-        "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
-        "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
-        "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
-        "main (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-aflplusplus/fuzz_target+0x109b3a) (BuildId: 7e85a776b7dba5ed5ef7e16a0cb62b1528cbd8de)",
+        "main (/content/final_adaptive_work/kv_config/20261221T130011Z/build-aflplusplus/fuzz_target+0x109b3a) (BuildId: 7e85a776b7dba5ed5ef7e16a0cb62b1528cbd8de)",
         "__libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: 36332baa6d9a6dea0fc8a69c4fabb902da2741ed)"
       ],
-      "stack_hash": "a8a67a2ce788a00d",
+      "stack_hash": "221a5cfcd614d03b",
       "deterministic": true,
-      "sha256": "f142fc57542d1609e453d82bde2fe435296a4953b40ba98ecf6a0f6f4bba0381",
-      "size": 19,
+      "sha256": "6a7589f3ec1cc5df3db0e3b0f9476a4eebcbc7f59843fe559685e2f7ac51f808",
+      "size": 34,
       "engine": "aflplusplus",
       "slice_index": 1
     },
     {
-      "artifact": "/content/p4_adaptive_work/kv_config/20261221T114559Z/slices/001-aflplusplus/out/default/crashes/id:000001,sig:06,src:000097+000033,time:69,execs:1878,op:splice,rep:8",
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/slices/001-aflplusplus/out/default/crashes/id:000001,sig:06,src:000043+000082,time:33,execs:957,op:splice,rep:2",
       "class": "asan-heap-buffer-overflow",
       "top_frames": [
         "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
         "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
         "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
-        "main (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-aflplusplus/fuzz_target+0x109b3a) (BuildId: 7e85a776b7dba5ed5ef7e16a0cb62b1528cbd8de)",
+        "main (/content/final_adaptive_work/kv_config/20261221T130011Z/build-aflplusplus/fuzz_target+0x109b3a) (BuildId: 7e85a776b7dba5ed5ef7e16a0cb62b1528cbd8de)",
         "__libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: 36332baa6d9a6dea0fc8a69c4fabb902da2741ed)"
       ],
-      "stack_hash": "a8a67a2ce788a00d",
+      "stack_hash": "221a5cfcd614d03b",
       "deterministic": true,
-      "sha256": "3d1112fdc35bf87ed5a5f38fa47f717c497fe6680e3c80ab92640301a6611b11",
-      "size": 148,
+      "sha256": "0ce05ed01d70818b9811087ccc24611f80b9324df07a622b8a533d2e1b2b7192",
+      "size": 31,
       "engine": "aflplusplus",
       "slice_index": 1
     },
     {
-      "artifact": "/content/p4_adaptive_work/kv_config/20261221T114559Z/slices/001-aflplusplus/out/default/crashes/id:000002,sig:06,src:000022+000115,time:95,execs:2429,op:splice,rep:1",
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/slices/001-aflplusplus/out/default/crashes/id:000002,sig:06,src:000003,time:59,execs:1383,op:havoc,rep:13",
       "class": "asan-heap-buffer-overflow",
       "top_frames": [
         "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
         "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
         "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
-        "main (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-aflplusplus/fuzz_target+0x109b3a) (BuildId: 7e85a776b7dba5ed5ef7e16a0cb62b1528cbd8de)",
+        "main (/content/final_adaptive_work/kv_config/20261221T130011Z/build-aflplusplus/fuzz_target+0x109b3a) (BuildId: 7e85a776b7dba5ed5ef7e16a0cb62b1528cbd8de)",
         "__libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: 36332baa6d9a6dea0fc8a69c4fabb902da2741ed)"
       ],
-      "stack_hash": "a8a67a2ce788a00d",
+      "stack_hash": "221a5cfcd614d03b",
       "deterministic": true,
-      "sha256": "16628bc07c042add75ea6ef710ec818922774c184abc5ddb74e0030ced8ec9dd",
-      "size": 51,
+      "sha256": "f4d40ac42b57837dd7d3a55706b0ce722fada00ab7d75b63377f78b06e808255",
+      "size": 49,
       "engine": "aflplusplus",
       "slice_index": 1
     },
     {
-      "artifact": "/content/p4_adaptive_work/kv_config/20261221T114559Z/slices/001-aflplusplus/out/default/crashes/id:000003,sig:06,src:000016,time:104,execs:2558,op:havoc,rep:1",
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/slices/001-aflplusplus/out/default/crashes/id:000003,sig:06,src:000026+000020,time:72,execs:1608,op:splice,rep:4",
       "class": "asan-heap-buffer-overflow",
       "top_frames": [
         "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
         "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
         "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
-        "main (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-aflplusplus/fuzz_target+0x109b3a) (BuildId: 7e85a776b7dba5ed5ef7e16a0cb62b1528cbd8de)",
+        "main (/content/final_adaptive_work/kv_config/20261221T130011Z/build-aflplusplus/fuzz_target+0x109b3a) (BuildId: 7e85a776b7dba5ed5ef7e16a0cb62b1528cbd8de)",
         "__libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: 36332baa6d9a6dea0fc8a69c4fabb902da2741ed)"
       ],
-      "stack_hash": "a8a67a2ce788a00d",
+      "stack_hash": "221a5cfcd614d03b",
       "deterministic": true,
-      "sha256": "a28ff84c7898a92550406a6e4be565108160c0939950a2156570176c5136dc31",
-      "size": 19,
+      "sha256": "51ba6d4861a52fb0d3561226abe5fe4e70a0e28164b1332f0c9cbb43bf1f6383",
+      "size": 177,
       "engine": "aflplusplus",
       "slice_index": 1
     },
     {
-      "artifact": "/content/p4_adaptive_work/kv_config/20261221T114559Z/slices/001-aflplusplus/out/default/crashes/id:000004,sig:06,src:000016+000017,time:112,execs:2634,op:splice,rep:4",
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/slices/001-aflplusplus/out/default/crashes/id:000004,sig:06,src:000078,time:94,execs:1899,op:havoc,rep:2",
       "class": "asan-heap-buffer-overflow",
       "top_frames": [
         "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
         "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
         "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
-        "main (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-aflplusplus/fuzz_target+0x109b3a) (BuildId: 7e85a776b7dba5ed5ef7e16a0cb62b1528cbd8de)",
+        "main (/content/final_adaptive_work/kv_config/20261221T130011Z/build-aflplusplus/fuzz_target+0x109b3a) (BuildId: 7e85a776b7dba5ed5ef7e16a0cb62b1528cbd8de)",
         "__libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: 36332baa6d9a6dea0fc8a69c4fabb902da2741ed)"
       ],
-      "stack_hash": "a8a67a2ce788a00d",
+      "stack_hash": "221a5cfcd614d03b",
       "deterministic": true,
-      "sha256": "ed3f64e9dc5b31ce83070fcf532482aa081c58b33e1ba510ebea25016eb463eb",
-      "size": 135,
-      "engine": "aflplusplus",
-      "slice_index": 1
-    },
-    {
-      "artifact": "/content/p4_adaptive_work/kv_config/20261221T114559Z/slices/001-aflplusplus/out/default/crashes/id:000005,sig:06,src:000011+000045,time:129,execs:2988,op:splice,rep:1",
-      "class": "asan-heap-buffer-overflow",
-      "top_frames": [
-        "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
-        "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
-        "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
-        "main (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-aflplusplus/fuzz_target+0x109b3a) (BuildId: 7e85a776b7dba5ed5ef7e16a0cb62b1528cbd8de)",
-        "__libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: 36332baa6d9a6dea0fc8a69c4fabb902da2741ed)"
-      ],
-      "stack_hash": "a8a67a2ce788a00d",
-      "deterministic": true,
-      "sha256": "388b944f82dfc8a99d8c530570bfd55993f6ac5cae6e8612ea11966ae8309f26",
+      "sha256": "49e4f7032b8129e61b08297c934401bad40830a882b2c35e0f95fa8615af9858",
       "size": 11,
       "engine": "aflplusplus",
       "slice_index": 1
     },
     {
-      "artifact": "/content/p4_adaptive_work/kv_config/20261221T114559Z/slices/001-aflplusplus/out/default/crashes/id:000006,sig:06,src:000120,time:195,execs:4336,op:havoc,rep:2",
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/slices/001-aflplusplus/out/default/crashes/id:000005,sig:06,src:000009,time:123,execs:2537,op:havoc,rep:8",
       "class": "asan-heap-buffer-overflow",
       "top_frames": [
         "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
         "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
         "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
-        "main (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-aflplusplus/fuzz_target+0x109b3a) (BuildId: 7e85a776b7dba5ed5ef7e16a0cb62b1528cbd8de)",
+        "main (/content/final_adaptive_work/kv_config/20261221T130011Z/build-aflplusplus/fuzz_target+0x109b3a) (BuildId: 7e85a776b7dba5ed5ef7e16a0cb62b1528cbd8de)",
         "__libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: 36332baa6d9a6dea0fc8a69c4fabb902da2741ed)"
       ],
-      "stack_hash": "a8a67a2ce788a00d",
+      "stack_hash": "221a5cfcd614d03b",
       "deterministic": true,
-      "sha256": "4d6ce271faca7e2e8a5ef384f8216c10db974a0b1f45556f7e1219c27fca78f9",
-      "size": 28,
+      "sha256": "d82159f7a8e2ead8bd709e9307b0c520c06349c64106b14b7ffb1084e83db20a",
+      "size": 79,
       "engine": "aflplusplus",
       "slice_index": 1
     },
     {
-      "artifact": "/content/p4_adaptive_work/kv_config/20261221T114559Z/slices/001-aflplusplus/out/default/crashes/id:000007,sig:06,src:000120+000059,time:201,execs:4409,op:splice,rep:3",
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/slices/001-aflplusplus/out/default/crashes/id:000006,sig:06,src:000009+000108,time:136,execs:2743,op:splice,rep:1",
       "class": "asan-heap-buffer-overflow",
       "top_frames": [
         "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
         "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
         "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
-        "main (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-aflplusplus/fuzz_target+0x109b3a) (BuildId: 7e85a776b7dba5ed5ef7e16a0cb62b1528cbd8de)",
+        "main (/content/final_adaptive_work/kv_config/20261221T130011Z/build-aflplusplus/fuzz_target+0x109b3a) (BuildId: 7e85a776b7dba5ed5ef7e16a0cb62b1528cbd8de)",
         "__libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: 36332baa6d9a6dea0fc8a69c4fabb902da2741ed)"
       ],
-      "stack_hash": "a8a67a2ce788a00d",
+      "stack_hash": "221a5cfcd614d03b",
       "deterministic": true,
-      "sha256": "62a6a44bb2263ddea188bb48d6061dbe7e2c989d1976fbcc4adae8c200602316",
-      "size": 153,
-      "engine": "aflplusplus",
-      "slice_index": 1
-    },
-    {
-      "artifact": "/content/p4_adaptive_work/kv_config/20261221T114559Z/slices/001-aflplusplus/out/default/crashes/id:000008,sig:06,src:000120+000059,time:206,execs:4414,op:splice,rep:8",
-      "class": "asan-heap-buffer-overflow",
-      "top_frames": [
-        "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
-        "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
-        "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
-        "main (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-aflplusplus/fuzz_target+0x109b3a) (BuildId: 7e85a776b7dba5ed5ef7e16a0cb62b1528cbd8de)",
-        "__libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: 36332baa6d9a6dea0fc8a69c4fabb902da2741ed)"
-      ],
-      "stack_hash": "a8a67a2ce788a00d",
-      "deterministic": true,
-      "sha256": "8080dccc92f7d9ff6b35ac886b582af6babd349a50a702dc0b3c453fe8388120",
-      "size": 158,
-      "engine": "aflplusplus",
-      "slice_index": 1
-    },
-    {
-      "artifact": "/content/p4_adaptive_work/kv_config/20261221T114559Z/slices/001-aflplusplus/out/default/crashes/id:000009,sig:06,src:000120+000065,time:306,execs:5305,op:splice,rep:1",
-      "class": "asan-heap-buffer-overflow",
-      "top_frames": [
-        "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
-        "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
-        "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
-        "main (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-aflplusplus/fuzz_target+0x109b3a) (BuildId: 7e85a776b7dba5ed5ef7e16a0cb62b1528cbd8de)",
-        "__libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: 36332baa6d9a6dea0fc8a69c4fabb902da2741ed)"
-      ],
-      "stack_hash": "a8a67a2ce788a00d",
-      "deterministic": true,
-      "sha256": "c45c4d0e0291035145677adcc2abfd0fe7df5025f8d159a9f9c8e81a716ecfcb",
-      "size": 122,
-      "engine": "aflplusplus",
-      "slice_index": 1
-    },
-    {
-      "artifact": "/content/p4_adaptive_work/kv_config/20261221T114559Z/slices/001-aflplusplus/out/default/crashes/id:000010,sig:06,src:000125,time:392,execs:7683,op:havoc,rep:4",
-      "class": "asan-heap-buffer-overflow",
-      "top_frames": [
-        "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
-        "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
-        "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
-        "main (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-aflplusplus/fuzz_target+0x109b3a) (BuildId: 7e85a776b7dba5ed5ef7e16a0cb62b1528cbd8de)",
-        "__libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: 36332baa6d9a6dea0fc8a69c4fabb902da2741ed)"
-      ],
-      "stack_hash": "a8a67a2ce788a00d",
-      "deterministic": true,
-      "sha256": "56a7ba8215eed2dab2eddf485f2db04f3d1338ca14d1c4a777d37e3a83fb2eb4",
-      "size": 39,
-      "engine": "aflplusplus",
-      "slice_index": 1
-    },
-    {
-      "artifact": "/content/p4_adaptive_work/kv_config/20261221T114559Z/slices/001-aflplusplus/out/default/crashes/id:000011,sig:06,src:000125+000023,time:424,execs:8477,op:splice,rep:2",
-      "class": "asan-heap-buffer-overflow",
-      "top_frames": [
-        "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
-        "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
-        "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
-        "main (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-aflplusplus/fuzz_target+0x109b3a) (BuildId: 7e85a776b7dba5ed5ef7e16a0cb62b1528cbd8de)",
-        "__libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: 36332baa6d9a6dea0fc8a69c4fabb902da2741ed)"
-      ],
-      "stack_hash": "a8a67a2ce788a00d",
-      "deterministic": true,
-      "sha256": "3fa027989e2a10e3e3b520ac258b633e529fb228ecbce6d21bfd81abadf6f492",
+      "sha256": "c1625852bc028e8ffdc6ba3436ebe8383d0ec9fbbd89709114b07b1319647d91",
       "size": 237,
       "engine": "aflplusplus",
       "slice_index": 1
     },
     {
-      "artifact": "/content/p4_adaptive_work/kv_config/20261221T114559Z/slices/001-aflplusplus/out/default/crashes/id:000012,sig:06,src:000038+000020,time:2290,execs:36095,op:splice,rep:4",
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/slices/001-aflplusplus/out/default/crashes/id:000007,sig:06,src:000118+000100,time:351,execs:6353,op:splice,rep:2",
       "class": "asan-heap-buffer-overflow",
       "top_frames": [
         "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
         "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
         "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
-        "main (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-aflplusplus/fuzz_target+0x109b3a) (BuildId: 7e85a776b7dba5ed5ef7e16a0cb62b1528cbd8de)",
+        "main (/content/final_adaptive_work/kv_config/20261221T130011Z/build-aflplusplus/fuzz_target+0x109b3a) (BuildId: 7e85a776b7dba5ed5ef7e16a0cb62b1528cbd8de)",
         "__libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: 36332baa6d9a6dea0fc8a69c4fabb902da2741ed)"
       ],
-      "stack_hash": "a8a67a2ce788a00d",
+      "stack_hash": "221a5cfcd614d03b",
       "deterministic": true,
-      "sha256": "5b017468bcdcabc018311c1c17718b2f4111819942886080de5612ca726ea17e",
-      "size": 178,
+      "sha256": "0880b7fdf1dd38291aeedce28abb485522e0d98c1e952744b1e324527c775751",
+      "size": 170,
       "engine": "aflplusplus",
       "slice_index": 1
     },
     {
-      "artifact": "/content/p4_adaptive_work/kv_config/20261221T114559Z/slices/001-aflplusplus/out/default/crashes/id:000013,sig:06,src:000016+000012,time:4038,execs:64148,op:splice,rep:4",
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/slices/001-aflplusplus/out/default/crashes/id:000008,sig:06,src:000008+000035,time:593,execs:10415,op:splice,rep:8",
       "class": "asan-heap-buffer-overflow",
       "top_frames": [
         "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
         "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
         "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
-        "main (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-aflplusplus/fuzz_target+0x109b3a) (BuildId: 7e85a776b7dba5ed5ef7e16a0cb62b1528cbd8de)",
+        "main (/content/final_adaptive_work/kv_config/20261221T130011Z/build-aflplusplus/fuzz_target+0x109b3a) (BuildId: 7e85a776b7dba5ed5ef7e16a0cb62b1528cbd8de)",
         "__libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: 36332baa6d9a6dea0fc8a69c4fabb902da2741ed)"
       ],
-      "stack_hash": "a8a67a2ce788a00d",
+      "stack_hash": "221a5cfcd614d03b",
       "deterministic": true,
-      "sha256": "597b0803313ba90e6ccd3fa6a38ce2395ae534185cca47beba5a4d182418e7ac",
-      "size": 151,
+      "sha256": "6c01de8d40b3072b0fca10467020f47dc0a7827c4c2f327887857cd7dc034034",
+      "size": 111,
       "engine": "aflplusplus",
       "slice_index": 1
     },
     {
-      "artifact": "/content/p4_adaptive_work/kv_config/20261221T114559Z/crashes/libfuzzer/crash-00da6514edd4b133b89409d49bdfe066cccbac1b",
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/slices/001-aflplusplus/out/default/crashes/id:000009,sig:06,src:000046+000010,time:669,execs:11662,op:splice,rep:10",
       "class": "asan-heap-buffer-overflow",
       "top_frames": [
         "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
         "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
         "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
-        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
-        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
+        "main (/content/final_adaptive_work/kv_config/20261221T130011Z/build-aflplusplus/fuzz_target+0x109b3a) (BuildId: 7e85a776b7dba5ed5ef7e16a0cb62b1528cbd8de)",
+        "__libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: 36332baa6d9a6dea0fc8a69c4fabb902da2741ed)"
       ],
-      "stack_hash": "a8a67a2ce788a00d",
+      "stack_hash": "221a5cfcd614d03b",
       "deterministic": true,
-      "sha256": "cd580c111678467bafe603353fcab2d85b24732dab2db1b987abce0693dd44c4",
-      "size": 41,
+      "sha256": "b2d3e83af6901ccea80c9bf2c7304008876c7a5d950850965489a78327b8e8b1",
+      "size": 142,
+      "engine": "aflplusplus",
+      "slice_index": 1
+    },
+    {
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/slices/001-aflplusplus/out/default/crashes/id:000010,sig:06,src:000043+000027,time:817,execs:14263,op:splice,rep:15",
+      "class": "asan-heap-buffer-overflow",
+      "top_frames": [
+        "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
+        "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
+        "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
+        "main (/content/final_adaptive_work/kv_config/20261221T130011Z/build-aflplusplus/fuzz_target+0x109b3a) (BuildId: 7e85a776b7dba5ed5ef7e16a0cb62b1528cbd8de)",
+        "__libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: 36332baa6d9a6dea0fc8a69c4fabb902da2741ed)"
+      ],
+      "stack_hash": "221a5cfcd614d03b",
+      "deterministic": true,
+      "sha256": "1effe3f9c53bd6b89a4f7d74a45d9bbd1a8952da3588ee3d52db88bfadbc9f01",
+      "size": 197,
+      "engine": "aflplusplus",
+      "slice_index": 1
+    },
+    {
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/slices/001-aflplusplus/out/default/crashes/id:000011,sig:06,src:000043+000056,time:946,execs:14833,op:splice,rep:4",
+      "class": "asan-heap-buffer-overflow",
+      "top_frames": [
+        "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
+        "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
+        "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
+        "main (/content/final_adaptive_work/kv_config/20261221T130011Z/build-aflplusplus/fuzz_target+0x109b3a) (BuildId: 7e85a776b7dba5ed5ef7e16a0cb62b1528cbd8de)",
+        "__libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: 36332baa6d9a6dea0fc8a69c4fabb902da2741ed)"
+      ],
+      "stack_hash": "221a5cfcd614d03b",
+      "deterministic": true,
+      "sha256": "bbfc4fd4cc91cdb685c9844a56a9e751ebb83526635d8c6e5c66da3a8b302e9f",
+      "size": 108,
+      "engine": "aflplusplus",
+      "slice_index": 1
+    },
+    {
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/slices/001-aflplusplus/out/default/crashes/id:000012,sig:06,src:000052+000109,time:1255,execs:19337,op:splice,rep:3",
+      "class": "asan-heap-buffer-overflow",
+      "top_frames": [
+        "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
+        "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
+        "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
+        "main (/content/final_adaptive_work/kv_config/20261221T130011Z/build-aflplusplus/fuzz_target+0x109b3a) (BuildId: 7e85a776b7dba5ed5ef7e16a0cb62b1528cbd8de)",
+        "__libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: 36332baa6d9a6dea0fc8a69c4fabb902da2741ed)"
+      ],
+      "stack_hash": "221a5cfcd614d03b",
+      "deterministic": true,
+      "sha256": "45a6c9a6013d06365ccface5a0ddbd19e3cb323ca13903b81a164abff7cfbc75",
+      "size": 144,
+      "engine": "aflplusplus",
+      "slice_index": 1
+    },
+    {
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/slices/001-aflplusplus/out/default/crashes/id:000013,sig:06,src:000052+000112,time:4012,execs:61239,op:splice,rep:6",
+      "class": "asan-heap-buffer-overflow",
+      "top_frames": [
+        "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
+        "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
+        "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
+        "main (/content/final_adaptive_work/kv_config/20261221T130011Z/build-aflplusplus/fuzz_target+0x109b3a) (BuildId: 7e85a776b7dba5ed5ef7e16a0cb62b1528cbd8de)",
+        "__libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: 36332baa6d9a6dea0fc8a69c4fabb902da2741ed)"
+      ],
+      "stack_hash": "221a5cfcd614d03b",
+      "deterministic": true,
+      "sha256": "2b202e5eddaed907c212e5b39c5d48664f8100c36c7e82726c6cfb6069107ba6",
+      "size": 60,
+      "engine": "aflplusplus",
+      "slice_index": 1
+    },
+    {
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/crashes/libfuzzer/crash-01a3a14c2a7355409598e0cdf0cc8d28d6079a39",
+      "class": "asan-heap-buffer-overflow",
+      "top_frames": [
+        "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
+        "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
+        "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
+        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
+        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
+      ],
+      "stack_hash": "221a5cfcd614d03b",
+      "deterministic": true,
+      "sha256": "bfb8836ac2eca7f1f4652c6d13bfd3ade866f8740cc0ce587a5de6bdd69e1e47",
+      "size": 225,
       "engine": "libfuzzer",
       "slice_index": 2
     },
     {
-      "artifact": "/content/p4_adaptive_work/kv_config/20261221T114559Z/crashes/libfuzzer/crash-0625b0416f49eb9fda0d8f87b3af4997b4f72e04",
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/crashes/libfuzzer/crash-0390b716b3d07133ffd474d6188a647825026334",
       "class": "asan-heap-buffer-overflow",
       "top_frames": [
         "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
         "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
         "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
-        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
-        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
+        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
+        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
       ],
-      "stack_hash": "a8a67a2ce788a00d",
+      "stack_hash": "221a5cfcd614d03b",
       "deterministic": true,
-      "sha256": "5b88280cb3de0dab8ee72fb5c452e9dced7392a0f534892c1f51a17e723720fc",
-      "size": 30,
+      "sha256": "0aaf91dea89317d3e2caed4126d5cd4e23ebed2d3c15dde3ae9bc96d0933e8ee",
+      "size": 99,
       "engine": "libfuzzer",
       "slice_index": 2
     },
     {
-      "artifact": "/content/p4_adaptive_work/kv_config/20261221T114559Z/crashes/libfuzzer/crash-0753aac4851a37ffb46abff8215e34853bbd7fa2",
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/crashes/libfuzzer/crash-0524b1ddd5ac421e770a8aae9c9e4fb7f39a58e9",
       "class": "asan-heap-buffer-overflow",
       "top_frames": [
         "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
         "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
         "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
-        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
-        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
+        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
+        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
       ],
-      "stack_hash": "a8a67a2ce788a00d",
+      "stack_hash": "221a5cfcd614d03b",
       "deterministic": true,
-      "sha256": "829a5305884980577e4898ab87d9591e35302c6398a9a26a583c441ba8b17fb8",
-      "size": 149,
+      "sha256": "60b6bbf24aba1e3cecaf53c4ac33bf250d976d20fa9f27c640a68b923d75de39",
+      "size": 146,
       "engine": "libfuzzer",
       "slice_index": 2
     },
     {
-      "artifact": "/content/p4_adaptive_work/kv_config/20261221T114559Z/crashes/libfuzzer/crash-0c1df25af82f2c8e71a73ffe2c2466ee02ee17d6",
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/crashes/libfuzzer/crash-09300fb4fe516a182a6447f4ed8c454e30523d8e",
       "class": "asan-heap-buffer-overflow",
       "top_frames": [
         "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
         "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
         "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
-        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
-        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
+        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
+        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
       ],
-      "stack_hash": "a8a67a2ce788a00d",
+      "stack_hash": "221a5cfcd614d03b",
       "deterministic": true,
-      "sha256": "a29e9f0f232b09902128837ceb20804c15ed28b393c07b32fb3c6baf7db1ab39",
-      "size": 52,
+      "sha256": "8901b995ea6d674e43da5785a5c0fca6ea85414028d3c53bfcad5bf76f7bd661",
+      "size": 143,
       "engine": "libfuzzer",
       "slice_index": 2
     },
     {
-      "artifact": "/content/p4_adaptive_work/kv_config/20261221T114559Z/crashes/libfuzzer/crash-0f869b3928cc3ad25510e33e9829a915406bb16c",
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/crashes/libfuzzer/crash-0b4c1a937cc9697669d117725802f9ccb3080f21",
       "class": "asan-heap-buffer-overflow",
       "top_frames": [
         "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
         "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
         "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
-        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
-        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
+        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
+        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
       ],
-      "stack_hash": "a8a67a2ce788a00d",
+      "stack_hash": "221a5cfcd614d03b",
       "deterministic": true,
-      "sha256": "53bc4e9ac02b0042b6ea24e99882e42bd91d48a07cd1044ae69a22e3f292fabb",
-      "size": 35,
+      "sha256": "14115656c4c4d3b4e00c237e682c3e38a22f2846c892518d5038f180f82bc938",
+      "size": 140,
       "engine": "libfuzzer",
       "slice_index": 2
     },
     {
-      "artifact": "/content/p4_adaptive_work/kv_config/20261221T114559Z/crashes/libfuzzer/crash-1078005f02cd301fc7f742dbcd18f7813063d2f6",
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/crashes/libfuzzer/crash-0b7aeaabb642e297683b3017e051dcaaf0bf9d4a",
       "class": "asan-heap-buffer-overflow",
       "top_frames": [
         "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
         "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
         "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
-        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
-        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
+        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
+        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
       ],
-      "stack_hash": "a8a67a2ce788a00d",
+      "stack_hash": "221a5cfcd614d03b",
       "deterministic": true,
-      "sha256": "346a5fff233aef7357be452fd968e6e1244024b70eec2d88b03e12abf0324c1a",
+      "sha256": "846e16ebd50c0d6edcfca8b5793166487e711d0c5a9c7f4cdb665ba199dd6797",
+      "size": 166,
+      "engine": "libfuzzer",
+      "slice_index": 2
+    },
+    {
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/crashes/libfuzzer/crash-0d3b0b3bc3655f8752ebbb31f2ba82ad229eba92",
+      "class": "asan-heap-buffer-overflow",
+      "top_frames": [
+        "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
+        "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
+        "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
+        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
+        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
+      ],
+      "stack_hash": "221a5cfcd614d03b",
+      "deterministic": true,
+      "sha256": "32bd771ad5066caf6f5d9632950fa73ab2dd1946583f15896220ae94ca0d6ba1",
+      "size": 13,
+      "engine": "libfuzzer",
+      "slice_index": 2
+    },
+    {
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/crashes/libfuzzer/crash-0da48cd36f76e285971e3320d539a76943985e19",
+      "class": "asan-heap-buffer-overflow",
+      "top_frames": [
+        "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
+        "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
+        "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
+        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
+        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
+      ],
+      "stack_hash": "221a5cfcd614d03b",
+      "deterministic": true,
+      "sha256": "43ed5e074f45ad0a21d5d849561e13c27e311c010fba41218d5264ecba555361",
+      "size": 136,
+      "engine": "libfuzzer",
+      "slice_index": 2
+    },
+    {
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/crashes/libfuzzer/crash-1839d4d9a70c1dbfeedfed627961b30e7abe233f",
+      "class": "asan-heap-buffer-overflow",
+      "top_frames": [
+        "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
+        "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
+        "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
+        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
+        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
+      ],
+      "stack_hash": "221a5cfcd614d03b",
+      "deterministic": true,
+      "sha256": "a7dd75ba8d0441abf4e177ca470dfd3556ffe3b96acd8b2526444ffaab7c413f",
+      "size": 190,
+      "engine": "libfuzzer",
+      "slice_index": 2
+    },
+    {
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/crashes/libfuzzer/crash-1eaf6d2b26c12c991368f172d05f2f144f45f760",
+      "class": "asan-heap-buffer-overflow",
+      "top_frames": [
+        "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
+        "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
+        "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
+        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
+        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
+      ],
+      "stack_hash": "221a5cfcd614d03b",
+      "deterministic": true,
+      "sha256": "f7f005dc7e2861acbd9b0871859860b2b0a0ef2f434ba823dc9d7ec1bb5fb2ab",
+      "size": 94,
+      "engine": "libfuzzer",
+      "slice_index": 2
+    },
+    {
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/crashes/libfuzzer/crash-2888442751084f8dff981af0af30262551102f76",
+      "class": "asan-heap-buffer-overflow",
+      "top_frames": [
+        "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
+        "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
+        "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
+        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
+        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
+      ],
+      "stack_hash": "221a5cfcd614d03b",
+      "deterministic": true,
+      "sha256": "8b11de4d90fd37dc7816b04bcf3e2b6ea9e3b6edb462e2a5b4bd1ba3312c77f0",
+      "size": 172,
+      "engine": "libfuzzer",
+      "slice_index": 2
+    },
+    {
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/crashes/libfuzzer/crash-2c557b407e3f1c566c01b8383b3e887b27c43c37",
+      "class": "asan-heap-buffer-overflow",
+      "top_frames": [
+        "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
+        "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
+        "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
+        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
+        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
+      ],
+      "stack_hash": "221a5cfcd614d03b",
+      "deterministic": true,
+      "sha256": "e71a11c6027c60d37c0eacaa3c67858208649fac0933bb966b43a12d5ac3cb07",
+      "size": 119,
+      "engine": "libfuzzer",
+      "slice_index": 2
+    },
+    {
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/crashes/libfuzzer/crash-30e0a6480c0c5456c4f5a9be802db5c12242c6e4",
+      "class": "asan-heap-buffer-overflow",
+      "top_frames": [
+        "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
+        "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
+        "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
+        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
+        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
+      ],
+      "stack_hash": "221a5cfcd614d03b",
+      "deterministic": true,
+      "sha256": "8ffa10fa40f19141d7da03fe78334d0dd94c5cb2e83df4e77e3dc69968f77bc5",
+      "size": 77,
+      "engine": "libfuzzer",
+      "slice_index": 2
+    },
+    {
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/crashes/libfuzzer/crash-3b3b3c05b648ce47447f65dd3b995c59b3b57743",
+      "class": "asan-heap-buffer-overflow",
+      "top_frames": [
+        "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
+        "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
+        "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
+        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
+        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
+      ],
+      "stack_hash": "221a5cfcd614d03b",
+      "deterministic": true,
+      "sha256": "cb09fd92e20c619dfeaa0341cd02643013e417c386f393d6b25f636bead95b67",
+      "size": 232,
+      "engine": "libfuzzer",
+      "slice_index": 2
+    },
+    {
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/crashes/libfuzzer/crash-3dde0d45998200c5d6538967c79035f573b4e998",
+      "class": "asan-heap-buffer-overflow",
+      "top_frames": [
+        "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
+        "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
+        "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
+        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
+        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
+      ],
+      "stack_hash": "221a5cfcd614d03b",
+      "deterministic": true,
+      "sha256": "06d2d245c18d490e7cae72deeec154e8e97196cc79790dc1b49dfbeae3fd089a",
+      "size": 50,
+      "engine": "libfuzzer",
+      "slice_index": 2
+    },
+    {
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/crashes/libfuzzer/crash-3e14f76e393d17cee52ca7f05fbce277f432e0a2",
+      "class": "asan-heap-buffer-overflow",
+      "top_frames": [
+        "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
+        "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
+        "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
+        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
+        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
+      ],
+      "stack_hash": "221a5cfcd614d03b",
+      "deterministic": true,
+      "sha256": "e19ceb743ff26a82b25d38b1b88840184402e759b13ea757ef5ee8b2e15f33e2",
+      "size": 40,
+      "engine": "libfuzzer",
+      "slice_index": 2
+    },
+    {
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/crashes/libfuzzer/crash-41a029b3faf09b2c0aa7598ceb5bf10119c3e7dd",
+      "class": "asan-heap-buffer-overflow",
+      "top_frames": [
+        "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
+        "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
+        "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
+        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
+        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
+      ],
+      "stack_hash": "221a5cfcd614d03b",
+      "deterministic": true,
+      "sha256": "792357c865cfbb979dede9231e35b58c0b517fda95faf2b5039ad4189db04af8",
+      "size": 20,
+      "engine": "libfuzzer",
+      "slice_index": 2
+    },
+    {
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/crashes/libfuzzer/crash-44169f58a626df160c129cf58201411efc1663f0",
+      "class": "asan-heap-buffer-overflow",
+      "top_frames": [
+        "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
+        "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
+        "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
+        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
+        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
+      ],
+      "stack_hash": "221a5cfcd614d03b",
+      "deterministic": true,
+      "sha256": "a940ce1c1e9ba98ce50adfcf44c3c2850659b5efae7f2abba9419975fec88ea4",
       "size": 204,
       "engine": "libfuzzer",
       "slice_index": 2
     },
     {
-      "artifact": "/content/p4_adaptive_work/kv_config/20261221T114559Z/crashes/libfuzzer/crash-13403d314d6d5dc8eab83d298696bfc61fac6b29",
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/crashes/libfuzzer/crash-4dae7519b058e7104e2c169b5c41c70d1745eb89",
       "class": "asan-heap-buffer-overflow",
       "top_frames": [
         "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
         "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
         "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
-        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
-        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
+        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
+        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
       ],
-      "stack_hash": "a8a67a2ce788a00d",
+      "stack_hash": "221a5cfcd614d03b",
       "deterministic": true,
-      "sha256": "042add4e56837a02266033e19ded4b400bd3c2b102d658a806867944b75d792c",
-      "size": 204,
-      "engine": "libfuzzer",
-      "slice_index": 2
-    },
-    {
-      "artifact": "/content/p4_adaptive_work/kv_config/20261221T114559Z/crashes/libfuzzer/crash-18330947b18c6b94c96d177de8a2d91a1fafceff",
-      "class": "asan-heap-buffer-overflow",
-      "top_frames": [
-        "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
-        "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
-        "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
-        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
-        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
-      ],
-      "stack_hash": "a8a67a2ce788a00d",
-      "deterministic": true,
-      "sha256": "a87d47eb4866ac43261b24666bad18310e389f92866ddde0eaf7df99a6768033",
-      "size": 90,
-      "engine": "libfuzzer",
-      "slice_index": 2
-    },
-    {
-      "artifact": "/content/p4_adaptive_work/kv_config/20261221T114559Z/crashes/libfuzzer/crash-19ab2694f86b40c0b4144410ca57a409ce177d15",
-      "class": "asan-heap-buffer-overflow",
-      "top_frames": [
-        "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
-        "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
-        "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
-        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
-        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
-      ],
-      "stack_hash": "a8a67a2ce788a00d",
-      "deterministic": true,
-      "sha256": "ae0245f56d14900efc1f9bb86e893781b44a5a6f837420a7d8653de8ae37726a",
+      "sha256": "6d37515f4d344e6ab812ff6b4d89e86bf4cbbbad19a89200080db5a5e53f7f93",
       "size": 19,
       "engine": "libfuzzer",
       "slice_index": 2
     },
     {
-      "artifact": "/content/p4_adaptive_work/kv_config/20261221T114559Z/crashes/libfuzzer/crash-1c842a2c91bdc1420396bb8991aac54681915c4a",
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/crashes/libfuzzer/crash-55dbc1e92a09d53dd7d9bbd732515276901905a4",
       "class": "asan-heap-buffer-overflow",
       "top_frames": [
         "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
         "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
         "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
-        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
-        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
+        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
+        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
       ],
-      "stack_hash": "a8a67a2ce788a00d",
+      "stack_hash": "221a5cfcd614d03b",
       "deterministic": true,
-      "sha256": "44d13eabfd897879e0dc4b5fa6fb3a467e6bb0987e53090944e158e98ade0527",
-      "size": 213,
+      "sha256": "4639a6bcc25a4253bf3e0dead9f80ab5826429a59b755f5e9de98b7fb5c97ca9",
+      "size": 211,
       "engine": "libfuzzer",
       "slice_index": 2
     },
     {
-      "artifact": "/content/p4_adaptive_work/kv_config/20261221T114559Z/crashes/libfuzzer/crash-1e2a1337f5914253d7871adbba579543563c0ae5",
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/slices/003-aflplusplus/out/default/crashes/id:000000,sig:06,src:000056+000120,time:10,execs:511,op:splice,rep:4",
       "class": "asan-heap-buffer-overflow",
       "top_frames": [
         "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
         "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
         "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
-        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
-        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
+        "main (/content/final_adaptive_work/kv_config/20261221T130011Z/build-aflplusplus/fuzz_target+0x109b3a) (BuildId: 7e85a776b7dba5ed5ef7e16a0cb62b1528cbd8de)",
+        "__libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: 36332baa6d9a6dea0fc8a69c4fabb902da2741ed)"
       ],
-      "stack_hash": "a8a67a2ce788a00d",
+      "stack_hash": "221a5cfcd614d03b",
       "deterministic": true,
-      "sha256": "365643c92b2354db486247fafd31a55062452b29f4fa2c1a3b93fbd21ff0b633",
-      "size": 160,
-      "engine": "libfuzzer",
-      "slice_index": 2
+      "sha256": "2b6291706d39e9defba11c15d9905ef1ad5219c7110c63d8cb3b75c9d0b181f9",
+      "size": 87,
+      "engine": "aflplusplus",
+      "slice_index": 3
     },
     {
-      "artifact": "/content/p4_adaptive_work/kv_config/20261221T114559Z/crashes/libfuzzer/crash-2019d9f16b596187c9ac28781cca72732ce40e64",
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/slices/003-aflplusplus/out/default/crashes/id:000001,sig:06,src:000056+000064,time:19,execs:612,op:splice,rep:5",
       "class": "asan-heap-buffer-overflow",
       "top_frames": [
         "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
         "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
         "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
-        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
-        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
+        "main (/content/final_adaptive_work/kv_config/20261221T130011Z/build-aflplusplus/fuzz_target+0x109b3a) (BuildId: 7e85a776b7dba5ed5ef7e16a0cb62b1528cbd8de)",
+        "__libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: 36332baa6d9a6dea0fc8a69c4fabb902da2741ed)"
       ],
-      "stack_hash": "a8a67a2ce788a00d",
+      "stack_hash": "221a5cfcd614d03b",
       "deterministic": true,
-      "sha256": "29961d1a2a4723c2638b6a849ccd52c6dd76e03bbaf76840087565738f81f928",
-      "size": 180,
-      "engine": "libfuzzer",
-      "slice_index": 2
+      "sha256": "90af43411d50c81175a4b999d3850261b1125550c00a4332fc65ffab5ce8d995",
+      "size": 94,
+      "engine": "aflplusplus",
+      "slice_index": 3
     },
     {
-      "artifact": "/content/p4_adaptive_work/kv_config/20261221T114559Z/crashes/libfuzzer/crash-23ee1a2fa43c438657acb0f950a719fb3721731a",
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/slices/003-aflplusplus/out/default/crashes/id:000002,sig:06,src:000128+000109,time:34,execs:874,op:splice,rep:5",
       "class": "asan-heap-buffer-overflow",
       "top_frames": [
         "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
         "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
         "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
-        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
-        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
+        "main (/content/final_adaptive_work/kv_config/20261221T130011Z/build-aflplusplus/fuzz_target+0x109b3a) (BuildId: 7e85a776b7dba5ed5ef7e16a0cb62b1528cbd8de)",
+        "__libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: 36332baa6d9a6dea0fc8a69c4fabb902da2741ed)"
       ],
-      "stack_hash": "a8a67a2ce788a00d",
+      "stack_hash": "221a5cfcd614d03b",
       "deterministic": true,
-      "sha256": "9b3930cc548941de5d94faabfb7bc8aac288b242ffacba8cb89d14c21b9fae9b",
-      "size": 103,
-      "engine": "libfuzzer",
-      "slice_index": 2
+      "sha256": "b8f651ca056ad709c66ac088b518c419b70052e3cdfe4ca4b38d544ddb83b3be",
+      "size": 169,
+      "engine": "aflplusplus",
+      "slice_index": 3
     },
     {
-      "artifact": "/content/p4_adaptive_work/kv_config/20261221T114559Z/crashes/libfuzzer/crash-28e25d8d85a78a86fe2305b395d541c2a577857c",
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/slices/003-aflplusplus/out/default/crashes/id:000003,sig:06,src:000128+000039,time:40,execs:908,op:splice,rep:14",
       "class": "asan-heap-buffer-overflow",
       "top_frames": [
         "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
         "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
         "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
-        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
-        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
+        "main (/content/final_adaptive_work/kv_config/20261221T130011Z/build-aflplusplus/fuzz_target+0x109b3a) (BuildId: 7e85a776b7dba5ed5ef7e16a0cb62b1528cbd8de)",
+        "__libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: 36332baa6d9a6dea0fc8a69c4fabb902da2741ed)"
       ],
-      "stack_hash": "a8a67a2ce788a00d",
+      "stack_hash": "221a5cfcd614d03b",
       "deterministic": true,
-      "sha256": "c4038d86a3edd5e5eb40fff8701658f5e91e3b2022c808f7ad217fb6645e98c8",
-      "size": 117,
-      "engine": "libfuzzer",
-      "slice_index": 2
+      "sha256": "2053d56d1f60f244e55f78880004b9f57ff7dfa291dbab4275dcd348d63eaee0",
+      "size": 34,
+      "engine": "aflplusplus",
+      "slice_index": 3
     },
     {
-      "artifact": "/content/p4_adaptive_work/kv_config/20261221T114559Z/crashes/libfuzzer/crash-2a377bca58135a96aec442e412e3add2ed8a0e2a",
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/slices/003-aflplusplus/out/default/crashes/id:000004,sig:06,src:000089,time:151,execs:2748,op:havoc,rep:3",
       "class": "asan-heap-buffer-overflow",
       "top_frames": [
         "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
         "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
         "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
-        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
-        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
+        "main (/content/final_adaptive_work/kv_config/20261221T130011Z/build-aflplusplus/fuzz_target+0x109b3a) (BuildId: 7e85a776b7dba5ed5ef7e16a0cb62b1528cbd8de)",
+        "__libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: 36332baa6d9a6dea0fc8a69c4fabb902da2741ed)"
       ],
-      "stack_hash": "a8a67a2ce788a00d",
+      "stack_hash": "221a5cfcd614d03b",
       "deterministic": true,
-      "sha256": "9e5133b61d8f4e2ff93e573d2af9ace86a445773810556f085362fcf8234fffd",
-      "size": 90,
-      "engine": "libfuzzer",
-      "slice_index": 2
+      "sha256": "58730a65c0efcad00343469524fd41eeac82b8264b55b9d541a0c9839c2ff7fe",
+      "size": 40,
+      "engine": "aflplusplus",
+      "slice_index": 3
     },
     {
-      "artifact": "/content/p4_adaptive_work/kv_config/20261221T114559Z/crashes/libfuzzer/crash-2ea5bc88263b0ac8bbe395268ede5a0337c971ee",
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/slices/003-aflplusplus/out/default/crashes/id:000005,sig:06,src:000110+000026,time:438,execs:3997,op:splice,rep:2",
       "class": "asan-heap-buffer-overflow",
       "top_frames": [
         "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
         "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
         "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
-        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
-        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
+        "main (/content/final_adaptive_work/kv_config/20261221T130011Z/build-aflplusplus/fuzz_target+0x109b3a) (BuildId: 7e85a776b7dba5ed5ef7e16a0cb62b1528cbd8de)",
+        "__libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: 36332baa6d9a6dea0fc8a69c4fabb902da2741ed)"
       ],
-      "stack_hash": "a8a67a2ce788a00d",
+      "stack_hash": "221a5cfcd614d03b",
       "deterministic": true,
-      "sha256": "e327bf2098a81251c555d5816e7bd38dc21a30ee1e30d5de2cd808824fb2d758",
-      "size": 61,
-      "engine": "libfuzzer",
-      "slice_index": 2
+      "sha256": "32df24eee292c36fbfb8da7655d89f179c45969526d534389ad2dc86e31a5748",
+      "size": 168,
+      "engine": "aflplusplus",
+      "slice_index": 3
     },
     {
-      "artifact": "/content/p4_adaptive_work/kv_config/20261221T114559Z/crashes/libfuzzer/crash-314aec0a388faa03ad8613a3c2979fe9a3305ee1",
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/slices/003-aflplusplus/out/default/crashes/id:000006,sig:06,src:000110+000017,time:452,execs:4075,op:splice,rep:4",
       "class": "asan-heap-buffer-overflow",
       "top_frames": [
         "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
         "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
         "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
-        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
-        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
+        "main (/content/final_adaptive_work/kv_config/20261221T130011Z/build-aflplusplus/fuzz_target+0x109b3a) (BuildId: 7e85a776b7dba5ed5ef7e16a0cb62b1528cbd8de)",
+        "__libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: 36332baa6d9a6dea0fc8a69c4fabb902da2741ed)"
       ],
-      "stack_hash": "a8a67a2ce788a00d",
+      "stack_hash": "221a5cfcd614d03b",
       "deterministic": true,
-      "sha256": "1758297ba52cb9382f422d3a973308616d54057aa85e7ba94c9a3c1577128e00",
-      "size": 109,
-      "engine": "libfuzzer",
-      "slice_index": 2
+      "sha256": "eaefa751c0d7ed53d598b49898fb4b47067cacbabec62754a152b8cdfd73943f",
+      "size": 10,
+      "engine": "aflplusplus",
+      "slice_index": 3
     },
     {
-      "artifact": "/content/p4_adaptive_work/kv_config/20261221T114559Z/crashes/libfuzzer/crash-41f634b4f654a71675f22d3e9d15599c937cfd72",
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/slices/003-aflplusplus/out/default/crashes/id:000007,sig:06,src:000046+000127,time:533,execs:5473,op:splice,rep:9",
       "class": "asan-heap-buffer-overflow",
       "top_frames": [
         "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
         "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
         "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
-        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
-        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
+        "main (/content/final_adaptive_work/kv_config/20261221T130011Z/build-aflplusplus/fuzz_target+0x109b3a) (BuildId: 7e85a776b7dba5ed5ef7e16a0cb62b1528cbd8de)",
+        "__libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: 36332baa6d9a6dea0fc8a69c4fabb902da2741ed)"
       ],
-      "stack_hash": "a8a67a2ce788a00d",
+      "stack_hash": "221a5cfcd614d03b",
       "deterministic": true,
-      "sha256": "e30ecf2155c0e7b62012ea877530ebc9860515a36e0ddfa1d00b5c81d8202e75",
-      "size": 116,
-      "engine": "libfuzzer",
-      "slice_index": 2
+      "sha256": "89bf0e2dab20ec6ce19a4953df8c6119bc43e2010711748a852ff724983cc034",
+      "size": 150,
+      "engine": "aflplusplus",
+      "slice_index": 3
     },
     {
-      "artifact": "/content/p4_adaptive_work/kv_config/20261221T114559Z/crashes/libfuzzer/crash-4417cde5cabf8b08178e2e27daa256d23e9ce701",
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/slices/003-aflplusplus/out/default/crashes/id:000008,sig:06,src:000046+000043,time:552,execs:5698,op:splice,rep:2",
       "class": "asan-heap-buffer-overflow",
       "top_frames": [
         "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
         "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
         "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
-        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
-        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
+        "main (/content/final_adaptive_work/kv_config/20261221T130011Z/build-aflplusplus/fuzz_target+0x109b3a) (BuildId: 7e85a776b7dba5ed5ef7e16a0cb62b1528cbd8de)",
+        "__libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: 36332baa6d9a6dea0fc8a69c4fabb902da2741ed)"
       ],
-      "stack_hash": "a8a67a2ce788a00d",
+      "stack_hash": "221a5cfcd614d03b",
       "deterministic": true,
-      "sha256": "4b5b327aa68469abcd602a26af11100748bb0bd913e23a161d1ce16ddabc6632",
-      "size": 148,
-      "engine": "libfuzzer",
-      "slice_index": 2
+      "sha256": "8a2fe9e88982548160f72d10d7639ffea20a0f45c0b46acc9eb084dc281d269f",
+      "size": 138,
+      "engine": "aflplusplus",
+      "slice_index": 3
     },
     {
-      "artifact": "/content/p4_adaptive_work/kv_config/20261221T114559Z/crashes/libfuzzer/crash-495ac77da3155fab6ab7691d958bfe6a2100b688",
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/slices/003-aflplusplus/out/default/crashes/id:000009,sig:06,src:000048+000024,time:654,execs:7495,op:splice,rep:3",
       "class": "asan-heap-buffer-overflow",
       "top_frames": [
         "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
         "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
         "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
-        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
-        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
+        "main (/content/final_adaptive_work/kv_config/20261221T130011Z/build-aflplusplus/fuzz_target+0x109b3a) (BuildId: 7e85a776b7dba5ed5ef7e16a0cb62b1528cbd8de)",
+        "__libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: 36332baa6d9a6dea0fc8a69c4fabb902da2741ed)"
       ],
-      "stack_hash": "a8a67a2ce788a00d",
+      "stack_hash": "221a5cfcd614d03b",
       "deterministic": true,
-      "sha256": "09772636a11bacf2b757f3cafb2cbc19d1f9cf255f950047faa62e9c8f61ad77",
-      "size": 61,
-      "engine": "libfuzzer",
-      "slice_index": 2
+      "sha256": "e9f679fe81d27228b5aa1ab1d43f8ba75f272a2d665c479739806fb6e35b6487",
+      "size": 75,
+      "engine": "aflplusplus",
+      "slice_index": 3
+    },
+    {
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/slices/003-aflplusplus/out/default/crashes/id:000010,sig:06,src:000046+000076,time:803,execs:8830,op:splice,rep:15",
+      "class": "asan-heap-buffer-overflow",
+      "top_frames": [
+        "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
+        "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
+        "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
+        "main (/content/final_adaptive_work/kv_config/20261221T130011Z/build-aflplusplus/fuzz_target+0x109b3a) (BuildId: 7e85a776b7dba5ed5ef7e16a0cb62b1528cbd8de)",
+        "__libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: 36332baa6d9a6dea0fc8a69c4fabb902da2741ed)"
+      ],
+      "stack_hash": "221a5cfcd614d03b",
+      "deterministic": true,
+      "sha256": "6c1e0fcbfb2fc7aea1a99ad0553ca0cd7b49a676d4aceee1b0003116fa7c52e2",
+      "size": 215,
+      "engine": "aflplusplus",
+      "slice_index": 3
+    },
+    {
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/slices/003-aflplusplus/out/default/crashes/id:000011,sig:06,src:000056+000055,time:3865,execs:49440,op:splice,rep:2",
+      "class": "asan-heap-buffer-overflow",
+      "top_frames": [
+        "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
+        "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
+        "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
+        "main (/content/final_adaptive_work/kv_config/20261221T130011Z/build-aflplusplus/fuzz_target+0x109b3a) (BuildId: 7e85a776b7dba5ed5ef7e16a0cb62b1528cbd8de)",
+        "__libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: 36332baa6d9a6dea0fc8a69c4fabb902da2741ed)"
+      ],
+      "stack_hash": "221a5cfcd614d03b",
+      "deterministic": true,
+      "sha256": "97fcb49c6fbed2fd3111f7d61f6da555beba208bdbbb698a4102030f8d8b6fea",
+      "size": 54,
+      "engine": "aflplusplus",
+      "slice_index": 3
     }
   ],
   "unique_bugs": [
     {
-      "artifact": "/content/p4_adaptive_work/kv_config/20261221T114559Z/crashes/libfuzzer/crash-00c3f5cf80a98b21d17350675e6b859954426bd6",
+      "artifact": "/content/final_adaptive_work/kv_config/20261221T130011Z/crashes/libfuzzer/crash-076553d9a96b75ca0a29df2b7188e78fb146bb1c",
       "class": "asan-heap-buffer-overflow",
       "top_frames": [
         "fill_buffer /content/aifuzz/harness/examples/kv_config/fuzz_target.c:42:12",
         "apply_setting /content/aifuzz/harness/examples/kv_config/fuzz_target.c:65:5",
         "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/kv_config/fuzz_target.c:84:11",
-        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
-        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/p4_adaptive_work/kv_config/20261221T114559Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
+        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)",
+        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/final_adaptive_work/kv_config/20261221T130011Z/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: 83944a94f926f1dd6bb5bc9b2e496cdd10d83393)"
       ],
-      "stack_hash": "a8a67a2ce788a00d",
+      "stack_hash": "221a5cfcd614d03b",
       "deterministic": true,
-      "sha256": "d45b61f3f3175862ad49cc89b851b514f59b39bd23798d1dd95a5dd3d729c1d3",
-      "size": 39,
+      "sha256": "ec80f05112862f513312db9fd62475304b0898dafb8b1855773b7b8c182ee4c6",
+      "size": 117,
       "engine": "libfuzzer",
       "slice_index": 0
     }
   ],
-  "campaign_dir": "/content/p4_adaptive_work/kv_config/20261221T114559Z"
+  "errors": [],
+  "campaign_dir": "/content/final_adaptive_work/kv_config/20261221T130011Z"
 }

@@ -1,6 +1,6 @@
 {
   "schema": "aifuzz.e2e.v1",
-  "generated": "2026-12-21T11:44:47.497214+00:00",
+  "generated": "2026-12-21T13:00:02.490031+00:00",
   "elapsed_sec": null,
   "passed": 20,
   "failed": 0,
@@ -20,7 +20,7 @@
     {
       "check": "positive_minimized",
       "ok": true,
-      "detail": "minimized 36 -> 10 bytes"
+      "detail": "minimized 18 -> 10 bytes"
     },
     {
       "check": "positive_cross_engine",
@@ -37,14 +37,14 @@
     {
       "check": "reject_wrong_stack_hash",
       "ok": true,
-      "detail": "claimed stack hash 0000000000000000 does not match observed a8a67a2ce788a00d",
+      "detail": "claimed stack hash 0000000000000000 does not match observed 221a5cfcd614d03b",
       "verdict_status": "rejected",
       "verdict_level": "L0"
     },
     {
       "check": "reject_wrong_sha256",
       "ok": true,
-      "detail": "artifact sha256 mismatch (claim 0000000000000000000000000000000000000000000000000000000000000000 != actual 9611e97723593",
+      "detail": "artifact sha256 mismatch (claim 0000000000000000000000000000000000000000000000000000000000000000 != actual 9a3a8d8a388af",
       "verdict_status": "rejected",
       "verdict_level": "L0"
     },
@@ -79,7 +79,7 @@
     {
       "check": "reject_non_deterministic",
       "ok": true,
-      "detail": "non-deterministic crash: 5/10 replays crashed",
+      "detail": "non-deterministic crash: 4/10 replays crashed",
       "verdict_status": "rejected",
       "verdict_level": "L0"
     },
@@ -114,7 +114,7 @@
     {
       "check": "positive_fix_remediated_l6",
       "ok": true,
-      "detail": "status=verified level=L6 functional=True variants=True",
+      "detail": "status=verified level=L6 functional=True variants=True valid=4",
       "verdict_status": "verified",
       "verdict_level": "L6"
     },

@@ -75,6 +75,7 @@ def cmd_doctor(args):
         info["rust"] = rust_adapter_mod.detect_rust_toolchain()
     except Exception as e:  # noqa: BLE001
         info["rust"] = {"available": False, "detail": str(e)}
+    info["tools"] = {"patch": bool(shutil.which("patch"))}
     core_ok = bool(info["python_ok"] and engines.get("libfuzzer") and targets)
     info["ok"] = core_ok and (not sandbox_required or bool(sb_probe.get("ok")))
     if args.json:
@@ -91,10 +92,11 @@ def cmd_doctor(args):
         print("  sandbox: %s%s" % ("%s (probe %s)" % (sb_detect.get("backend"), "ok" if sb_probe.get("ok") else "failed: " + str(sb_probe.get("detail", ""))[:60])
                                    if sb_detect.get("available") else sb_detect.get("detail"),
                                    " [REQUIRED]" if sandbox_required else " [optional]"))
+        print("  patch: %s" % ("ok" if info["tools"]["patch"] else "MISSING (required for L5/L6 fix verification)"))
         rust_info = info.get("rust") or {}
         print("  rust/cargo-fuzz: %s" % (
             "AVAILABLE (%s)" % rust_info.get("detail", "")
-            if rust_info.get("available") else "missing (%s)" % str(rust_info.get("detail", ""))[:80]))
+            if rust_info.get("available") else "missing (%s)" % str(rust_info.get("detail", ""))[:220]))
         status_line = "READY" if info["ok"] else (
             "NOT READY (AIFUZZ_SANDBOX=require but sandbox unusable)" if core_ok
             else "NOT READY (need python>=3.10, clang/libFuzzer, targets)")
@@ -380,6 +382,26 @@ def _render_campaign_md(rep):
     if af:
         lines.append("- final coverage: %s%% (%s/%s functions)" % (
             af.get("pct"), af.get("reached"), af.get("total")))
+    sched = (c.get("scheduler") if isinstance(c, dict) else None) or {}
+    if isinstance(sched, dict) and sched.get("allocations"):
+        lines.append("")
+        lines.append("## Scheduler")
+        lines.append("")
+        lines.append("- mode: %s | algorithm: %s | slices: %s | seconds: %s"
+                     % (sched.get("mode"), sched.get("algorithm"),
+                        sched.get("total_slices"), sched.get("total_seconds")))
+        for name, alloc in sorted((sched.get("allocations") or {}).items()):
+            lines.append("- %s: %s slices, %.1f%% (%.2fs), mean reward %s"
+                         % (name, alloc.get("slices"), float(alloc.get("allocation_pct") or 0),
+                            float(alloc.get("seconds") or 0),
+                            alloc.get("mean_reward")))
+    errs = rep.get("errors") or c.get("errors") or []
+    if errs:
+        lines.append("")
+        lines.append("## Slice errors")
+        lines.append("")
+        for e in errs[:10]:
+            lines.append("- slice %s [%s]: %s" % (e.get("slice"), e.get("engine"), e.get("error")))
     lines.append("")
     lines.append("## Engines")
     lines.append("")
@@ -417,6 +439,9 @@ def cmd_report(args):
         md = regression_mod.render_regression_markdown(rep)
     elif rep.get("schema") == bisect_mod.BISECT_SCHEMA:
         md = "# Bisect Report\n\n```\n%s\n```\n" % bisect_mod.render_bisect_text(rep)
+    elif (rep.get("schema") == getattr(benchmark_mod, "BENCHMARK_SCHEMA", "aifuzz.benchmark.v1")
+          or ("aggregate" in rep and "suite" in rep and isinstance(rep.get("targets"), list))):
+        md = benchmark_mod.render_markdown(rep)
     elif "campaign" in rep and isinstance(rep.get("campaign"), dict):
         md = _render_campaign_md(rep)
     elif "targets" in rep and isinstance(rep.get("targets"), list):
@@ -486,7 +511,8 @@ def cmd_coordinator(args):
     coord = dist_mod.Coordinator(
         args.workdir, token=args.token, host=args.host, port=args.port,
         lease_sec=args.lease_sec, max_retries=args.max_retries)
-    print(json.dumps({"coordinator": coord.url, "token": coord.token,
+    shown_token = coord.token if args.token is None else "<redacted; use --token value>"
+    print(json.dumps({"coordinator": coord.url, "token": shown_token,
                       "workdir": str(coord.workdir), "host": coord.host,
                       "port": coord.port}, indent=2), flush=True)
     try:
@@ -507,17 +533,30 @@ def cmd_worker(args):
     worker = dist_mod.Worker(
         args.coordinator, token, worker_id=args.worker_id, workdir=args.workdir,
         poll_interval=args.poll_interval)
-    max_jobs = 1 if args.once else args.max_jobs
+    processed = None
+    rc = 0
     try:
-        processed = worker.run_forever(max_jobs=max_jobs)
+        if args.once:
+            worker.register()
+            res = worker.run_once()
+            processed = 0 if res is None else 1
+            if res is None:
+                print("worker: queue empty (--once)", file=sys.stderr)
+        else:
+            processed = worker.run_forever(max_jobs=args.max_jobs)
     except KeyboardInterrupt:
         processed = None
+    except Exception as e:  # noqa: BLE001
+        print("worker error: %s" % e, file=sys.stderr)
+        rc = 2
     finally:
         worker.close()
+    last_error = getattr(worker, "_last_error", None)
+    if rc == 0 and last_error:
+        rc = 1
     print(json.dumps({"worker_id": worker.worker_id, "processed": processed,
-                      "last_error": getattr(worker, "_last_error", None)},
-                     indent=2))
-    return 0
+                      "last_error": last_error}, indent=2))
+    return rc
 
 
 def cmd_enqueue(args):
@@ -543,6 +582,21 @@ def cmd_jobs(args):
     try:
         if args.status:
             out = _coord_http(args.coordinator, token, "GET", "/api/v1/status")
+        elif args.metrics:
+            if args.prometheus:
+                url = args.coordinator.rstrip("/") + "/api/v1/metrics?format=prometheus"
+                req = urllib.request.Request(url, headers={"X-AIFuzz-Token": token or ""})
+                try:
+                    with urllib.request.urlopen(req, timeout=30) as resp:
+                        print(resp.read().decode("utf-8", "replace"))
+                    return 0
+                except urllib.error.HTTPError as e:
+                    print("coordinator HTTP %d: %s" % (e.code, e.read().decode("utf-8", "replace")[:400]), file=sys.stderr)
+                    return 2
+                except urllib.error.URLError as e:
+                    print("coordinator connection failed: %s" % e, file=sys.stderr)
+                    return 2
+            out = _coord_http(args.coordinator, token, "GET", "/api/v1/metrics")
         else:
             q = {}
             if args.state:
@@ -564,7 +618,7 @@ def build_parser():
     ap = argparse.ArgumentParser(
         prog="aifuzz",
         description="AIFuzz: verification-first, AI-led fuzzing harness (scope -> validate -> fuzz -> triage -> verify).",
-        epilog="Subcommands `check`, `fuzz`, `orchestrate`, `agent` pass all following options to their module "
+        epilog="Subcommands `check`, `fuzz`, `orchestrate`, `agent`, `benchmark`, `fix-agent` pass all following options to their module "
                "(run `aifuzz check --help` etc.).")
     ap.add_argument("--version", action="version", version="aifuzz %s" % __version__)
     sub = ap.add_subparsers(dest="command", required=True)
@@ -699,13 +753,15 @@ def build_parser():
     p.add_argument("--cov-sample", type=float, default=None)
     p.set_defaults(func=cmd_enqueue)
 
-    p = sub.add_parser("jobs", help="query coordinator job queue or status")
+    p = sub.add_parser("jobs", help="query coordinator job queue, status or metrics")
     p.add_argument("--coordinator", required=True)
     p.add_argument("--token", default=None)
     p.add_argument("--state", default=None)
     p.add_argument("--target", default=None)
     p.add_argument("--limit", type=int, default=None)
-    p.add_argument("--status", action="store_true", help="show coordinator status/metrics instead of jobs")
+    p.add_argument("--status", action="store_true", help="show coordinator status instead of jobs")
+    p.add_argument("--metrics", action="store_true", help="show coordinator metrics JSON")
+    p.add_argument("--prometheus", action="store_true", help="with --metrics, emit Prometheus text format")
     p.set_defaults(func=cmd_jobs)
 
     p = sub.add_parser("mcp", help="run the AIFuzz MCP server on stdio")

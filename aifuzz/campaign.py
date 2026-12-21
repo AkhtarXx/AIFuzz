@@ -122,7 +122,12 @@ def run_campaign(target_name, duration_min, engines_wanted, workdir, cov_sample_
         print("no available engines for %s" % target_name)
         return 2
 
-    seconds = int(duration_min * 60)
+    if (isinstance(duration_min, bool)
+            or not isinstance(duration_min, (int, float))
+            or not math.isfinite(float(duration_min)) or float(duration_min) <= 0):
+        print("invalid duration: %r" % (duration_min,))
+        return 2
+    seconds = max(1, int(round(duration_min * 60)))
     run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     camp_root = Path(workdir) / target_name / run_id
     camp_root.mkdir(parents=True, exist_ok=True)
@@ -299,8 +304,13 @@ def run_campaign(target_name, duration_min, engines_wanted, workdir, cov_sample_
                     stats[k] = fs[k]
         if name == "libfuzzer":
             rates = [int(x) for x in re.findall(r"exec/s:\s*(\d+)", log_text)]
-            if rates:
+            avg = re.findall(r"stat::average_exec_per_sec:\s*(\d+)", log_text)
+            if avg:
+                rates.append(int(avg[-1]))
+            if rates and max(rates) > 0:
                 stats["execs_per_sec"] = max(rates)
+            elif stats.get("execs_done") and elapsed > 0:
+                stats["execs_per_sec"] = round(stats["execs_done"] / elapsed, 2)
         engine_stats[name] = stats
         artifacts = []
         ecrash = crash_root / name
@@ -500,6 +510,7 @@ def run_engine_slice(ctx):
         return result
 
     run_error = None
+    engine_t0 = time.time()
     try:
         with open(log_path, "w", encoding="utf-8", errors="replace") as log_f:
             r = subprocess.run(cmd, stdout=log_f, stderr=log_f, env=env,
@@ -510,8 +521,7 @@ def run_engine_slice(ctx):
         run_error = "engine slice timed out"
     except OSError as exc:
         run_error = "engine launch failed: %s" % exc
-    if run_error:
-        result["error"] = run_error
+    result["seconds"] = max(0.001, time.time() - engine_t0)
 
     # Sync newly discovered inputs back into the shared corpus.
     sources = []
@@ -525,10 +535,12 @@ def run_engine_slice(ctx):
                         sources.append(queue)
         else:
             sources.append(src)
+    synced = 0
     try:
         for f in _dir_files(corpus_dir):
             seen.add(file_hash(f))
-        copy_new(sources, corpus_dir, seen, fuzz["max_len"] * 4)
+        synced = copy_new(sources, corpus_dir, seen, fuzz["max_len"] * 4)
+        result["synced_from_other_engines"] = synced
     except Exception as exc:  # pragma: no cover - defensive
         result.setdefault("error", "sync error: %s" % exc)
 
@@ -549,7 +561,10 @@ def run_engine_slice(ctx):
             artifacts += _dir_files(cdir)
     artifacts = sorted(set(artifacts))
     result["crash_files"] = len(artifacts)
-    result["crashes"] = len(artifacts)
+    if run_error and not (crashy and artifacts):
+        result["error"] = run_error
+    elif run_error:
+        result["expected_crash_exit"] = run_error
 
     if artifacts and binary is not None:
         try:
@@ -569,6 +584,9 @@ def run_engine_slice(ctx):
             result["non_reproducible"] = len(non_crashes)
         except Exception as exc:  # pragma: no cover - defensive
             result.setdefault("error", "crash replay error: %s" % exc)
+    # Reward unique reproduced bugs, not raw crash-file volume (expected-crash
+    # targets can emit hundreds of files for one root cause).
+    result["crashes"] = len(result["crash_records"])
 
     if cv_binary is not None:
         try:
@@ -762,6 +780,8 @@ def run_adaptive_slices(scheduler, slice_runner, total_sec, available=None,
             "crash_files": int(crash_files) if float(crash_files).is_integer() else crash_files,
             "execs": int(execs) if float(execs).is_integer() else execs,
             "non_reproducible": int(non_repro) if float(non_repro).is_integer() else non_repro,
+            "synced_from_other_engines": int(_metric_nonneg(
+                res.get("synced_from_other_engines", 0), 0.0)),
             "meta": meta_copy,
         }
         if coverage_record is not None:
@@ -839,7 +859,7 @@ def run_adaptive_campaign(target_name, duration_min, engines_wanted, workdir,
             print("no available engines for %s" % target_name)
             return 2
 
-    seconds = max(1, int(duration_min * 60))
+    seconds = max(1, int(round(duration_min * 60)))
     run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     camp_root = Path(workdir) / target_name / run_id
     camp_root.mkdir(parents=True, exist_ok=True)
@@ -892,9 +912,13 @@ def run_adaptive_campaign(target_name, duration_min, engines_wanted, workdir,
         scheduler = scheduler_obj
     else:
         # --slice-sec bounds each slice; min == max keeps CLI slices predictable.
-        scheduler = EngineScheduler(
-            engines, seed=seed, min_slice_sec=slice_sec,
-            max_slice_sec=slice_sec)
+        try:
+            scheduler = EngineScheduler(
+                engines, seed=seed, min_slice_sec=slice_sec,
+                max_slice_sec=slice_sec)
+        except ValueError as e:
+            print("scheduler error: %s" % e)
+            return 2
 
     cov_build_dir = camp_root / "build-coverage"
     baseline_cov = 0.0
@@ -935,7 +959,10 @@ def run_adaptive_campaign(target_name, duration_min, engines_wanted, workdir,
     slices = adaptive["slices"]
     unique_bugs = adaptive["unique_bugs"]
     all_crashes = adaptive["crashes"]
+    adaptive_errors = adaptive.get("errors") or []
+    successful_slices = [s for s in slices if not s.get("error")]
     final_files = len(list(corpus_dir.iterdir()))
+    synced_total = sum(int(s.get("synced_from_other_engines", 0) or 0) for s in slices)
 
     final_cov = {}
     if cv_binary is not None:
@@ -1017,7 +1044,7 @@ def run_adaptive_campaign(target_name, duration_min, engines_wanted, workdir,
         },
         "corpus": {
             "initial_files": initial_files, "final_files": final_files,
-            "synced_from_other_engines": 0,
+            "synced_from_other_engines": synced_total,
             "minimized_files": minimized_files,
         },
         "coverage_samples": samples,
@@ -1025,6 +1052,7 @@ def run_adaptive_campaign(target_name, duration_min, engines_wanted, workdir,
         "engine_stats": engine_stats,
         "crashes": all_crashes,
         "unique_bugs": unique_bugs,
+        "errors": adaptive_errors,
         "campaign_dir": str(camp_root),
     }
     out = Path(report_path) if report_path else Path(workdir) / target_name / "last_report.json"
@@ -1046,14 +1074,22 @@ def run_adaptive_campaign(target_name, duration_min, engines_wanted, workdir,
             print("  [%s] %s: %s" % (b.get("engine"), b.get("class"), b.get("artifact")))
     else:
         print("unique bugs: 0")
+    if adaptive_errors:
+        print("slice errors: %d" % len(adaptive_errors))
+        for e in adaptive_errors[:5]:
+            print("  slice %s [%s]: %s" % (e.get("slice"), e.get("engine"), e.get("error")))
     print("report: %s" % out)
     print("campaign dir: %s" % camp_root)
+    if adaptive_errors and not successful_slices:
+        print("campaign failed: all adaptive slices errored")
+        return 1
     return 0
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(
-        description="AIFuzz campaign runner: multi-engine parallel fuzzing with shared corpus, coverage sampling, crash aggregation and corpus minimization",
+        prog="aifuzz fuzz",
+        description="AIFuzz campaign runner: multi-engine parallel/adaptive fuzzing with shared corpus, coverage sampling, crash aggregation and corpus minimization",
         epilog="campaigns stack: each run resumes workdir/<target>/latest_corpus from the previous campaign (use --fresh to start over)")
     ap.add_argument("--target", required=True)
     ap.add_argument("--duration", type=float, required=True, help="minutes")

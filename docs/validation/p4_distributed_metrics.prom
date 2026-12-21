@@ -1,0 +1,87 @@
+# HELP aifuzz_workers Number of registered workers.
+# TYPE aifuzz_workers gauge
+aifuzz_workers 1
+# HELP aifuzz_workers_online Number of workers seen within the liveness window.
+# TYPE aifuzz_workers_online gauge
+aifuzz_workers_online 1
+# HELP aifuzz_jobs Jobs by state.
+# TYPE aifuzz_jobs gauge
+aifuzz_jobs{state="queued"} 0
+aifuzz_jobs{state="leased"} 0
+aifuzz_jobs{state="done"} 2
+aifuzz_jobs{state="failed"} 0
+# HELP aifuzz_workers_by_status Workers by status.
+# TYPE aifuzz_workers_by_status gauge
+aifuzz_workers_by_status{status="stopping"} 1
+# HELP aifuzz_corpus_blobs Corpus metadata entries.
+# TYPE aifuzz_corpus_blobs gauge
+aifuzz_corpus_blobs 173
+# HELP aifuzz_corpus_bytes Sum of corpus blob sizes.
+# TYPE aifuzz_corpus_bytes gauge
+aifuzz_corpus_bytes 8929
+# HELP aifuzz_artifact_blobs Artifact metadata entries.
+# TYPE aifuzz_artifact_blobs gauge
+aifuzz_artifact_blobs 147
+# HELP aifuzz_artifact_bytes Sum of artifact blob sizes.
+# TYPE aifuzz_artifact_bytes gauge
+aifuzz_artifact_bytes 10457
+# HELP aifuzz_poc_blobs PoC metadata entries.
+# TYPE aifuzz_poc_blobs gauge
+aifuzz_poc_blobs 0
+# HELP aifuzz_poc_bytes Sum of PoC blob sizes.
+# TYPE aifuzz_poc_bytes gauge
+aifuzz_poc_bytes 0
+# HELP aifuzz_crashes Crash artifacts (alias of artifacts).
+# TYPE aifuzz_crashes gauge
+aifuzz_crashes 147
+# HELP aifuzz_crash_bytes Crash artifact bytes (alias of artifacts).
+# TYPE aifuzz_crash_bytes gauge
+aifuzz_crash_bytes 10457
+# HELP aifuzz_target_corpus_blobs Corpus metadata entries per target.
+# TYPE aifuzz_target_corpus_blobs gauge
+aifuzz_target_corpus_blobs{target="chunked_format"} 53
+aifuzz_target_corpus_blobs{target="kv_config"} 120
+# HELP aifuzz_target_corpus_bytes Corpus bytes per target.
+# TYPE aifuzz_target_corpus_bytes gauge
+aifuzz_target_corpus_bytes{target="chunked_format"} 1599
+aifuzz_target_corpus_bytes{target="kv_config"} 7330
+# HELP aifuzz_target_artifact_blobs Artifact metadata entries per target.
+# TYPE aifuzz_target_artifact_blobs gauge
+aifuzz_target_artifact_blobs{target="chunked_format"} 92
+aifuzz_target_artifact_blobs{target="kv_config"} 55
+# HELP aifuzz_target_artifact_bytes Artifact bytes per target.
+# TYPE aifuzz_target_artifact_bytes gauge
+aifuzz_target_artifact_bytes{target="chunked_format"} 4522
+aifuzz_target_artifact_bytes{target="kv_config"} 5935
+# HELP aifuzz_target_crashes Crash artifacts per target.
+# TYPE aifuzz_target_crashes gauge
+aifuzz_target_crashes{target="chunked_format"} 92
+aifuzz_target_crashes{target="kv_config"} 55
+# HELP aifuzz_target_poc_blobs PoC metadata entries per target.
+# TYPE aifuzz_target_poc_blobs gauge
+aifuzz_target_poc_blobs{target="chunked_format"} 0
+aifuzz_target_poc_blobs{target="kv_config"} 0
+# HELP aifuzz_target_jobs Jobs per target and state.
+# TYPE aifuzz_target_jobs gauge
+aifuzz_target_jobs{target="chunked_format",state="queued"} 0
+aifuzz_target_jobs{target="chunked_format",state="leased"} 0
+aifuzz_target_jobs{target="chunked_format",state="done"} 1
+aifuzz_target_jobs{target="chunked_format",state="failed"} 0
+aifuzz_target_jobs{target="kv_config",state="queued"} 0
+aifuzz_target_jobs{target="kv_config",state="leased"} 0
+aifuzz_target_jobs{target="kv_config",state="done"} 1
+aifuzz_target_jobs{target="kv_config",state="failed"} 0
+# HELP aifuzz_blob_bytes_received_total Persistent coordinator counter blob_bytes_received_total.
+# TYPE aifuzz_blob_bytes_received_total counter
+aifuzz_blob_bytes_received_total 19386
+# HELP aifuzz_blob_bytes_stored_total Persistent coordinator counter blob_bytes_stored_total.
+# TYPE aifuzz_blob_bytes_stored_total counter
+aifuzz_blob_bytes_stored_total 19386
+# HELP aifuzz_blob_dedup_total Persistent coordinator counter blob_dedup_total.
+# TYPE aifuzz_blob_dedup_total counter
+aifuzz_blob_dedup_total 0
+# HELP aifuzz_blob_uploads_total Persistent coordinator counter blob_uploads_total.
+# TYPE aifuzz_blob_uploads_total counter
+aifuzz_blob_uploads_total 320
+# HELP aifuzz_jobs_completed_total Persistent coordinator counter jobs_completed_total.
+# TYPE aifuzz_jobs_c

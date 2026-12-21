@@ -1148,7 +1148,9 @@ def _original_binary(verdict):
 def _run_functional_tests(target_dir, fixed_root, fixed_bin, artifact, work,
                           script_rel, timeout_sec):
     """Run a trusted target functional-test script against the patched build."""
-    script = Path(target_dir) / script_rel
+    script = Path(fixed_root) / script_rel
+    if not script.is_file():
+        script = Path(target_dir) / script_rel
     if not script.is_file():
         detail = "functional test script not found: %s" % script
         return {"ok": False, "rc": None, "detail": detail, "tail": detail,
@@ -1272,10 +1274,11 @@ def _run_variant_pocs(artifact_bytes, original_binary, fixed_binary, orig_class,
         if fixed_truncated:
             break
     reasons = []
-    if len(selected) < variant_min:
+    required_variants = max(1, int(variant_min))
+    if len(selected) < required_variants:
         reasons.append(
             "only %d/%d required variant PoC(s) crashed original build with class %s "
-            "(candidates tried %d/%d)" % (len(selected), variant_min, orig_class,
+            "(candidates tried %d/%d)" % (len(selected), required_variants, orig_class,
                                           tried, len(candidates)))
     bad_fixed = [item for item in selected_results
                  if not item["fixed_clean"] and len(item["fixed_runs"]) == VARIANT_REPLAY_RUNS]
@@ -1466,6 +1469,53 @@ def _verify_fix(claim, verdict, base_dir, opts):
     if not reg_ok:
         verdict["reasons"].append(reg_detail)
         return _finish(verdict, "rejected", verdict["verification_level"], "rejected: " + reg_detail)
+    # Patched-build quality gates: lint + target-fidelity semantic audit must still
+    # pass on the patched source (prevents stubbing/neutering the harness).
+    patched_lint = hc.lint_target(fixed_root, manifest)
+    lint_errors = [f for f in patched_lint if f.get("severity") == "error"]
+    checks.append({"id": "fix_patched_lint", "ok": not lint_errors,
+                   "detail": ("patched target lint clean" if not lint_errors else
+                              "; ".join("%s:%s %s" % (f.get("file"), f.get("line"),
+                                                       f.get("message"))
+                                        for f in lint_errors[:5]))})
+    if lint_errors:
+        verdict["reasons"].append("patched target has lint errors: %s"
+                                  % "; ".join(f.get("message", "") for f in lint_errors[:5]))
+        return _finish(verdict, "rejected", "L5",
+                       "rejected: patched target has lint errors")
+    target_fns = fuzz.get("target_functions") or []
+    if target_fns:
+        from . import semantic as semantic_mod
+        sem = semantic_mod.analyze_harness_usage(fixed_root, manifest)
+        req_ret = set(fuzz.get("require_checked_returns") or [])
+        req_in = bool(fuzz.get("require_input_derived"))
+        sem_reasons = []
+        if not sem.get("available"):
+            sem_reasons.append("semantic audit unavailable: %s"
+                               % "; ".join(sem.get("warnings") or ["unknown reason"]))
+        else:
+            for iss in sem.get("issues", []):
+                kind, fn = iss.get("kind"), iss.get("function")
+                if kind == "not_called":
+                    sem_reasons.append(iss.get("detail"))
+                elif kind == "return_ignored" and fn in req_ret:
+                    sem_reasons.append(iss.get("detail"))
+                elif kind == "no_input_derived_call" and req_in:
+                    sem_reasons.append(iss.get("detail"))
+        checks.append({"id": "fix_patched_semantic", "ok": not sem_reasons,
+                       "detail": ("patched target semantic audit clean" if not sem_reasons
+                                  else "; ".join(sem_reasons)[:400])})
+        verdict["observed"]["patched_semantic"] = {
+            "available": bool(sem.get("available")),
+            "target_functions": target_fns,
+            "issues": sem.get("issues", []),
+            "warnings": sem.get("warnings", []),
+        }
+        if sem_reasons:
+            verdict["reasons"].append("patched target semantic audit failed: %s"
+                                      % "; ".join(sem_reasons))
+            return _finish(verdict, "rejected", "L5",
+                           "rejected: patched target semantic audit failed")
     verify_cfg = manifest.get("verify")
     if not isinstance(verify_cfg, dict):
         verify_cfg = {}
@@ -1483,6 +1533,8 @@ def _verify_fix(claim, verdict, base_dir, opts):
     verify_timeout = max(1, _cfg_int("timeout_sec", 120))
     variant_count = max(1, _cfg_int("variant_count", 8))
     variant_min = max(0, _cfg_int("variant_min", 1))
+    if variant_pocs and variant_min < 1:
+        variant_min = 1
     remediation = {
         "functional_tests": {"configured": bool(ft_rel), "ok": None},
         "variant_pocs": {"configured": variant_pocs, "ok": None,

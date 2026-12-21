@@ -41,6 +41,7 @@ def run_one(entry, workdir, cov_sample):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(
+        prog="aifuzz orchestrate",
         description="AIFuzz orchestrator: run a campaign plan across multiple targets with a bounded worker pool",
         epilog="plan format:\n  parallel: 2\n  campaigns:\n    - target: libpng_decode\n      duration_min: 30\n    - target: structure_demo\n      duration_min: 10\n      engines: [libfuzzer]")
     ap.add_argument("--plan", required=True)

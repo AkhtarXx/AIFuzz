@@ -292,10 +292,28 @@ def load_scope(target_dir, manifest):
     return scope
 
 
+def _normalize_language_file(file, manifest):
+    """Map compiler-generated Rust source copies back to the manifest source name."""
+    if not file or not isinstance(manifest, dict):
+        return file
+    if manifest.get("language") != "rust":
+        return file
+    sources = manifest.get("sources") or []
+    if not (isinstance(sources, list) and len(sources) == 1
+            and isinstance(sources[0], str) and sources[0].endswith(".rs")):
+        return file
+    base = str(file).replace("\\", "/").rsplit("/", 1)[-1]
+    target = str(manifest.get("name") or "")
+    src_base = sources[0].replace("\\", "/").rsplit("/", 1)[-1]
+    if base in (src_base, target + ".rs", target.replace("-", "_") + ".rs"):
+        return sources[0]
+    return file
+
+
 def classify_function(name, file, scope, manifest):
     """Classify one function as in_scope/out_of_scope with a human-readable reason."""
     name = name or ""
-    file = _norm_path(file)
+    file = _normalize_language_file(_norm_path(file), manifest)
     for rule in scope.get("out_of_scope", []):
         if _rule_matches(rule, name, file):
             return {"in_scope": False, "explicit": True, "priority": None,
@@ -532,11 +550,13 @@ _UBSAN_RE = re.compile(r"^(?P<kind>[a-z0-9_-]+)\s+at\s+(?P<file>[^\s:]+):(?P<lin
 
 RUNTIME_FUNCTION_PREFIXES = (
     "__asan_", "__interceptor_", "__ubsan_", "__sanitizer_", "__lsan_", "__msan_",
-    "_sanitizer_", "__cxa_", "sanitizer::",
+    "_sanitizer_", "__cxa_", "sanitizer::", "core::", "std::", "alloc::", "__rust_",
 )
 RUNTIME_FILE_MARKERS = (
     "sanitizer_common_interceptors", "asan_interceptors", "asan_rtl", "ubsan_rtl",
-    "/usr/include/", "/usr/lib/gcc/", "libfuzzer",
+    "/usr/include/", "/usr/lib/gcc/", "/libfuzzer/", "libfuzzer-sys",
+    "/rustc/", "library/core/src/", "library/std/src/", "library/alloc/src/",
+    "cargo/registry/src/", "/.cargo/registry/",
 )
 
 

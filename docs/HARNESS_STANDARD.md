@@ -89,7 +89,7 @@ verify:                         # optional L6 fix-remediation verification
   functional_tests: tests/check_fix.py   # trusted script run against patched binary (AIFUZZ_BINARY env)
   variant_pocs: true            # bounded deterministic artifact mutants must crash vulnerable & be clean on fixed
   variant_count: 8              # 1..32 default 8
-  variant_min: 1                # minimum valid variants (default 1)
+  variant_min: 1                # minimum valid variants (must be >=1 when variant_pocs true)
   timeout_sec: 120              # 1..600 default 120
 ```
 
@@ -381,12 +381,15 @@ duplicate | error` (exit 0/1/1/1/2) and verification level:
   artifact replays 3× cleanly (rc 0, no crash) on the patched build, and at least one
   seed from the target's seed corpus replays cleanly (no-seed fixes are rejected).
 * **L6 fix_remediated** — L5 + manifest `verify:` remediation checks: configured
-  `functional_tests` script passes against the patched binary (trusted target config;
-  receives `AIFUZZ_BINARY`, `AIFUZZ_TARGET_DIR`, `AIFUZZ_FIXED_TARGET_DIR`,
-  `AIFUZZ_ARTIFACT`, `AIFUZZ_WORKDIR`), and/or `variant_pocs: true` where deterministic
-  bounded mutations of the verified artifact must reproduce the same crash class on the
-  vulnerable binary (at least `variant_min`) and replay cleanly (3×, rc 0) on the
-  patched build. Failure rejects the fix claim; absence of `verify` preserves L5.
+  `functional_tests` script passes against the patched binary (run from the patched
+  tree copy; trusted target config; receives `AIFUZZ_BINARY`, `AIFUZZ_TARGET_DIR`,
+  `AIFUZZ_FIXED_TARGET_DIR`, `AIFUZZ_ARTIFACT`, `AIFUZZ_WORKDIR`), and/or
+  `variant_pocs: true` where deterministic bounded mutations of the verified artifact
+  must reproduce the same crash class on the vulnerable binary (at least `variant_min`,
+  which must be >= 1 when `variant_pocs` is true) and replay cleanly (3×, rc 0) on the
+  patched build. Patched builds must also pass lint and, when `target_functions` are
+  declared, the semantic target-fidelity audit. Failure of any configured check rejects
+  the fix claim; absence of `verify` preserves L5.
 
 Verification policy is server-side: `--replays` is clamped to >= 3, minimization and
 cross-engine checks always run when available, and `verified` requires L2 or higher.
@@ -408,14 +411,19 @@ claimant's command and never trusts the claimant's binary.
 
 Rust targets are validated through `aifuzz/rust_adapter.py`: exactly one `.rs` source,
 `engines: [libfuzzer]`, `sanitizers: [address]`, no C `cflags`/`ldflags`, optional
-`build.cargo_deps`, and no C coverage/semantic `target_functions` gates. Builds happen
-in a deterministic temp Cargo/cargo-fuzz project inside the workdir (target tree never
-modified), producing a libFuzzer-compatible binary that reuses validator/verify/triage/
-regression replay logic. Lint is lexical (comment/string-aware, use-alias aware) and
-requires `fuzz_target!` or `LLVMFuzzerTestOneInput`. Coverage is reported skipped and
-the AFL++ cross-check is skipped (verified at L2+). `scripts/setup_rust.sh` installs
-rustup nightly + cargo-fuzz; `examples/rust/rust_demo` is a planted-bug ASan demo
-(kept outside default validator roots; validate with `--targets examples/rust`).
+`build.cargo_deps` (single-line specs; `path`/`git`/`registry`/branch/tag/rev dependency
+sources are rejected), and no C coverage/semantic `target_functions` gates. Builds
+happen in a deterministic temp Cargo/cargo-fuzz project inside the workdir (target tree
+never modified), producing a libFuzzer-compatible binary that reuses validator/replay
+logic. Scope handling skips Rust std/core/alloc and cargo-registry frames and maps the
+cargo-fuzz copied source path back to the manifest source, so verify/triage scope checks
+work for ASan crashes. Lint is lexical (comment/string-aware; resolves simple item and
+module aliases and wildcard imports on a best-effort basis; macros/re-exports are not
+followed) and requires `fuzz_target!` or `LLVMFuzzerTestOneInput`. Coverage is reported
+skipped and the AFL++ cross-check is skipped (maximum verified level L2).
+`scripts/setup_rust.sh` installs rustup nightly + cargo-fuzz; `examples/rust/rust_demo`
+is a planted-bug ASan demo (kept outside default validator roots; validate with
+`--targets examples/rust`; set `AIFUZZ_TARGETS_DIRS=examples/rust` for other commands).
 
 ## 11.2 Distributed fabric, adaptive portfolio, benchmark, fix-agent
 
@@ -423,19 +431,28 @@ rustup nightly + cargo-fuzz; `examples/rust/rust_demo` is a planted-bug ASan dem
   `aifuzz/corpus_store.py`): `aifuzz coordinator` serves a token-authenticated HTTP API
   backed by SQLite and a SHA-256 content-addressed store (corpus/artifact/poc dedup,
   per-target export). Workers register, heartbeat, lease jobs with expiry/retry and
-  idempotent completion; `aifuzz enqueue`/`aifuzz jobs` manage/query jobs; `/api/v1/status`
-  and `/api/v1/metrics?format=prometheus` expose counters. Default worker runner executes
-  a campaign slice and uploads new corpus/crash artifacts. Transport is plain HTTP:
-  deploy behind TLS/reverse proxy for untrusted networks; tokens are shared secrets.
+  idempotent completion; `aifuzz enqueue`/`aifuzz jobs` manage/query jobs; `jobs --status`
+  and `jobs --metrics [--prometheus]` (HTTP `/api/v1/status`, `/api/v1/metrics?format=
+  prometheus`) expose counters. Default worker runner executes a campaign slice and
+  uploads new corpus/crash artifacts; coordinator credentials are scrubbed from the
+  campaign subprocess environment. Transport is plain HTTP: deploy behind TLS/reverse
+  proxy for untrusted networks; tokens are shared secrets (auto-generated tokens are
+  printed once; pass `--token` explicitly to reuse across restarts). Workers need the
+  same checkout/targets/toolchain. `worker --once` leases at most one job and exits.
 * **Adaptive engine portfolio** (`aifuzz/scheduler.py` + `campaign.py --scheduler
   adaptive --slice-sec N`): deterministic discounted-UCB1 chooses engines per time slice
   using bounded rewards from coverage gain/sec, crash yield/min and throughput; report
-  records `campaign.scheduler` allocations/rewards/slices. Default `parallel` behavior
-  is unchanged.
+  records `campaign.scheduler` allocations/rewards/slices; slice errors are reported
+  in top-level `errors` and all-error campaigns exit non-zero. Rewards count unique
+  reproduced crash records (not raw crash-file volume); expected-crash nonzero engine
+  exits are recorded as `expected_crash_exit` rather than errors. Default `parallel`
+  behavior is unchanged.
 * **Benchmark harness** (`aifuzz/benchmark.py`, `aifuzz benchmark`): runs a YAML/JSON
   suite with ground-truth crash classes and scores TP/FN/FP, precision/recall/F1,
   coverage, corpus, time-to-first-crash and scheduler allocations; JSON + Markdown
-  reports. `specs/benchmark_self_test.yaml` is the built-in short suite.
+  reports (`schema: aifuzz.benchmark.v1`, rendered by `aifuzz report`). `expected_bugs:
+  0` requires zero bugs; suites with no ground truth report precision/recall as N/A and
+  a coverage-only score. `specs/benchmark_self_test.yaml` is the built-in short suite.
 * **AI fix-remediation agent** (`aifuzz/fix_agent.py`, `aifuzz fix-agent`): verifies the
   crash first, prompts an LLM for a unified diff, verifies the fix claim (L5/L6), feeds
   rejection reasons back into the next iteration, and accepts only verified remediation.

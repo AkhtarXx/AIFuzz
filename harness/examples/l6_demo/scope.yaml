@@ -1,13 +1,15 @@
 schema: aifuzz.scope.v1
 target: l6_demo
 description: >-
-  Planted-bug L6 remediation-verification demo. The harness source contains the
-  parser bug and is explicitly in scope; seeds/dictionary are data.
+  Planted-bug L6 remediation-verification demo. parser.c contains the target
+  logic and planted bug; fuzz_target.c is harness glue; seeds/dictionary are data.
 in_scope:
-  - pattern: fuzz_target.c
+  - pattern: parser.c
     priority: high
-    reason: planted heap-buffer-overflow lives in the harness source (self-test target)
+    reason: parser logic and planted heap-buffer-overflow live in parser.c
 out_of_scope:
+  - pattern: fuzz_target.c
+    reason: fuzz harness glue (entry point), not target library logic
   - pattern: "seeds/*"
     reason: committed corpus data, not code
   - pattern: dictionary.txt
@@ -25,7 +27,7 @@ oracles:
     description: patched binary must exit 0 on benign and BOOM inputs
 known_bugs: []
 focus:
-  name_keywords: [boom]
+  name_keywords: [parse, packet, boom]
   exclude_keywords: []
   min_regions: 1
   max_look_here: 5

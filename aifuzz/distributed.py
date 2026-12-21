@@ -117,6 +117,7 @@ DEFAULT_LIST_JOBS_LIMIT = 50
 MAX_LIST_JOBS_LIMIT = 1000
 MAX_DIGEST_LIST = 10000
 MAX_ERROR_LEN = 4000
+MAX_STATS_BYTES = 256 * 1024
 WORKER_STATUSES = ("idle", "busy", "stopping", "error")
 JOB_STATES = ("queued", "leased", "done", "failed")
 COUNTER_NAMES = (
@@ -422,9 +423,9 @@ class Coordinator:
     # ------------------------------------------------------------------
     # Serialisation helpers
     # ------------------------------------------------------------------
-    def _job_to_dict(self, row):
+    def _job_to_dict(self, row, include_result=True):
         result = None
-        if row["result_json"]:
+        if include_result and row["result_json"]:
             try:
                 result = json.loads(row["result_json"])
             except ValueError:
@@ -633,6 +634,7 @@ class Coordinator:
         with self._lock:
             self._check_open_locked()
             with self._tx():
+                self._reclaim_expired_locked(now_epoch)
                 row = self._db.execute(
                     "SELECT * FROM workers WHERE worker_id = ?", (worker_id,)
                 ).fetchone()
@@ -644,8 +646,10 @@ class Coordinator:
                 if new_current is not None:
                     cur = self._db.execute(
                         "UPDATE jobs SET lease_expires_at = ?, updated_at = ? "
-                        "WHERE job_id = ? AND worker_id = ? AND state = 'leased'",
-                        (now_epoch + self.lease_sec, now, new_current, worker_id),
+                        "WHERE job_id = ? AND worker_id = ? AND state = 'leased' "
+                        "AND lease_expires_at IS NOT NULL AND lease_expires_at > ?",
+                        (now_epoch + self.lease_sec, now, new_current, worker_id,
+                         now_epoch),
                     )
                     if cur.rowcount == 1:
                         lease_extended = True
@@ -824,7 +828,7 @@ class Coordinator:
                 sql += " ORDER BY seq DESC LIMIT ?"
                 params.append(limit)
                 rows = self._db.execute(sql, params).fetchall()
-                return [self._job_to_dict(row) for row in rows]
+                return [self._job_to_dict(row, include_result=False) for row in rows]
 
     def lease_job(self, worker_id):
         _require_identifier(worker_id, "worker_id")
@@ -899,9 +903,11 @@ class Coordinator:
         if not isinstance(stats, dict):
             raise CoordinatorAPIError(400, "stats must be an object")
         try:
-            json.dumps(stats, sort_keys=True, allow_nan=False)
+            encoded = json.dumps(stats, sort_keys=True, allow_nan=False)
         except (TypeError, ValueError) as exc:
             raise CoordinatorAPIError(400, "stats must be JSON-serializable") from exc
+        if len(encoded.encode("utf-8")) > MAX_STATS_BYTES:
+            raise CoordinatorAPIError(400, "stats is too large")
         return stats
 
     def _parse_digest_list(self, payload, field, require_content):
@@ -1238,7 +1244,7 @@ class Coordinator:
             "crashes": dict(artifacts),
             "pocs": pocs,
             "targets": targets,
-            "recent_jobs": [self._job_to_dict(row) for row in recent_rows],
+            "recent_jobs": [self._job_to_dict(row, include_result=False) for row in recent_rows],
             "store": store_stats,
         }
 
@@ -1378,6 +1384,7 @@ def _reject_json_constant(value):
 class _CoordinatorHandler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     server_version = "AIFuzzCoordinator/1"
+    timeout = 15
 
     def log_message(self, fmt, *args):  # silence default stderr access logs
         return
@@ -1701,6 +1708,9 @@ class _CoordinatorHandler(BaseHTTPRequestHandler):
 # ----------------------------------------------------------------------
 def _campaign_env():
     env = dict(os.environ)
+    # Never expose coordinator credentials to campaign/target subprocesses.
+    env.pop("AIFUZZ_COORDINATOR_TOKEN", None)
+    env.pop("AIFUZZ_TOKEN", None)
     existing = env.get("PYTHONPATH", "")
     env["PYTHONPATH"] = str(ROOT) + (os.pathsep + existing if existing else "")
     return env
@@ -2234,6 +2244,8 @@ class Worker:
             "attempt": attempt,
             "error": str(error),
         }
+        with self._state_lock:
+            self._last_error = "job %s failed: %s" % (job.get("job_id"), error)
         return self._json_request(
             "POST",
             "/api/v1/jobs/%s/fail" % urlparse.quote(job["job_id"], safe=""),
@@ -2265,8 +2277,24 @@ class Worker:
                 raise
         if job is None:
             return None
-        job_id = job["job_id"]
+        if not isinstance(job, dict):
+            raise CoordinatorClientError(0, "invalid lease response")
+        job_id = job.get("job_id")
+        if not _is_safe_identifier(job_id):
+            raise CoordinatorClientError(0, "invalid job_id in lease response")
+        try:
+            validate_target(job.get("target"))
+        except InvalidTargetError as exc:
+            raise CoordinatorClientError(0, "invalid target in lease response") from exc
         attempt = job.get("attempt", job.get("attempts"))
+        if isinstance(attempt, bool) or not isinstance(attempt, int) or attempt < 1:
+            raise CoordinatorClientError(0, "invalid attempt in lease response")
+        job_root = (self.workdir / "jobs").resolve()
+        job_dir = (job_root / ("%s-attempt-%s" % (job_id, attempt))).resolve()
+        try:
+            job_dir.relative_to(job_root)
+        except ValueError as exc:
+            raise CoordinatorClientError(0, "lease job path escapes worker workdir") from exc
         with self._state_lock:
             self._status = "busy"
             self._current_job = job_id
@@ -2275,8 +2303,6 @@ class Worker:
                 self.heartbeat()
             except Exception:
                 pass
-            attempt_tag = "attempt-%s" % attempt if attempt is not None else "attempt"
-            job_dir = self.workdir / "jobs" / ("%s-%s" % (job_id, attempt_tag))
             job_dir.mkdir(parents=True, exist_ok=True)
             try:
                 result = self.job_runner(job, job_dir)

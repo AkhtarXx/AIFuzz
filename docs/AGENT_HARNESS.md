@@ -235,11 +235,13 @@ The validator's coverage step now enforces non-vacuity (`aifuzz check`):
   coverage skipped). Verification supports `sanitizer: python`, skips AFL++ cross-check
   (verified at L2+) and replays Python traceback frames through scope rules.
   `harness/examples/python_semantic` is a working semantic-oracle demo.
-* **Fix-differential hardening (L5):** every patched file must be an in-scope target
+* **Fix-differential hardening (L5/L6):** every patched file must be an in-scope target
   source (`manifest.yaml`/`scope.yaml` and out-of-scope files forbidden), the patched
   build must replay the verified artifact 3× clean AND replay at least one seed from
-  the target's seed corpus cleanly (no-seed fixes are rejected). Functional tests and
-  variant PoCs remain a documented limitation (AIxCC/ARVO best practice).
+  the target's seed corpus cleanly (no-seed fixes are rejected). **L6 fix_remediated**
+  adds manifest-configured functional tests and/or bounded variant PoCs plus
+  patched-build lint/semantic checks; see `docs/HARNESS_STANDARD.md` and
+  `harness/examples/l6_demo`.
 
 Agent specs can also carry seed material into the generated target:
 `fuzz.seeds_from: ../path/to/seeds` (copied to `seeds/`) and `fuzz.seed_gen_from:
@@ -575,7 +577,6 @@ aifuzz verify CLAIM.json [--json OUT] [--md OUT] [--registry FILE] [--replays N]
 aifuzz bisect --target T --artifact A --good REV --bad REV [--repo R] [--json OUT]
 aifuzz regression --target T --corpus DIR [--md OUT] [--json OUT]  # exit 0 clean / 1 regression
 aifuzz corpus --target T --corpus D --out OUT   libFuzzer -merge=1 minimization
-aifuzz corpus --target T --corpus D --out OUT   libFuzzer -merge=1 minimization
 aifuzz report --input REPORT.json [--md OUT] [--sarif OUT]   Markdown / SARIF 2.1.0 export
 aifuzz sandbox --probe                          bwrap/unshare availability + probe
 aifuzz coordinator --workdir DIR [--port P]     distributed SQLite queue + corpus service
@@ -675,14 +676,17 @@ Legacy scripts (`tools/harness_check.py`, `tools/campaign.py`, `tools/harness_ag
   it is not a secret-isolation boundary.
 * **Distributed workers** are implemented as an HTTP/SQLite coordinator + worker pool
   with a content-addressed corpus/artifact store and Prometheus metrics, validated on
-  Colab with local/multi-worker runs; the transport is plain HTTP with a shared token,
-  so untrusted networks need a TLS reverse proxy, and there is no multi-tenant RBAC or
-  remote build farm yet.
+  Colab with a coordinator + one worker (local host); the transport is plain HTTP with
+  a shared token, so untrusted networks need a TLS reverse proxy, and there is no
+  multi-tenant RBAC or remote build farm yet.
 * **Adaptive scheduler / benchmark** are implemented (`--scheduler adaptive`, `aifuzz
   benchmark`), but scheduler hyperparameters and benchmark suites are still small-scale
   self-test evidence, not calibrated against large real-world corpora.
 * **Rust adapter** requires nightly Rust + cargo-fuzz installed on the worker; coverage
-  measurement and AFL++ cross-check are skipped for Rust (L2+ verification).
+  measurement and AFL++ cross-check are skipped for Rust (maximum verified level L2).
+  Scope frames skip Rust std/core/alloc/cargo-registry frames and map the cargo-fuzz
+  copied source path to the manifest source; lint is lexical (macros/re-exports not
+  followed) and `build.cargo_deps` rejects path/git/registry dependency sources.
 * **AI fix-agent** validates against the verifier and uses a single configurable LLM
   command; real-model remediation quality is not benchmarked at scale and the agent
   has no tool-permission sandbox beyond the verifier's patch scope rules.

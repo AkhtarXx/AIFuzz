@@ -1,0 +1,103 @@
+{
+  "status": "verified",
+  "verification_level": "L2",
+  "level_name": "minimized",
+  "summary": "verified asan-heap-buffer-overflow crash aefe83c933fcf3ff in rust_demo (level L2, deterministic 3/3, minimized=True, cross_engine=None, scope=in_scope)",
+  "reasons": [],
+  "scope": {
+    "ok": true,
+    "verdict": "in_scope",
+    "reason": "root frame process_input is in scope: parser and planted ASan bug live in the fuzz target source",
+    "top_frame": {
+      "raw": "process_input /content/p4_rust_verify/rust_demo-c88a9e3b/build-libfuzzer/fuzz/fuzz_targets/rust_demo.rs:25:9",
+      "function": "process_input",
+      "file": "/content/p4_rust_verify/rust_demo-c88a9e3b/build-libfuzzer/fuzz/fuzz_targets/rust_demo.rs",
+      "line": 25,
+      "in_scope": true,
+      "explicit": true,
+      "reason": "parser and planted ASan bug live in the fuzz target source",
+      "priority": "high",
+      "rule": {
+        "pattern": "fuzz_target.rs",
+        "reason": "parser and planted ASan bug live in the fuzz target source",
+        "priority": "high"
+      },
+      "role": "root"
+    },
+    "frames": [
+      {
+        "raw": "write_volatile<u8> /rustc/47a8f579a69d8698076118bb70e11452ce91d6b3/library/core/src/ptr/mod.rs:2304:9",
+        "function": "write_volatile<u8>",
+        "file": "/rustc/47a8f579a69d8698076118bb70e11452ce91d6b3/library/core/src/ptr/mod.rs",
+        "line": 2304,
+        "in_scope": false,
+        "explicit": false,
+        "reason": "not listed in scope (fail-closed)",
+        "priority": null,
+        "rule": null,
+        "role": "runtime"
+      },
+      {
+        "raw": "process_input /content/p4_rust_verify/rust_demo-c88a9e3b/build-libfuzzer/fuzz/fuzz_targets/rust_demo.rs:25:9",
+        "function": "process_input",
+        "file": "/content/p4_rust_verify/rust_demo-c88a9e3b/build-libfuzzer/fuzz/fuzz_targets/rust_demo.rs",
+        "line": 25,
+        "in_scope": true,
+        "explicit": true,
+        "reason": "parser and planted ASan bug live in the fuzz target source",
+        "priority": "high",
+        "rule": {
+          "pattern": "fuzz_target.rs",
+          "reason": "parser and planted ASan bug live in the fuzz target source",
+          "priority": "high"
+        },
+        "role": "root"
+      },
+      {
+        "raw": "rust_demo::_::__libfuzzer_sys_run /content/p4_rust_verify/rust_demo-c88a9e3b/build-libfuzzer/fuzz/fuzz_targets/rust_demo.rs:31:5",
+        "function": "rust_demo::_::__libfuzzer_sys_run",
+        "file": "/content/p4_rust_verify/rust_demo-c88a9e3b/build-libfuzzer/fuzz/fuzz_targets/rust_demo.rs",
+        "line": 31,
+        "in_scope": true,
+        "explicit": true,
+        "reason": "parser and planted ASan bug live in the fuzz target source",
+        "priority": "high",
+        "rule": {
+          "pattern": "fuzz_target.rs",
+          "reason": "parser and planted ASan bug live in the fuzz target source",
+          "priority": "high"
+        },
+        "role": "in_scope"
+      },
+      {
+        "raw": "rust_fuzzer_test_input /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/libfuzzer-sys-0.4.13/src/lib.rs:276:60",
+        "function": "rust_fuzzer_test_input",
+        "file": "/root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/libfuzzer-sys-0.4.13/src/lib.rs",
+        "line": 276,
+        "in_scope": false,
+        "explicit": false,
+        "reason": "not listed in scope (fail-closed)",
+        "priority": null,
+        "rule": null,
+        "role": "runtime"
+      },
+      {
+        "raw": "{closure#0} /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/libfuzzer-sys-0.4.13/src/lib.rs:62:9",
+        "function": "{closure#0}",
+        "file": "/root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/libfuzzer-sys-0.4.13/src/lib.rs",
+        "line": 62,
+        "in_scope": false,
+        "explicit": false,
+        "reason": "not listed in scope (fail-closed)",
+        "priority": null,
+        "rule": null,
+        "role": "runtime"
+      }
+    ]
+  },
+  "cross_check": {
+    "attempted": false,
+    "ok": null,
+    "detail": "AFL++ cross-check not supported for rust targets (cargo-fuzz/libFuzzer)"
+  }
+}

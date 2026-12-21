@@ -84,22 +84,25 @@ implemented fail-closed/scope/cache/fingerprint/SARIF/sandbox behavior.
 
 | Capability | What shipped (branch) | Verification |
 |---|---|---|
-| Distributed fabric + corpus service | `aifuzz/corpus_store.py` (SHA-256 CAS corpus/artifact/PoC store), `aifuzz/distributed.py` (HTTP/SQLite coordinator, token auth, leased/retried jobs, worker heartbeats, metrics/Prometheus), CLI `coordinator`/`worker`/`enqueue`/`jobs` (`p4-distributed`) | 14 unit tests; Colab coordinator + worker: 2/2 jobs done, 161 crash artifacts, 177 corpus blobs, unique bug per target, status/metrics JSON |
+| Distributed fabric + corpus service | `aifuzz/corpus_store.py` (SHA-256 CAS corpus/artifact/PoC store), `aifuzz/distributed.py` (HTTP/SQLite coordinator, token auth, leased/retried jobs, worker heartbeats, metrics/Prometheus), CLI `coordinator`/`worker`/`enqueue`/`jobs` (`p4-distributed`) | 14 unit tests + review regressions; Colab coordinator + worker: 2/2 jobs done, 147 crash artifacts, 173 corpus blobs, unique bug per target, status/metrics JSON + Prometheus |
 | Adaptive engine portfolio + benchmark | `aifuzz/scheduler.py` (deterministic discounted-UCB1), `campaign.py --scheduler adaptive --slice-sec`, `aifuzz/benchmark.py` + `specs/benchmark_self_test.yaml` (`p4-scheduler`) | 57 unit tests; Colab adaptive 1-min kv_config: libFuzzer 66.8% vs AFL++ 33.2% with rewards; benchmark score 88.67, precision/recall 1.0, 2/2 targets |
 | L6 fix_remediated verification | `verify.py` + manifest `verify:` (`functional_tests`, `variant_pocs`, counts/timeouts), verification schema L6 (`p4-verify-l6`) | 45 unit tests; Colab e2e 20/20 incl. L6 (functional rc 0, 4 variant PoCs same class/hash clean 3/3 on patched build) |
-| Rust/cargo-fuzz adapter | `rust_adapter.py` (manifest/lint/temp Cargo build), `examples/rust/rust_demo`, `scripts/setup_rust.sh`, validator/verify wiring (`p4-rust`) | 66 unit tests; Colab T4 with Rust nightly + cargo-fuzz 0.13.2: `rust_demo` validator PASS, ASan heap-buffer-overflow found in 0.2 s, lint clean |
+| Rust/cargo-fuzz adapter | `rust_adapter.py` (manifest/lint/temp Cargo build), `examples/rust/rust_demo`, `scripts/setup_rust.sh`, validator/build/scope wiring (`p4-rust`) | 66 unit tests; Colab T4 with Rust nightly + cargo-fuzz 0.13.2: `rust_demo` validator PASS, ASan heap-buffer-overflow found in 0.2 s, lint clean; scope/verify/triage frame handling fixed after review (max L2) |
 | AI fix-remediation agent | `fix_agent.py` (verify crash -> LLM patch -> verifier L5/L6 -> rejection feedback -> transcript/result) (`p4-fix-agent`) | 20 unit tests; Colab end-to-end scripted LLM: accepted L6 iteration 1, patch sha256 recorded, transcript + result JSON |
 
-Pass 4 verification totals: Colab T4 worker **357 passed, 0 skipped**; CPU main validator
-**20/20 PASS, 0 SKIP**; e2e **20/20**; benchmark precision/recall 1.0; distributed 2/2
-jobs; Rust validator PASS; fix-agent L6 accepted. Evidence: `docs/validation/p4_*`,
-narrative in `docs/VALIDATION_REPORT.md` §11.3.
+Pass 4 final verification totals (after two adversarial reviews and remediation, see
+`docs/reviews/pass4_expert_reviews.md`): Colab T4 final **372 passed, 0 skipped**;
+validator **20/20 PASS, 0 SKIP**; e2e **20/20** (L6 valid variants=4); benchmark
+precision/recall 1.0; adaptive 4 slices / 0 errors; distributed 2/2 jobs (147 crash
+artifacts, 173 corpus blobs); Rust validator PASS + verify L2 in_scope; fix-agent L6
+accepted iteration 1. Evidence: `docs/validation/p4_*`, narrative in
+`docs/VALIDATION_REPORT.md` §11.3.
 
 ## Remaining open items (accepted, documented)
 
 - **Languages**: C/C++, Python/Atheris and Rust/cargo-fuzz are implemented and tested;
   Java (Jazzer), Go and other language adapters are not implemented. Rust skips
-  coverage and AFL++ cross-check (L2+ verification).
+  coverage and AFL++ cross-check (maximum verified level L2).
 - **Binary-only / Windows lane**: WinAFL/Jackalope Windows PE adapter and AFL++
   QEMU/Frida binary-only mode are not implemented/tested in this environment.
 - **Distributed workers**: HTTP/SQLite coordinator + worker + CAS corpus store are
@@ -113,8 +116,9 @@ narrative in `docs/VALIDATION_REPORT.md` §11.3.
   a scripted LLM, real-model remediation quality is not benchmarked at scale.
 - **Clustering** is CASR-inspired (function-name frames, class gate, threshold 0.7 not
   calibrated on a labelled corpus); not bit-for-bit CASR.
-- **Semantic audit** is heuristic; domain oracles/assertions remain ground truth;
-  fix verification lacks functional tests/variant PoCs (AIxCC/ARVO practice).
+- **Semantic audit** is heuristic; domain oracles/assertions remain ground truth.
+  L6 remediation verification (functional tests + bounded variant PoCs) is implemented
+  and validated on `l6_demo`; it is evidence-based remediation, not a formal proof.
 - **Sandbox wrapper** cannot work where user namespaces are blocked (Colab container
   probe failed); production isolation depends on Docker/VM hardening. Wrapper covers
   read-only replay paths, not builds/campaigns.
@@ -130,8 +134,9 @@ narrative in `docs/VALIDATION_REPORT.md` §11.3.
   only + seed regression guard), CASR-inspired clustering, target-fidelity/symbol
   collision/semantic usage gates. "Verified" remains scoped to *reproduced + minimized
   + in-scope + not duplicate* evidence (L2+), never a vulnerability confirmation.
-  Remaining non-goals are documented (Rust/Java/Go adapters, Windows binary-only lane,
-  distributed workers, functional-test/variant-PoC fix verification).
+  Remaining non-goals are documented (Java/Go adapters, Windows binary-only lane,
+  cross-host TLS/RBAC worker deployment, calibrated clustering/benchmark suites,
+  formal semantic fix proofs).
 - **MID:** daily loop is usable end-to-end on Colab; Python/Atheris targets, SARIF
   2.1.0 export, clustering, regression gate, bisect and sandbox probe are available.
 - **NEW:** setup is distro/path agnostic, no-clang commands documented, dead links

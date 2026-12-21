@@ -57,10 +57,11 @@ aifuzz regression --target T --corpus DIR --md reg.md        # corpus regression
 aifuzz corpus --target T --corpus DIR --out OUT   # libFuzzer -merge=1 minimization
 aifuzz report --input report.json --md report.md --sarif out.sarif
 aifuzz sandbox --probe           # optional process-sandbox (bwrap/unshare) availability
-aifuzz coordinator --workdir ~/.aifuzz/coordinator --port 8787   # distributed queue + corpus service
-aifuzz worker --coordinator http://HOST:8787 --token TOKEN       # remote fuzzing worker
+aifuzz coordinator --workdir ~/.aifuzz/coordinator --host 0.0.0.0 --port 8787  # distributed queue + corpus service
+aifuzz worker --coordinator http://HOST:8787 --token TOKEN       # remote fuzzing worker (same checkout/targets/toolchain)
 aifuzz enqueue --coordinator http://HOST:8787 --token TOKEN --target kv_config --duration-sec 60
 aifuzz jobs --coordinator http://HOST:8787 --token TOKEN --status
+aifuzz jobs --coordinator http://HOST:8787 --token TOKEN --metrics --prometheus
 aifuzz fuzz --target T --duration 10 --scheduler adaptive --slice-sec 20
 aifuzz benchmark --suite specs/benchmark_self_test.yaml --workdir ~/.aifuzz/bench
 aifuzz agent --spec specs/agent_demo.yaml --llm-command 'ollama run qwen2.5-coder'
@@ -159,8 +160,13 @@ registration/heartbeats, leased jobs with expiry/retry/idempotent completion, an
 SHA-256 content-addressed corpus/artifact/PoC store (`aifuzz/corpus_store.py`,
 `aifuzz/distributed.py`). `aifuzz worker` leases jobs, runs campaign slices, uploads new
 corpus/crash artifacts and reports stats; `aifuzz enqueue`/`aifuzz jobs` manage the
-queue; status and Prometheus metrics are exposed. The store dedups identical inputs
-across workers/targets and can export corpora per target.
+queue; status and Prometheus metrics are exposed (`jobs --status`, `jobs --metrics
+[--prometheus]`, or HTTP `/api/v1/metrics?format=prometheus`). The store dedups
+identical inputs across workers/targets and can export corpora per target. Default
+bind is `127.0.0.1`; use `--host 0.0.0.0` behind a firewall/TLS reverse proxy for remote
+workers. A worker needs the same AIFuzz checkout, target sources and toolchain; tokens
+are shared secrets (pass `--token`/`AIFUZZ_COORDINATOR_TOKEN`; auto-generated tokens are
+printed once and must be reused/passed explicitly after coordinator restart).
 
 **7. Adaptive engine portfolio + benchmark scoring.** `aifuzz fuzz --scheduler adaptive`
 uses a deterministic discounted-UCB1 portfolio (`aifuzz/scheduler.py`) to allocate
@@ -171,25 +177,32 @@ aggregate precision/recall/F1, missed/unexpected crash classes, coverage, corpus
 time-to-first-crash and scheduler allocations.
 
 **8. L6 fix_remediated verification (beyond differential L5).** Targets can declare a
-trusted `verify:` manifest section with `functional_tests` (script run against the
-patched binary with `AIFUZZ_BINARY`/paths in env) and `variant_pocs: true` (bounded
-deterministic mutations of the verified artifact must crash the vulnerable build with
-the same class and be clean 3× on the patched build). Passing both promotes a verified
-fix claim to **L6 fix_remediated**; failing either rejects the fix. See
+trusted `verify:` manifest section with `functional_tests` (script run from the patched
+tree copy against the patched binary with `AIFUZZ_BINARY`/paths in env) and/or
+`variant_pocs: true` (bounded deterministic mutations of the verified artifact must
+crash the vulnerable build with the same class and be clean 3× on the patched build;
+`variant_min` must be >= 1 when enabled). Patched builds must also pass lint and, when
+`target_functions` are declared, the semantic target-fidelity audit (prevents stubbing
+the harness). Passing the configured L6 checks promotes a verified fix claim to
+**L6 fix_remediated**; failing any configured check rejects the fix. See
 `harness/examples/l6_demo`.
 
 **9. Rust/cargo-fuzz language adapter.** `language: rust` targets use cargo-fuzz +
-libFuzzer/ASan (`aifuzz/rust_adapter.py`): strict manifest validation, lexical lint,
-deterministic temp Cargo project generation, binary discovery, and reuse of the
-validator/verify/triage/regression pipeline (coverage reported skipped; AFL++ cross-check
-skipped, L2+ verified). `examples/rust/rust_demo` + `scripts/setup_rust.sh` provide a
-working planted-bug demo.
+libFuzzer/ASan (`aifuzz/rust_adapter.py`): strict manifest validation, lexical lint
+(use-alias/wildcard-aware; macros/re-exports are not followed), deterministic temp Cargo
+project generation, binary discovery, and validator/build/replay integration. Scope
+frames skip Rust std/core/alloc and cargo-registry frames and map the cargo-fuzz copied
+source path back to the manifest source, so `verify`/`triage` work for ASan crashes;
+coverage and the AFL++ cross-check are skipped, so Rust verification caps at **L2**.
+`examples/rust/rust_demo` + `scripts/setup_rust.sh` provide a working planted-bug demo
+(set `AIFUZZ_TARGETS_DIRS=examples/rust` for non-`check` commands).
 
 **10. AI fix-remediation loop.** `aifuzz fix-agent` first independently verifies the
 crash, then prompts an LLM for a unified-diff patch, submits it to the verifier as a
 fix claim, feeds rejection reasons/checks back into the next prompt, and accepts only
 verified L5/L6 remediation. Every iteration, patch and verdict is recorded in
-`transcript.jsonl` / `fix-result.json`; target-tree mutation is detected and rejected.
+`transcript.jsonl` / `fix-result.json`; LLM output is size-capped, verifier `error`
+statuses are non-retryable, and target-tree mutation is detected and rejects acceptance.
 
 ## Layout
 
@@ -230,23 +243,24 @@ tests/                     pytest suite (unit + integration verification tests)
 docs/                      standard, agent harness, workflows, research, validation report, reviews
   validation/              raw Colab evidence: validator/e2e/scope/triage/agent/campaign reports
   reviews/                 full persona + adversarial reviews
-.github/workflows/ci.yml   CI: toolchain, unit+integration tests, e2e verify, validator, agent loop
+.github/workflows/ci.yml   CI: toolchain + Rust, unit/integration tests, e2e, validator, Rust + benchmark smoke, agent loop
 Dockerfile                 pinned environment
 ```
 
 ## Validation snapshot
 
-- **Pass 4 (two simultaneous Colab sessions: CPU high-RAM + T4 high-RAM)**: full pytest
-  **357 passed, 0 skipped** on the T4 worker with Rust nightly + cargo-fuzz (local
-  Windows: 346 passed, 16 skipped); full
-  validator **20/20 PASS, 0 SKIP** (8 targets incl. `l6_demo`); e2e verification
-  **20/20** (L4 + L5 + **L6 fix_remediated** with functional tests + variant PoCs);
-  benchmark self-test **score 88.67, precision 1.0, recall 1.0, 2/2 targets, 0 FP/FN**;
-  adaptive campaign 3 slices (libFuzzer 66.8% / AFL++ 33.2%, 1 unique bug); distributed
-  coordinator+worker 2/2 jobs done with 161 crash artifacts and 177 corpus blobs;
-  Rust/cargo-fuzz `rust_demo` validator **PASS** with ASan heap-buffer-overflow; AI
-  fix-agent accepted **L6** on iteration 1. Raw evidence in `docs/validation/p4_*` and
-  `docs/VALIDATION_REPORT.md` §11.3.
+- **Pass 4 final + adversarial review remediation (two simultaneous Colab sessions:
+  T4 high-RAM + CPU high-RAM)**: full pytest **372 passed, 0 skipped** on the T4 with
+  Rust nightly + cargo-fuzz (local Windows: 356 passed, 16 skipped); full validator
+  **20/20 PASS, 0 SKIP** (8 targets incl. `l6_demo`); e2e verification **20/20**
+  (L4 + L5 + **L6 fix_remediated** with functional tests + 4 variant PoCs); benchmark
+  self-test **score 88.67, precision 1.0, recall 1.0, 2/2 targets, 0 FP/FN**, avg
+  time-to-first-crash 1.54 s; adaptive campaign 4 slices (libFuzzer 50.6% / AFL++
+  49.4%, 0 slice errors, 1 unique bug); distributed coordinator+worker 2/2 jobs done
+  with 147 crash artifacts and 173 corpus blobs; Rust/cargo-fuzz `rust_demo` validator
+  **PASS** + verify **L2 in_scope**; AI fix-agent accepted **L6** on iteration 1. Two
+  adversarial reviews' findings were remediated (`docs/reviews/pass4_expert_reviews.md`).
+  Raw evidence in `docs/validation/p4_*` and `docs/VALIDATION_REPORT.md` §11.3.
 - **Pass 3 (Colab T4 high-RAM)**: `aifuzz doctor` READY (clang 18, AFL++, honggfuzz,
   llvm-cov, patch; sandbox probe fails in the Colab container as documented);
   post-remediation `pytest` **183 passed** (0 skipped), full validator **19/19 PASS,
@@ -262,7 +276,7 @@ Dockerfile                 pinned environment
   (`png_read_png`, file/stdio readers, ...) are in `unreachable`.
 - **Planting self-tests**: `kv_config` (heap overflow) and `chunked_format` (stack
   overflow) found and classified by libFuzzer, AFL++ and honggfuzz; `kv_config` claim
-  verified at **L4** with minimization (35 -> 10 bytes in the final e2e run) and
+  verified at **L4** with minimization (18 -> 10 bytes in the final Pass 4 e2e run) and
   AFL++ same-class cross-check; a `fix` claim with an in-scope bounds-check patch
   reaches **L5 fix_verified** (patched build clean 3/3 + seed corpus clean).
 - **Real LLM:** Qwen2.5-Coder-3B-Instruct on the T4 generated a libpng simplified-API

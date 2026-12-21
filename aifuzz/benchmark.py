@@ -20,7 +20,8 @@ contain ``report`` (a parsed campaign report or a path to one), ``returncode``,
 campaign report mapping may also be returned directly.  When ``runner`` is
 omitted, :func:`default_runner` invokes
 ``python -m aifuzz.campaign`` in a subprocess and reads the JSON report written
-to ``workdir/<target>/last_report.json``.
+to ``workdir/campaign_report.json`` (falling back to
+``workdir/<target>/last_report.json``).
 
 Scoring
 -------
@@ -31,7 +32,8 @@ For each target:
   precision/recall/F1.
 * If no ``expected`` classes are declared but ``expected_bugs`` is set, bug
   count ground truth is used: matched = min(found, expected), false negatives =
-  missing bugs, false positives = extra unique bugs.
+  missing bugs, false positives = extra unique bugs. ``expected_bugs: 0``
+  requires zero bugs (any found bug is a false positive and fails the target).
 * Required expectations (classes with ``required: true`` by default, or
   ``expected_bugs``) must be satisfied for the target to pass.  A target with
   no expectations passes as long as the campaign run itself succeeded.
@@ -60,6 +62,7 @@ from collections.abc import Mapping
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+BENCHMARK_SCHEMA = "aifuzz.benchmark.v1"
 
 try:
     from .common import load_yaml_file
@@ -75,6 +78,7 @@ __all__ = [
     "score_target",
     "aggregate_results",
     "render_markdown",
+    "BENCHMARK_SCHEMA",
     "write_json_report",
     "write_markdown_report",
     "write_report",
@@ -644,15 +648,13 @@ def score_target(target, report, runner_meta=None):
         recall = tp / (tp + fn) if (tp + fn) > 0 else 1.0
     elif expected_bugs is not None:
         scoring_mode = "count"
+        expected_n = int(expected_bugs)
         found_count = unique_bug_count
-        tp = min(found_count, int(expected_bugs))
-        fn = max(0, int(expected_bugs) - found_count)
-        fp = max(0, found_count - int(expected_bugs))
-        if found_count > 0:
-            precision = tp / found_count
-        else:
-            precision = 1.0 if int(expected_bugs) == 0 else 0.0
-        recall = tp / int(expected_bugs) if int(expected_bugs) > 0 else 1.0
+        tp = min(found_count, expected_n)
+        fn = max(0, expected_n - found_count)
+        fp = max(0, found_count - expected_n)
+        precision = (tp / (tp + fp)) if (tp + fp) > 0 else 1.0
+        recall = (tp / (tp + fn)) if (tp + fn) > 0 else 1.0
     else:
         scoring_mode = "none"
         tp = fn = fp = 0
@@ -663,7 +665,9 @@ def score_target(target, report, runner_meta=None):
 
     bug_count_ok = None
     if expected_bugs is not None:
-        bug_count_ok = unique_bug_count >= int(expected_bugs)
+        expected_n = int(expected_bugs)
+        bug_count_ok = (unique_bug_count == 0) if expected_n == 0 else (
+            unique_bug_count >= expected_n)
     expectations_ok = not missing_required
     if bug_count_ok is not None:
         expectations_ok = expectations_ok and bug_count_ok
@@ -747,25 +751,27 @@ def aggregate_results(target_results):
     tp = sum(int(t.get("true_positives", 0)) for t in targets)
     fn = sum(int(t.get("false_negatives", 0)) for t in targets)
     fp = sum(int(t.get("false_positives", 0)) for t in targets)
-    has_ground_truth = any(t.get("scoring_mode") != "none" for t in targets)
-    if tp + fp > 0:
-        precision = tp / (tp + fp)
-    else:
-        precision = 1.0 if not has_ground_truth else 0.0
-    if tp + fn > 0:
-        recall = tp / (tp + fn)
-    else:
-        recall = 1.0 if not has_ground_truth else 0.0
-    f1 = (2.0 * precision * recall / (precision + recall)
-          if (precision + recall) > 0 else 0.0)
-
     scored = [t for t in targets if t.get("scoring_mode") != "none"]
+    has_ground_truth = bool(scored)
     if scored:
         macro_precision = sum(float(t.get("precision", 0.0)) for t in scored) / len(scored)
         macro_recall = sum(float(t.get("recall", 0.0)) for t in scored) / len(scored)
         macro_f1 = sum(float(t.get("f1", 0.0)) for t in scored) / len(scored)
     else:
-        macro_precision = macro_recall = macro_f1 = 1.0
+        macro_precision = macro_recall = macro_f1 = None
+    if has_ground_truth:
+        if tp + fp > 0:
+            precision = tp / (tp + fp)
+        else:
+            precision = macro_precision
+        if tp + fn > 0:
+            recall = tp / (tp + fn)
+        else:
+            recall = macro_recall
+        f1 = (2.0 * precision * recall / (precision + recall)
+              if (precision + recall) > 0 else 0.0)
+    else:
+        precision = recall = f1 = None
 
     cov_values = [float(t["coverage_pct"]) for t in targets
                   if _is_number(t.get("coverage_pct"))]
@@ -783,12 +789,19 @@ def aggregate_results(target_results):
 
     weights = SUITE_SCORE_WEIGHTS
     coverage_fraction = max(0.0, min(1.0, avg_coverage_pct / 100.0))
-    score = 100.0 * (
-        weights["recall"] * recall
-        + weights["precision"] * precision
-        + weights["coverage"] * coverage_fraction
-    )
-    score = max(0.0, min(100.0, score))
+    if has_ground_truth:
+        score = 100.0 * (
+            weights["recall"] * recall
+            + weights["precision"] * precision
+            + weights["coverage"] * coverage_fraction
+        )
+        score = max(0.0, min(100.0, score))
+        score_formula = "100 * (0.5*recall + 0.3*precision + 0.2*coverage_avg_pct/100)"
+    else:
+        # No ground-truth expectations: report coverage-only score, never a perfect
+        # precision/recall score.
+        score = 100.0 * coverage_fraction
+        score_formula = "100 * coverage_avg_pct/100 (no ground truth; precision/recall N/A)"
 
     return {
         "targets_total": len(targets),
@@ -801,12 +814,12 @@ def aggregate_results(target_results):
         "true_positives": tp,
         "false_negatives": fn,
         "false_positives": fp,
-        "precision": _round6(precision),
-        "recall": _round6(recall),
-        "f1": _round6(f1),
-        "macro_precision": _round6(macro_precision),
-        "macro_recall": _round6(macro_recall),
-        "macro_f1": _round6(macro_f1),
+        "precision": _round6(precision) if precision is not None else None,
+        "recall": _round6(recall) if recall is not None else None,
+        "f1": _round6(f1) if f1 is not None else None,
+        "macro_precision": _round6(macro_precision) if macro_precision is not None else None,
+        "macro_recall": _round6(macro_recall) if macro_recall is not None else None,
+        "macro_f1": _round6(macro_f1) if macro_f1 is not None else None,
         "coverage_avg_pct": _round6(avg_coverage_pct),
         "coverage_avg_reached": _round6(avg_coverage_reached),
         "corpus_size_total": corpus_total,
@@ -815,7 +828,7 @@ def aggregate_results(target_results):
         "time_to_first_crash_sec_avg": round(ttfc_avg, 3) if ttfc_avg is not None else None,
         "score": round(score, 2),
         "score_weights": dict(weights),
-        "score_formula": "100 * (0.5*recall + 0.3*precision + 0.2*coverage_avg_pct/100)",
+        "score_formula": score_formula,
     }
 
 
@@ -886,6 +899,7 @@ def run_suite(suite, workdir, runner=None, duration_scale=1.0):
     aggregate = aggregate_results(results)
     exit_code = 0 if aggregate["required_failed"] == 0 else 1
     return {
+        "schema": BENCHMARK_SCHEMA,
         "schema_version": 1,
         "suite": {
             "name": suite["name"],
@@ -1067,6 +1081,7 @@ def write_report(report, json_path=None, md_path=None):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(
+        prog="aifuzz benchmark",
         description="AIFuzz benchmark harness: run a YAML/JSON suite and score "
                     "campaign results against ground-truth expected crash classes")
     ap.add_argument("--suite", required=True, help="YAML or JSON benchmark suite")

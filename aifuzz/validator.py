@@ -215,6 +215,9 @@ def validate_manifest(m):
         bad = [str(e) for e in engines if not isinstance(e, str) or e not in KNOWN_ENGINES]
         if bad:
             errors.append("unknown engine(s): %s (known: %s)" % (", ".join(bad), ", ".join(sorted(KNOWN_ENGINES))))
+        if (all(isinstance(e, str) for e in engines)
+                and len(set(engines)) != len(engines)):
+            errors.append("engines must not contain duplicates")
     sanitizers = m.get("sanitizers")
     if not isinstance(sanitizers, list) or not sanitizers:
         errors.append("sanitizers must be a non-empty list")
@@ -344,6 +347,8 @@ def validate_manifest(m):
                 if (isinstance(vm, bool) or not isinstance(vm, int)
                         or not 0 <= vm <= eff_vc):
                     errors.append("verify.variant_min must be an integer in [0, variant_count]")
+                elif verify.get("variant_pocs") is True and vm < 1:
+                    errors.append("verify.variant_min must be >= 1 when verify.variant_pocs is true")
             if "timeout_sec" in verify:
                 ts = verify["timeout_sec"]
                 if isinstance(ts, bool) or not isinstance(ts, int) or not 1 <= ts <= 600:
@@ -770,8 +775,27 @@ def classify_crash_output(text):
     return cls, [f.strip() for f in frames[:5]]
 
 
+def _stable_frame(frame):
+    s = str(frame or "").strip()
+    try:
+        from . import scope as scope_mod
+        p = scope_mod.parse_frame(s)
+        if p.get("function") and p.get("file"):
+            return "%s %s:%s" % (p["function"],
+                                 str(p["file"]).replace("\\", "/").rsplit("/", 1)[-1],
+                                 p["line"])
+    except Exception:  # noqa: BLE001 - defensive fallback
+        pass
+    s = re.sub(r"\(BuildId:[^)]*\)", "", s)
+    s = re.sub(r"\([^()]*\+0x[0-9a-fA-F]+\)", "(...)", s)
+    s = re.sub(r"0x[0-9a-fA-F]+", "0xADDR", s)
+    return re.sub(r"\s+", " ", s).strip()
+
+
 def stack_hash(cls, frames):
-    key = cls + "|" + "|".join(f.strip() for f in frames[:3])
+    """Stable crash hash: class + normalized top-3 frames (path/BuildId/address-free)."""
+    norm = [_stable_frame(f) for f in (frames or [])[:3]]
+    key = str(cls or "unknown") + "|" + "|".join(norm)
     return hashlib.sha1(key.encode("utf-8", "replace")).hexdigest()[:16]
 
 
@@ -1663,6 +1687,7 @@ def dump_report(report, path):
 def main(argv=None):
     load_env_file()
     ap = argparse.ArgumentParser(
+        prog="aifuzz check",
         description="AIFuzz harness validator: build, smoke, speed, stability, crash-hunt and lint a fuzz target across engines",
         epilog="exit codes: 0 = all gates passed, 1 = gate failures, 2 = no gates executed (fail-closed; override with --allow-skip). Docs: docs/HARNESS_STANDARD.md")
     ap.add_argument("--targets", action="append",

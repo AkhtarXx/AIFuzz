@@ -3,22 +3,25 @@
 All files were produced on Google Colab Pro T4 high-RAM runtimes (8 vCPU, 51 GB RAM,
 T4 15 GB) and downloaded unchanged.
 
-## Pass 4 — beyond OSS-Fuzz/ClusterFuzz (final code)
+## Pass 4 — beyond OSS-Fuzz/ClusterFuzz (final code + adversarial review remediation)
 
-Validated on two simultaneous Colab sessions (`aifuzz-p4-main` CPU high-RAM and
-`aifuzz-p4-worker` T4 high-RAM); all files downloaded unchanged.
+Validated on two simultaneous Colab sessions (`aifuzz-p4-final` T4 high-RAM and
+`aifuzz-p4-aux` CPU high-RAM); all files downloaded unchanged.
 
 | File | Produced by |
 |---|---|
 | `p4_validator_report.json` | `python3 -m aifuzz check --crash-timeout 30 --smoke-box 20` (20/20 PASS, 8 targets incl. `l6_demo`) |
-| `p4_e2e_report.json` | `python3 scripts/e2e_verify.py` (20/20 incl. L6 fix_remediated) |
-| `p4_adaptive_campaign.json` | `python3 -m aifuzz fuzz --target kv_config --duration 1 --scheduler adaptive --slice-sec 15 --engines libfuzzer,aflplusplus` |
-| `p4_benchmark.json`, `p4_benchmark.md` | `python3 -m aifuzz benchmark --suite specs/benchmark_self_test.yaml --duration-scale 0.5` (score 88.67, precision/recall 1.0) |
-| `p4_fix_agent_result.json`, `p4_fix_agent_transcript.jsonl`, `p4_fix_agent_patch.diff` | `python3 -m aifuzz fix-agent --target l6_demo --require-level L6 ...` (accepted L6 iteration 1 with scripted LLM command) |
-| `p4_rust_validator.json` | `python3 -m aifuzz check --targets examples/rust --target rust_demo` on T4 worker with Rust nightly + cargo-fuzz (PASS, ASan heap-buffer-overflow) |
-| `p4_distributed_summary.json`, `p4_distributed_worker.log`, `p4_distributed_enqueue.json` | `aifuzz coordinator` + `aifuzz enqueue` + `aifuzz worker` + `aifuzz jobs --status` on T4 worker (2/2 jobs done, 161 crash artifacts, 177 corpus blobs) |
+| `p4_e2e_report.json` | `python3 scripts/e2e_verify.py` (20/20 incl. L6 fix_remediated, valid variants=4) |
+| `p4_adaptive_campaign.json` | `python3 -m aifuzz fuzz --target kv_config --duration 1 --scheduler adaptive --slice-sec 15 --engines libfuzzer,aflplusplus` (4 slices, 50.6%/49.4%, 0 errors) |
+| `p4_benchmark.json`, `p4_benchmark.md` | `python3 -m aifuzz benchmark --suite specs/benchmark_self_test.yaml --duration-scale 0.5` (score 88.67, precision/recall 1.0, schema `aifuzz.benchmark.v1`) |
+| `p4_fix_agent_result.json`, `p4_fix_agent_transcript.jsonl`, `p4_fix_agent_patch.diff` | `python3 -m aifuzz fix-agent --target l6_demo --artifact boom.bin --llm-command 'python3 tools/fix_agent_fixtures/fake_fix_llm.py' --require-level L6 ...` (accepted L6 iteration 1) |
+| `p4_rust_validator.json` | `python3 -m aifuzz check --targets examples/rust --target rust_demo --crash-timeout 15 --smoke-box 20` on T4 with Rust nightly + cargo-fuzz (PASS, ASan heap-buffer-overflow) |
+| `p4_rust_verify_result.json` | Rust crash claim verification on T4 (`verified`, `L2`, scope `in_scope`, AFL++ cross-check skipped) |
+| `p4_distributed_summary.json`, `p4_distributed_jobs.json`, `p4_distributed_worker.log`, `p4_distributed_enqueue.json`, `p4_distributed_metrics.prom` | `aifuzz coordinator` + `aifuzz enqueue` + `aifuzz worker` + `aifuzz jobs --status/--metrics` on CPU session (2/2 jobs done, 147 crash artifacts, 173 corpus blobs) |
+| `p4_pytest_colab.log` | `python3 -m pytest tests -q` on T4 final: **372 passed in 71.48 s** (0 skipped) |
 
-Full pytest on the T4 worker with Rust toolchain: **357 passed in 62.67 s** (0 skipped).
+Earlier Pass 4 evidence (before the adversarial-review fixes) was overwritten by this
+final run. Review findings/remediation: `docs/reviews/pass4_expert_reviews.md`.
 
 ## Pass 3 — final gap-closing pass + expert-review remediation (previous code)
 

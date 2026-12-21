@@ -292,29 +292,37 @@ def main():
 
     # ---- 5c) L6 fix_remediated: functional tests + variant PoCs -----------
     l6_td = ROOT / "harness" / "examples" / "l6_demo"
-    _, _, l6_art = _build_artifact(l6_td, b"BOOM")
+    l6_manifest = hc.load_manifest(l6_td)
+    l6_bin, l6_err = hc.build_target(l6_td, l6_manifest, "libfuzzer", "address",
+                                     work / "l6-build", engines)
+    assert l6_bin is not None, l6_err
+    l6_art = work / "l6_boom.bin"
+    l6_art.write_bytes(b"BOOM")
     l6_patch = work / "fix_l6.patch"
     l6_patch.write_text(
-        "--- a/fuzz_target.c\n"
-        "+++ b/fuzz_target.c\n"
+        "--- a/parser.c\n"
+        "+++ b/parser.c\n"
         "@@ -8,5 +8,5 @@\n"
         "     if (!p) return 0;\n"
         "     /* Planted heap-buffer-overflow: 16 bytes past an 8-byte allocation. */\n"
         "-    *(volatile char *)(p + 16) = 1;\n"
         "+    *(volatile char *)(p + 4) = 1;\n"
         "     free(p);\n"
-        "   }\n", encoding="utf-8")
+        "     return 1;\n", encoding="utf-8")
     v = vf.verify_claim_data(
         _claim("l6_demo", l6_art, type="fix", fix_patch=str(l6_patch)),
         opts=vf.VerifyOptions(workdir=str(work / "verify-fix-l6"), replays=3))
     rem = (v.get("observed") or {}).get("remediation") or {}
-    variants_ok = (rem.get("variant_pocs") or {}).get("ok") is True
+    var_info = rem.get("variant_pocs") or {}
+    variants_ok = (var_info.get("ok") is True
+                   and int(var_info.get("valid_variants") or 0) >= 1)
     ft_ok = (rem.get("functional_tests") or {}).get("ok") is True
     record("positive_fix_remediated_l6",
            v["status"] == "verified" and v["verification_level"] == "L6"
            and variants_ok and ft_ok,
-           "status=%s level=%s functional=%s variants=%s"
-           % (v["status"], v["verification_level"], ft_ok, variants_ok), v)
+           "status=%s level=%s functional=%s variants=%s valid=%s"
+           % (v["status"], v["verification_level"], ft_ok, variants_ok,
+              var_info.get("valid_variants")), v)
 
     # ---- 6) coverage claim: valid + fabricated ----------------------------
     cov_src = """
