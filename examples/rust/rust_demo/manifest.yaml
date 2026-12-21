@@ -1,0 +1,13 @@
+name: rust_demo
+description: Rust/cargo-fuzz demo target with a planted heap out-of-bounds write (input starting with BOOM triggers an ASan heap-buffer-overflow)
+language: rust
+sources: [fuzz_target.rs]
+fuzz:
+  max_len: 64
+  timeout_sec: 10
+  dict: dictionary.txt
+  seeds: seeds
+  expected_crash: true
+engines: [libfuzzer]
+sanitizers: [address]
+tags: [example, rust, cargo-fuzz, planted-bug, asan]

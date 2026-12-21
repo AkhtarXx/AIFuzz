@@ -1,0 +1,31 @@
+schema: aifuzz.scope.v1
+target: rust_demo
+description: >-
+  Rust/cargo-fuzz self-test target. fuzz_target.rs holds the harness, the
+  planted heap out-of-bounds write and the ASan oracle; corpus/dictionary files
+  are data.
+in_scope:
+  - pattern: fuzz_target.rs
+    priority: high
+    reason: parser and planted ASan bug live in the fuzz target source
+out_of_scope:
+  - pattern: "seeds/*"
+    reason: committed corpus data, not code
+  - pattern: dictionary.txt
+    reason: dictionary data, not code
+entry_points:
+  - function: fuzz_target
+    file: fuzz_target.rs
+    description: cargo-fuzz/libFuzzer entry point; BOOM prefix triggers heap-buffer-overflow
+oracles:
+  - kind: sanitizer
+    name: asan-heap-buffer-overflow
+    description: AddressSanitizer aborts on the one-past-the-end heap write
+known_bugs: []
+focus:
+  name_keywords: [parse, store, process, decode]
+  exclude_keywords: [seed, test]
+  min_regions: 1
+  max_look_here: 10
+limits:
+  max_frames: 5
