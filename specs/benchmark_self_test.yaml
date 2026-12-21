@@ -1,0 +1,19 @@
+# Short self-test benchmark over AIFuzz's built-in planted-bug example targets.
+# Run with: python -m aifuzz.benchmark --suite specs/benchmark_self_test.yaml --duration-scale 0.5
+name: benchmark_self_test
+description: Built-in planted-bug targets with ground-truth ASan crash classes
+duration_min: 1
+engines: [libfuzzer, aflplusplus, honggfuzz]
+targets:
+  - name: chunked_format
+    duration_min: 1
+    engines: [libfuzzer]
+    expected:
+      - class: asan-stack-buffer-overflow
+        required: true
+  - name: kv_config
+    duration_min: 1
+    engines: [libfuzzer]
+    expected:
+      - class: asan-heap-buffer-overflow
+        required: true
