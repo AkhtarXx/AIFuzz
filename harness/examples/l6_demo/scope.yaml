@@ -1,0 +1,33 @@
+schema: aifuzz.scope.v1
+target: l6_demo
+description: >-
+  Planted-bug L6 remediation-verification demo. The harness source contains the
+  parser bug and is explicitly in scope; seeds/dictionary are data.
+in_scope:
+  - pattern: fuzz_target.c
+    priority: high
+    reason: planted heap-buffer-overflow lives in the harness source (self-test target)
+out_of_scope:
+  - pattern: "seeds/*"
+    reason: committed corpus data, not code
+  - pattern: dictionary.txt
+    reason: dictionary data, not code
+entry_points:
+  - function: LLVMFuzzerTestOneInput
+    file: fuzz_target.c
+    description: fuzz entry point
+oracles:
+  - kind: sanitizer
+    name: address
+    description: ASan heap-buffer-overflow oracle
+  - kind: functional
+    name: functional_test.py
+    description: patched binary must exit 0 on benign and BOOM inputs
+known_bugs: []
+focus:
+  name_keywords: [boom]
+  exclude_keywords: []
+  min_regions: 1
+  max_look_here: 5
+limits:
+  max_frames: 5

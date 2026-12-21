@@ -1,0 +1,454 @@
+{
+  "status": {
+    "api_version": "v1",
+    "artifacts": {
+      "bytes": 11663,
+      "count": 161
+    },
+    "corpus": {
+      "bytes": 10981,
+      "count": 177
+    },
+    "crashes": {
+      "bytes": 11663,
+      "count": 161
+    },
+    "jobs_by_state": {
+      "done": 2,
+      "failed": 0,
+      "leased": 0,
+      "queued": 0
+    },
+    "jobs_retried": 0,
+    "jobs_total": 2,
+    "pocs": {
+      "bytes": 0,
+      "count": 0
+    },
+    "recent_jobs": [
+      {
+        "attempts": 1,
+        "created_at": "2026-12-21T11:40:52.017532+00:00",
+        "duration_sec": 20.0,
+        "engines": [
+          "libfuzzer"
+        ],
+        "error": null,
+        "finished_at": "2026-12-21T11:42:36.852993+00:00",
+        "job_id": "job-89bfdd41725c49f59db3d4c67f0cc40d",
+        "lease_expires_at": null,
+        "max_retries": 3,
+        "params": {},
+        "result": {
+          "artifact_digests": {
+            "count": 99,
+            "sample": [
+              "23ad692ac8fc971c57d8543c0258271f24fc302b83e8b9585952a0c3d7be21ca",
+              "1acc2617f2ca27b01dbd62c660b463e4dfef4c00dcb52ee04643a1e319999ca8",
+              "c816f818cae81678390554915a0fda3e2f43b24c9e2ac89812aa6d0fdea57384"
+            ]
+          },
+          "attempt": 1,
+          "completed_at": "2026-12-21T11:42:36.852993+00:00",
+          "corpus_digests": {
+            "count": 49,
+            "sample": [
+              "40e1b716555f273c308b2f9f0446c95b256dce82f947e347b0ee6d3895fc6b58",
+              "39bb110e11aa743c5a286aebe24e9b751c5bfd3a9371990bb16de8bf4ec00f04",
+              "0b780c417147037bff6715d26bbdf22674d818a7f28b6c558765b8e00aa5e995"
+            ]
+          },
+          "poc_digests": {
+            "count": 0,
+            "sample": []
+          },
+          "stats": {
+            "corpus_final": 49,
+            "corpus_initial": 5,
+            "corpus_minimized": 47,
+            "coverage_pct_final": 63.2,
+            "crash_count": 20,
+            "duration_min": 0.333333,
+            "elapsed_sec": 39.2,
+            "engines": [
+              "libfuzzer"
+            ],
+            "exit_code": 0,
+            "functions_reached_final": 12,
+            "run_id": "20261221T114145Z",
+            "target": "chunked_format",
+            "unique_bugs": 1,
+            "worker_uploaded_files": 148
+          },
+          "worker_id": "colab-worker-a"
+        },
+        "started_at": "2026-12-21T11:41:44.781180+00:00",
+        "state": "done",
+        "target": "chunked_format",
+        "updated_at": "2026-12-21T11:42:36.852993+00:00",
+        "worker_id": "colab-worker-a"
+      },
+      {
+        "attempts": 1,
+        "created_at": "2026-12-21T11:40:51.860984+00:00",
+        "duration_sec": 20.0,
+        "engines": [
+          "libfuzzer"
+        ],
+        "error": null,
+        "finished_at": "2026-12-21T11:41:44.770229+00:00",
+        "job_id": "job-3486a00355094887ad720add51545378",
+        "lease_expires_at": null,
+        "max_retries": 3,
+        "params": {},
+        "result": {
+          "artifact_digests": {
+            "count": 62,
+            "sample": [
+              "194b1d8267dd5e3b13ced87a0435e0f0d6625ab1aee29b7f7fa14b5b11a0c1fc",
+              "a65ff8de32948dc120639c5aa6c6cba01e47eb99bbdb465fbfd2ff4d78fe304d",
+              "5d8e6e7f9ce4669aca2721828102061b9bd5c9492e1820d4d4a7ae73bd27d936"
+            ]
+          },
+          "attempt": 1,
+          "completed_at": "2026-12-21T11:41:44.770229+00:00",
+          "corpus_digests": {
+            "count": 128,
+            "sample": [
+              "18cbce5162334aad7049eacb41acf6be8dc8ef52019e883c6d618f70b1307ba6",
+              "3a88c1bd7378c93c706c5f911319c6feb10c663efc8e9d4b3d7b8e8d00c25a43",
+              "db2735389659ea53de92badb1a70bec56828db742cc766f22c478dd2836b29db"
+            ]
+          },
+          "poc_digests": {
+            "count": 0,
+            "sample": []
+          },
+          "stats": {
+            "corpus_final": 128,
+            "corpus_initial": 2,
+            "corpus_minimized": 124,
+            "coverage_pct_final": 23.5,
+            "crash_count": 20,
+            "duration_min": 0.333333,
+            "elapsed_sec": 39.2,
+            "engines": [
+              "libfuzzer"
+            ],
+            "exit_code": 0,
+            "functions_reached_final": 4,
+            "run_id": "20261221T114052Z",
+            "target": "kv_config",
+            "unique_bugs": 1,
+            "worker_uploaded_files": 190
+          },
+          "worker_id": "colab-worker-a"
+        },
+        "started_at": "2026-12-21T11:40:52.190705+00:00",
+        "state": "done",
+        "target": "kv_config",
+        "updated_at": "2026-12-21T11:41:44.770229+00:00",
+        "worker_id": "colab-worker-a"
+      }
+    ],
+    "service": "aifuzz-coordinator",
+    "store": {
+      "by_kind": {
+        "artifact": {
+          "bytes": 11663,
+          "count": 161
+        },
+        "corpus": {
+          "bytes": 10981,
+          "count": 177
+        },
+        "poc": {
+          "bytes": 0,
+          "count": 0
+        }
+      },
+      "by_target": {
+        "chunked_format": {
+          "bytes": 4841,
+          "count": 148,
+          "kinds": {
+            "artifact": {
+              "bytes": 3837,
+              "count": 99
+            },
+            "corpus": {
+              "bytes": 1004,
+              "count": 49
+            },
+            "poc": {
+              "bytes": 0,
+              "count": 0
+            }
+          }
+        },
+        "kv_config": {
+          "bytes": 17803,
+          "count": 190,
+          "kinds": {
+            "artifact": {
+              "bytes": 7826,
+              "count": 62
+            },
+            "corpus": {
+              "bytes": 9977,
+              "count": 128
+            },
+            "poc": {
+              "bytes": 0,
+              "count": 0
+            }
+          }
+        }
+      },
+      "total_entries": 338,
+      "total_entry_bytes": 22644,
+      "unique_blobs": 338,
+      "unique_bytes": 22644
+    },
+    "targets": {
+      "chunked_format": {
+        "artifacts": {
+          "bytes": 3837,
+          "count": 99
+        },
+        "corpus": {
+          "bytes": 1004,
+          "count": 49
+        },
+        "crashes": {
+          "bytes": 3837,
+          "count": 99
+        },
+        "jobs": {
+          "done": 1,
+          "failed": 0,
+          "leased": 0,
+          "queued": 0,
+          "total": 1
+        },
+        "pocs": {
+          "bytes": 0,
+          "count": 0
+        }
+      },
+      "kv_config": {
+        "artifacts": {
+          "bytes": 7826,
+          "count": 62
+        },
+        "corpus": {
+          "bytes": 9977,
+          "count": 128
+        },
+        "crashes": {
+          "bytes": 7826,
+          "count": 62
+        },
+        "jobs": {
+          "done": 1,
+          "failed": 0,
+          "leased": 0,
+          "queued": 0,
+          "total": 1
+        },
+        "pocs": {
+          "bytes": 0,
+          "count": 0
+        }
+      }
+    },
+    "time": "2026-12-21T11:42:37.025518+00:00",
+    "workers": [
+      {
+        "current_job": null,
+        "hostname": "59c3e936e9ec",
+        "info": {
+          "platform": "linux",
+          "python": "3.13.18"
+        },
+        "last_seen": "2026-12-21T11:42:36.861592+00:00",
+        "online": true,
+        "pid": 19097,
+        "registered_at": "2026-12-21T11:40:52.185833+00:00",
+        "status": "stopping",
+        "worker_id": "colab-worker-a"
+      }
+    ],
+    "workers_by_status": {
+      "stopping": 1
+    },
+    "workers_count": 1,
+    "workers_online": 1
+  },
+  "jobs": [
+    {
+      "attempts": 1,
+      "created_at": "2026-12-21T11:40:52.017532+00:00",
+      "duration_sec": 20.0,
+      "engines": [
+        "libfuzzer"
+      ],
+      "error": null,
+      "finished_at": "2026-12-21T11:42:36.852993+00:00",
+      "job_id": "job-89bfdd41725c49f59db3d4c67f0cc40d",
+      "lease_expires_at": null,
+      "max_retries": 3,
+      "params": {},
+      "started_at": "2026-12-21T11:41:44.781180+00:00",
+      "state": "done",
+      "target": "chunked_format",
+      "updated_at": "2026-12-21T11:42:36.852993+00:00",
+      "worker_id": "colab-worker-a"
+    },
+    {
+      "attempts": 1,
+      "created_at": "2026-12-21T11:40:51.860984+00:00",
+      "duration_sec": 20.0,
+      "engines": [
+        "libfuzzer"
+      ],
+      "error": null,
+      "finished_at": "2026-12-21T11:41:44.770229+00:00",
+      "job_id": "job-3486a00355094887ad720add51545378",
+      "lease_expires_at": null,
+      "max_retries": 3,
+      "params": {},
+      "started_at": "2026-12-21T11:40:52.190705+00:00",
+      "state": "done",
+      "target": "kv_config",
+      "updated_at": "2026-12-21T11:41:44.770229+00:00",
+      "worker_id": "colab-worker-a"
+    }
+  ],
+  "jobs_detail": [
+    {
+      "attempts": 1,
+      "created_at": "2026-12-21T11:40:52.017532+00:00",
+      "duration_sec": 20.0,
+      "engines": [
+        "libfuzzer"
+      ],
+      "error": null,
+      "finished_at": "2026-12-21T11:42:36.852993+00:00",
+      "job_id": "job-89bfdd41725c49f59db3d4c67f0cc40d",
+      "lease_expires_at": null,
+      "max_retries": 3,
+      "params": {},
+      "result": {
+        "artifact_digests": {
+          "count": 99,
+          "sample": [
+            "23ad692ac8fc971c57d8543c0258271f24fc302b83e8b9585952a0c3d7be21ca",
+            "1acc2617f2ca27b01dbd62c660b463e4dfef4c00dcb52ee04643a1e319999ca8",
+            "c816f818cae81678390554915a0fda3e2f43b24c9e2ac89812aa6d0fdea57384"
+          ]
+        },
+        "attempt": 1,
+        "completed_at": "2026-12-21T11:42:36.852993+00:00",
+        "corpus_digests": {
+          "count": 49,
+          "sample": [
+            "40e1b716555f273c308b2f9f0446c95b256dce82f947e347b0ee6d3895fc6b58",
+            "39bb110e11aa743c5a286aebe24e9b751c5bfd3a9371990bb16de8bf4ec00f04",
+            "0b780c417147037bff6715d26bbdf22674d818a7f28b6c558765b8e00aa5e995"
+          ]
+        },
+        "poc_digests": {
+          "count": 0,
+          "sample": []
+        },
+        "stats": {
+          "corpus_final": 49,
+          "corpus_initial": 5,
+          "corpus_minimized": 47,
+          "coverage_pct_final": 63.2,
+          "crash_count": 20,
+          "duration_min": 0.333333,
+          "elapsed_sec": 39.2,
+          "engines": [
+            "libfuzzer"
+          ],
+          "exit_code": 0,
+          "functions_reached_final": 12,
+          "run_id": "20261221T114145Z",
+          "target": "chunked_format",
+          "unique_bugs": 1,
+          "worker_uploaded_files": 148
+        },
+        "worker_id": "colab-worker-a"
+      },
+      "started_at": "2026-12-21T11:41:44.781180+00:00",
+      "state": "done",
+      "target": "chunked_format",
+      "updated_at": "2026-12-21T11:42:36.852993+00:00",
+      "worker_id": "colab-worker-a"
+    },
+    {
+      "attempts": 1,
+      "created_at": "2026-12-21T11:40:51.860984+00:00",
+      "duration_sec": 20.0,
+      "engines": [
+        "libfuzzer"
+      ],
+      "error": null,
+      "finished_at": "2026-12-21T11:41:44.770229+00:00",
+      "job_id": "job-3486a00355094887ad720add51545378",
+      "lease_expires_at": null,
+      "max_retries": 3,
+      "params": {},
+      "result": {
+        "artifact_digests": {
+          "count": 62,
+          "sample": [
+            "194b1d8267dd5e3b13ced87a0435e0f0d6625ab1aee29b7f7fa14b5b11a0c1fc",
+            "a65ff8de32948dc120639c5aa6c6cba01e47eb99bbdb465fbfd2ff4d78fe304d",
+            "5d8e6e7f9ce4669aca2721828102061b9bd5c9492e1820d4d4a7ae73bd27d936"
+          ]
+        },
+        "attempt": 1,
+        "completed_at": "2026-12-21T11:41:44.770229+00:00",
+        "corpus_digests": {
+          "count": 128,
+          "sample": [
+            "18cbce5162334aad7049eacb41acf6be8dc8ef52019e883c6d618f70b1307ba6",
+            "3a88c1bd7378c93c706c5f911319c6feb10c663efc8e9d4b3d7b8e8d00c25a43",
+            "db2735389659ea53de92badb1a70bec56828db742cc766f22c478dd2836b29db"
+          ]
+        },
+        "poc_digests": {
+          "count": 0,
+          "sample": []
+        },
+        "stats": {
+          "corpus_final": 128,
+          "corpus_initial": 2,
+          "corpus_minimized": 124,
+          "coverage_pct_final": 23.5,
+          "crash_count": 20,
+          "duration_min": 0.333333,
+          "elapsed_sec": 39.2,
+          "engines": [
+            "libfuzzer"
+          ],
+          "exit_code": 0,
+          "functions_reached_final": 4,
+          "run_id": "20261221T114052Z",
+          "target": "kv_config",
+          "unique_bugs": 1,
+          "worker_uploaded_files": 190
+        },
+        "worker_id": "colab-worker-a"
+      },
+      "started_at": "2026-12-21T11:40:52.190705+00:00",
+      "state": "done",
+      "target": "kv_config",
+      "updated_at": "2026-12-21T11:41:44.770229+00:00",
+      "worker_id": "colab-worker-a"
+    }
+  ]
+}

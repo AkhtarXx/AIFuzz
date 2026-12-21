@@ -62,11 +62,12 @@ harness/examples/<target_name>/
 ```yaml
 name: chunked_format            # required, unique, no path separators; must equal the directory name
 description: one-liner          # required
-language: c                     # c | cpp | python (Atheris adapter, see below)
+language: c                     # c | cpp | python (Atheris) | rust (cargo-fuzz)
 sources: [fuzz_target.c]        # required, relative to target dir
 build:
   cflags: [-I$AIFUZZ_LIBPNG16_INC]   # extra compile flags; $VARs expanded from env + ~/.aifuzz/env.sh
   ldflags: [$AIFUZZ_LIBPNG16_LIB, -lz]  # extra link flags/libraries (real targets)
+  cargo_deps: []                # rust only: cargo dependency specs (single-line, validated)
 fuzz:
   max_len: 512                  # default 4096, 1..10000000
   timeout_sec: 10               # default 25, 1..3600
@@ -84,6 +85,12 @@ fuzz:
 engines: [libfuzzer, aflplusplus, honggfuzz]   # which engines to validate against
 sanitizers: [address, undefined]
 tags: [example, binary-format]
+verify:                         # optional L6 fix-remediation verification
+  functional_tests: tests/check_fix.py   # trusted script run against patched binary (AIFUZZ_BINARY env)
+  variant_pocs: true            # bounded deterministic artifact mutants must crash vulnerable & be clean on fixed
+  variant_count: 8              # 1..32 default 8
+  variant_min: 1                # minimum valid variants (default 1)
+  timeout_sec: 120              # 1..600 default 120
 ```
 
 **Python targets (`language: python`, Atheris adapter).** Python harnesses use
@@ -373,7 +380,13 @@ duplicate | error` (exit 0/1/1/1/2) and verification level:
   base directory, not the patched target cwd. The patched target builds, the verified
   artifact replays 3× cleanly (rc 0, no crash) on the patched build, and at least one
   seed from the target's seed corpus replays cleanly (no-seed fixes are rejected).
-  Functional tests/variant PoVs remain a documented limitation.
+* **L6 fix_remediated** — L5 + manifest `verify:` remediation checks: configured
+  `functional_tests` script passes against the patched binary (trusted target config;
+  receives `AIFUZZ_BINARY`, `AIFUZZ_TARGET_DIR`, `AIFUZZ_FIXED_TARGET_DIR`,
+  `AIFUZZ_ARTIFACT`, `AIFUZZ_WORKDIR`), and/or `variant_pocs: true` where deterministic
+  bounded mutations of the verified artifact must reproduce the same crash class on the
+  vulnerable binary (at least `variant_min`) and replay cleanly (3×, rc 0) on the
+  patched build. Failure rejects the fix claim; absence of `verify` preserves L5.
 
 Verification policy is server-side: `--replays` is clamped to >= 3, minimization and
 cross-engine checks always run when available, and `verified` requires L2 or higher.
@@ -390,6 +403,44 @@ functions. Verdicts carry per-check evidence, observed frames, artifact/binary
 SHA-256s, target manifest/scope/source hashes (and source stability check), tool
 versions, git state and a one-line repro command. The verifier never executes the
 claimant's command and never trusts the claimant's binary.
+
+## 11.1 Rust/cargo-fuzz adapter (`language: rust`)
+
+Rust targets are validated through `aifuzz/rust_adapter.py`: exactly one `.rs` source,
+`engines: [libfuzzer]`, `sanitizers: [address]`, no C `cflags`/`ldflags`, optional
+`build.cargo_deps`, and no C coverage/semantic `target_functions` gates. Builds happen
+in a deterministic temp Cargo/cargo-fuzz project inside the workdir (target tree never
+modified), producing a libFuzzer-compatible binary that reuses validator/verify/triage/
+regression replay logic. Lint is lexical (comment/string-aware, use-alias aware) and
+requires `fuzz_target!` or `LLVMFuzzerTestOneInput`. Coverage is reported skipped and
+the AFL++ cross-check is skipped (verified at L2+). `scripts/setup_rust.sh` installs
+rustup nightly + cargo-fuzz; `examples/rust/rust_demo` is a planted-bug ASan demo
+(kept outside default validator roots; validate with `--targets examples/rust`).
+
+## 11.2 Distributed fabric, adaptive portfolio, benchmark, fix-agent
+
+* **Distributed coordinator/worker** (`aifuzz/distributed.py`,
+  `aifuzz/corpus_store.py`): `aifuzz coordinator` serves a token-authenticated HTTP API
+  backed by SQLite and a SHA-256 content-addressed store (corpus/artifact/poc dedup,
+  per-target export). Workers register, heartbeat, lease jobs with expiry/retry and
+  idempotent completion; `aifuzz enqueue`/`aifuzz jobs` manage/query jobs; `/api/v1/status`
+  and `/api/v1/metrics?format=prometheus` expose counters. Default worker runner executes
+  a campaign slice and uploads new corpus/crash artifacts. Transport is plain HTTP:
+  deploy behind TLS/reverse proxy for untrusted networks; tokens are shared secrets.
+* **Adaptive engine portfolio** (`aifuzz/scheduler.py` + `campaign.py --scheduler
+  adaptive --slice-sec N`): deterministic discounted-UCB1 chooses engines per time slice
+  using bounded rewards from coverage gain/sec, crash yield/min and throughput; report
+  records `campaign.scheduler` allocations/rewards/slices. Default `parallel` behavior
+  is unchanged.
+* **Benchmark harness** (`aifuzz/benchmark.py`, `aifuzz benchmark`): runs a YAML/JSON
+  suite with ground-truth crash classes and scores TP/FN/FP, precision/recall/F1,
+  coverage, corpus, time-to-first-crash and scheduler allocations; JSON + Markdown
+  reports. `specs/benchmark_self_test.yaml` is the built-in short suite.
+* **AI fix-remediation agent** (`aifuzz/fix_agent.py`, `aifuzz fix-agent`): verifies the
+  crash first, prompts an LLM for a unified diff, verifies the fix claim (L5/L6), feeds
+  rejection reasons back into the next iteration, and accepts only verified remediation.
+  It never executes LLM output as code and rejects workdirs inside the target tree;
+  transcripts and `fix-result.json` are auditable.
 
 ## 12. Agent harness contract (MCP + CLI + harness agent)
 

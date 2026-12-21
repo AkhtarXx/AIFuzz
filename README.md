@@ -57,7 +57,14 @@ aifuzz regression --target T --corpus DIR --md reg.md        # corpus regression
 aifuzz corpus --target T --corpus DIR --out OUT   # libFuzzer -merge=1 minimization
 aifuzz report --input report.json --md report.md --sarif out.sarif
 aifuzz sandbox --probe           # optional process-sandbox (bwrap/unshare) availability
+aifuzz coordinator --workdir ~/.aifuzz/coordinator --port 8787   # distributed queue + corpus service
+aifuzz worker --coordinator http://HOST:8787 --token TOKEN       # remote fuzzing worker
+aifuzz enqueue --coordinator http://HOST:8787 --token TOKEN --target kv_config --duration-sec 60
+aifuzz jobs --coordinator http://HOST:8787 --token TOKEN --status
+aifuzz fuzz --target T --duration 10 --scheduler adaptive --slice-sec 20
+aifuzz benchmark --suite specs/benchmark_self_test.yaml --workdir ~/.aifuzz/bench
 aifuzz agent --spec specs/agent_demo.yaml --llm-command 'ollama run qwen2.5-coder'
+aifuzz fix-agent --target kv_config --artifact CRASH --llm-command 'python3 /path/llm.py'
 aifuzz mcp                       # MCP stdio server: scope / verify / triage / validate tools for agents
 ```
 
@@ -146,6 +153,44 @@ Markdown), `bisect` (first bad commit via `git bisect run` in a temp worktree),
 exit codes, external target roots via `AIFUZZ_TARGETS_DIRS`, packaging, tests and
 container.
 
+**6. Beyond OSS-Fuzz/ClusterFuzz — distributed fabric + content-addressed store.**
+`aifuzz coordinator` runs a stdlib HTTP/SQLite coordinator with token auth, worker
+registration/heartbeats, leased jobs with expiry/retry/idempotent completion, and a
+SHA-256 content-addressed corpus/artifact/PoC store (`aifuzz/corpus_store.py`,
+`aifuzz/distributed.py`). `aifuzz worker` leases jobs, runs campaign slices, uploads new
+corpus/crash artifacts and reports stats; `aifuzz enqueue`/`aifuzz jobs` manage the
+queue; status and Prometheus metrics are exposed. The store dedups identical inputs
+across workers/targets and can export corpora per target.
+
+**7. Adaptive engine portfolio + benchmark scoring.** `aifuzz fuzz --scheduler adaptive`
+uses a deterministic discounted-UCB1 portfolio (`aifuzz/scheduler.py`) to allocate
+time slices across libFuzzer/AFL++/honggfuzz from coverage gain, crash yield and
+throughput instead of fixed equal allocations. `aifuzz benchmark` runs a YAML/JSON
+ground-truth suite (`specs/benchmark_self_test.yaml`) and reports per-target and
+aggregate precision/recall/F1, missed/unexpected crash classes, coverage, corpus size,
+time-to-first-crash and scheduler allocations.
+
+**8. L6 fix_remediated verification (beyond differential L5).** Targets can declare a
+trusted `verify:` manifest section with `functional_tests` (script run against the
+patched binary with `AIFUZZ_BINARY`/paths in env) and `variant_pocs: true` (bounded
+deterministic mutations of the verified artifact must crash the vulnerable build with
+the same class and be clean 3× on the patched build). Passing both promotes a verified
+fix claim to **L6 fix_remediated**; failing either rejects the fix. See
+`harness/examples/l6_demo`.
+
+**9. Rust/cargo-fuzz language adapter.** `language: rust` targets use cargo-fuzz +
+libFuzzer/ASan (`aifuzz/rust_adapter.py`): strict manifest validation, lexical lint,
+deterministic temp Cargo project generation, binary discovery, and reuse of the
+validator/verify/triage/regression pipeline (coverage reported skipped; AFL++ cross-check
+skipped, L2+ verified). `examples/rust/rust_demo` + `scripts/setup_rust.sh` provide a
+working planted-bug demo.
+
+**10. AI fix-remediation loop.** `aifuzz fix-agent` first independently verifies the
+crash, then prompts an LLM for a unified-diff patch, submits it to the verifier as a
+fix claim, feeds rejection reasons/checks back into the next prompt, and accepts only
+verified L5/L6 remediation. Every iteration, patch and verdict is recorded in
+`transcript.jsonl` / `fix-result.json`; target-tree mutation is detected and rejected.
+
 ## Layout
 
 ```text
@@ -156,7 +201,13 @@ aifuzz/                    Python package (CLI, validator, scope, verify, triage
   static_reach.py          reachability orchestrator (engine auto|clang-ast|heuristic) + external import
   static_ast.py            clang AST reachability engine (calls, callbacks, dispatch tables, cache)
   semantic.py              clang AST harness usage audit (input-derived args, return-value checks)
-  verify.py                independent claim verification (crash/coverage/fix L5) + verdict rendering
+  rust_adapter.py          Rust/cargo-fuzz language adapter (manifest/lint/build)
+  verify.py                independent claim verification (crash/coverage/fix L5/L6) + verdict rendering
+  fix_agent.py             AI fix-remediation loop (LLM patch -> verifier L5/L6 -> repair feedback)
+  scheduler.py             deterministic discounted-UCB1 adaptive engine portfolio scheduler
+  benchmark.py             ground-truth benchmark suite runner + precision/recall scoring
+  corpus_store.py          SHA-256 content-addressed corpus/artifact/PoC store
+  distributed.py           HTTP/SQLite coordinator, leased job queue, worker + metrics
   dedup.py                 crash_state + dedup_key grouping + stack-hash collision candidates
   cluster.py               CASR-inspired weighted-LCS + complete-linkage stack clustering
   triage.py                crash triage / minimization / dedup / clustering / reports
@@ -185,15 +236,22 @@ Dockerfile                 pinned environment
 
 ## Validation snapshot
 
-- **Colab T4 high-RAM (8 vCPU / 51 GB / T4)**: `aifuzz doctor` READY (clang 18, AFL++,
-  honggfuzz, llvm-cov, patch; sandbox probe fails in the Colab container as documented);
-  post-remediation `pytest` **183 passed** (0 skipped; local Windows 168 passed /
-  15 skipped), full validator **19/19 PASS, 0 SKIP** (7 targets incl. `semantic_oracle`
-  C and `python_semantic` Atheris), e2e verification **19/19** (L4 + L5 fix with seed
-  guard + out-of-scope patch rejection + all tampered cases), triage clustering +
-  SARIF 2.1.0 export (including `report --sarif` on validator report), regression clean,
-  campaigns and three real open-weight LLM agent loops — details and raw evidence in
-  `docs/VALIDATION_REPORT.md` and `docs/validation/`.
+- **Pass 4 (two simultaneous Colab sessions: CPU high-RAM + T4 high-RAM)**: full pytest
+  **357 passed, 0 skipped** on the T4 worker with Rust nightly + cargo-fuzz (local
+  Windows: 346 passed, 16 skipped); full
+  validator **20/20 PASS, 0 SKIP** (8 targets incl. `l6_demo`); e2e verification
+  **20/20** (L4 + L5 + **L6 fix_remediated** with functional tests + variant PoCs);
+  benchmark self-test **score 88.67, precision 1.0, recall 1.0, 2/2 targets, 0 FP/FN**;
+  adaptive campaign 3 slices (libFuzzer 66.8% / AFL++ 33.2%, 1 unique bug); distributed
+  coordinator+worker 2/2 jobs done with 161 crash artifacts and 177 corpus blobs;
+  Rust/cargo-fuzz `rust_demo` validator **PASS** with ASan heap-buffer-overflow; AI
+  fix-agent accepted **L6** on iteration 1. Raw evidence in `docs/validation/p4_*` and
+  `docs/VALIDATION_REPORT.md` §11.3.
+- **Pass 3 (Colab T4 high-RAM)**: `aifuzz doctor` READY (clang 18, AFL++, honggfuzz,
+  llvm-cov, patch; sandbox probe fails in the Colab container as documented);
+  post-remediation `pytest` **183 passed** (0 skipped), full validator **19/19 PASS,
+  0 SKIP**, e2e **19/19**, triage clustering + SARIF 2.1.0, regression clean, campaigns
+  and three real open-weight LLM agent loops — details in `docs/VALIDATION_REPORT.md`.
 - **libpng_decode**: 511 instrumented functions, 233 in scope; seeds alone reach 81
   in-scope functions (97/511 all functions = 19.0%). Clang-AST static reachability:
   11 active TUs parsed, 9 coverage-less TUs skipped with warning (unknown), 403 defined,
@@ -214,8 +272,9 @@ Dockerfile                 pinned environment
 
 ## Roadmap
 
-- Language adapters beyond C/C++ and Python/Atheris: Rust (cargo-fuzz), Java (Jazzer), Go.
+- Language adapters beyond C/C++, Python/Atheris and Rust/cargo-fuzz: Java (Jazzer), Go.
 - Binary-only Windows lane (WinAFL/Jackalope) and AFL++ QEMU/Frida mode.
-- Distributed workers (queue + remote pool) and CI worker images with sandboxing.
-- Functional-test/variant-PoC fix verification (AIxCC/ARVO practice) and calibrated
-  clustering thresholds on labelled corpora.
+- Cross-host worker deployment with TLS/auth integration and CI worker images with
+  default sandboxing.
+- Calibrated clustering thresholds on labelled corpora and broader benchmark suites
+  (real CVEs/ARVO/MAGMA-style ground truth).

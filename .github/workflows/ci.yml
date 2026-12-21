@@ -16,7 +16,10 @@ jobs:
           export AIFUZZ_BUILD_HONGGFUZZ=1
           bash scripts/setup_wsl.sh
 
-      - name: unit + integration tests (validator, scope, verify, triage, MCP, CLI, agent)
+      - name: Rust/cargo-fuzz toolchain
+        run: bash scripts/setup_rust.sh
+
+      - name: unit + integration tests (validator, scope, verify, triage, MCP, CLI, agent, distributed, scheduler, benchmark, L6, Rust, fix-agent)
         run: python3 -m pytest tests -q
 
       - name: CLI smoke + scope map + scope check
@@ -34,6 +37,12 @@ jobs:
 
       - name: harness validation (examples + real targets, all engines)
         run: python3 -m aifuzz check --crash-timeout 30 --smoke-box 20
+
+      - name: Rust/cargo-fuzz validator smoke
+        run: python3 -m aifuzz check --targets examples/rust --target rust_demo --crash-timeout 15 --smoke-box 20
+
+      - name: benchmark self-test
+        run: python3 -m aifuzz benchmark --suite specs/benchmark_self_test.yaml --duration-scale 0.25 --json /tmp/benchmark.json --md /tmp/benchmark.md
 
       - name: crash triage smoke (Markdown + JSON)
         run: |

@@ -290,6 +290,32 @@ def main():
            v["status"] == "rejected" and any("out-of-scope" in r or "forbidden" in r for r in v["reasons"]),
            "; ".join(v["reasons"])[:120], v)
 
+    # ---- 5c) L6 fix_remediated: functional tests + variant PoCs -----------
+    l6_td = ROOT / "harness" / "examples" / "l6_demo"
+    _, _, l6_art = _build_artifact(l6_td, b"BOOM")
+    l6_patch = work / "fix_l6.patch"
+    l6_patch.write_text(
+        "--- a/fuzz_target.c\n"
+        "+++ b/fuzz_target.c\n"
+        "@@ -8,5 +8,5 @@\n"
+        "     if (!p) return 0;\n"
+        "     /* Planted heap-buffer-overflow: 16 bytes past an 8-byte allocation. */\n"
+        "-    *(volatile char *)(p + 16) = 1;\n"
+        "+    *(volatile char *)(p + 4) = 1;\n"
+        "     free(p);\n"
+        "   }\n", encoding="utf-8")
+    v = vf.verify_claim_data(
+        _claim("l6_demo", l6_art, type="fix", fix_patch=str(l6_patch)),
+        opts=vf.VerifyOptions(workdir=str(work / "verify-fix-l6"), replays=3))
+    rem = (v.get("observed") or {}).get("remediation") or {}
+    variants_ok = (rem.get("variant_pocs") or {}).get("ok") is True
+    ft_ok = (rem.get("functional_tests") or {}).get("ok") is True
+    record("positive_fix_remediated_l6",
+           v["status"] == "verified" and v["verification_level"] == "L6"
+           and variants_ok and ft_ok,
+           "status=%s level=%s functional=%s variants=%s"
+           % (v["status"], v["verification_level"], ft_ok, variants_ok), v)
+
     # ---- 6) coverage claim: valid + fabricated ----------------------------
     cov_src = """
     #include <stdint.h>

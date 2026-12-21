@@ -7,15 +7,21 @@ import os
 import platform
 import shutil
 import sys
+import urllib.error
+import urllib.parse
+import urllib.request
 from pathlib import Path
 
 from . import __version__
 from . import agent as agent_mod
+from . import benchmark as benchmark_mod
 from . import bisect as bisect_mod
 from . import campaign as campaign_mod
+from . import fix_agent as fix_agent_mod
 from . import mcp_server as mcp_mod
 from . import orchestrator as orch_mod
 from . import regression as regression_mod
+from . import rust_adapter as rust_adapter_mod
 from . import sandbox as sandbox_mod
 from . import sarif as sarif_mod
 from . import scope as scope_mod
@@ -65,6 +71,10 @@ def cmd_doctor(args):
     info["sandbox"] = {"detect": sb_detect, "probe": sb_probe,
                        "required": sandbox_required,
                        "ok": bool(sb_probe.get("ok"))}
+    try:
+        info["rust"] = rust_adapter_mod.detect_rust_toolchain()
+    except Exception as e:  # noqa: BLE001
+        info["rust"] = {"available": False, "detail": str(e)}
     core_ok = bool(info["python_ok"] and engines.get("libfuzzer") and targets)
     info["ok"] = core_ok and (not sandbox_required or bool(sb_probe.get("ok")))
     if args.json:
@@ -81,6 +91,10 @@ def cmd_doctor(args):
         print("  sandbox: %s%s" % ("%s (probe %s)" % (sb_detect.get("backend"), "ok" if sb_probe.get("ok") else "failed: " + str(sb_probe.get("detail", ""))[:60])
                                    if sb_detect.get("available") else sb_detect.get("detail"),
                                    " [REQUIRED]" if sandbox_required else " [optional]"))
+        rust_info = info.get("rust") or {}
+        print("  rust/cargo-fuzz: %s" % (
+            "AVAILABLE (%s)" % rust_info.get("detail", "")
+            if rust_info.get("available") else "missing (%s)" % str(rust_info.get("detail", ""))[:80]))
         status_line = "READY" if info["ok"] else (
             "NOT READY (AIFUZZ_SANDBOX=require but sandbox unusable)" if core_ok
             else "NOT READY (need python>=3.10, clang/libFuzzer, targets)")
@@ -448,6 +462,104 @@ def cmd_sandbox(args):
     return 0
 
 
+def _coord_http(base, token, method, path, payload=None, timeout=30):
+    url = base.rstrip("/") + path
+    data = None
+    headers = {"X-AIFuzz-Token": token or ""}
+    if payload is not None:
+        data = json.dumps(payload, sort_keys=True).encode("utf-8")
+        headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(url, data=data, method=method, headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            raw = resp.read()
+            return json.loads(raw.decode("utf-8")) if raw else None
+    except urllib.error.HTTPError as e:
+        body = e.read().decode("utf-8", "replace")
+        raise RuntimeError("coordinator HTTP %d: %s" % (e.code, body[:400])) from None
+    except urllib.error.URLError as e:
+        raise RuntimeError("coordinator connection failed: %s" % e) from None
+
+
+def cmd_coordinator(args):
+    from . import distributed as dist_mod
+    coord = dist_mod.Coordinator(
+        args.workdir, token=args.token, host=args.host, port=args.port,
+        lease_sec=args.lease_sec, max_retries=args.max_retries)
+    print(json.dumps({"coordinator": coord.url, "token": coord.token,
+                      "workdir": str(coord.workdir), "host": coord.host,
+                      "port": coord.port}, indent=2), flush=True)
+    try:
+        coord.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        coord.stop()
+    return 0
+
+
+def cmd_worker(args):
+    from . import distributed as dist_mod
+    token = args.token or os.environ.get("AIFUZZ_COORDINATOR_TOKEN", "")
+    if not token:
+        print("worker requires --token or AIFUZZ_COORDINATOR_TOKEN", file=sys.stderr)
+        return 2
+    worker = dist_mod.Worker(
+        args.coordinator, token, worker_id=args.worker_id, workdir=args.workdir,
+        poll_interval=args.poll_interval)
+    max_jobs = 1 if args.once else args.max_jobs
+    try:
+        processed = worker.run_forever(max_jobs=max_jobs)
+    except KeyboardInterrupt:
+        processed = None
+    finally:
+        worker.close()
+    print(json.dumps({"worker_id": worker.worker_id, "processed": processed,
+                      "last_error": getattr(worker, "_last_error", None)},
+                     indent=2))
+    return 0
+
+
+def cmd_enqueue(args):
+    token = args.token or os.environ.get("AIFUZZ_COORDINATOR_TOKEN", "")
+    payload = {"target": args.target, "duration_sec": args.duration_sec,
+               "engines": [e.strip() for e in (args.engines or "").split(",") if e.strip()],
+               "params": {}}
+    if args.fresh:
+        payload["params"]["fresh"] = True
+    if args.cov_sample is not None:
+        payload["params"]["cov_sample"] = args.cov_sample
+    try:
+        job = _coord_http(args.coordinator, token, "POST", "/api/v1/jobs", payload)
+    except RuntimeError as e:
+        print(str(e), file=sys.stderr)
+        return 2
+    print(json.dumps(job, indent=2, default=str))
+    return 0
+
+
+def cmd_jobs(args):
+    token = args.token or os.environ.get("AIFUZZ_COORDINATOR_TOKEN", "")
+    try:
+        if args.status:
+            out = _coord_http(args.coordinator, token, "GET", "/api/v1/status")
+        else:
+            q = {}
+            if args.state:
+                q["state"] = args.state
+            if args.target:
+                q["target"] = args.target
+            if args.limit is not None:
+                q["limit"] = str(args.limit)
+            path = "/api/v1/jobs" + (("?" + urllib.parse.urlencode(q)) if q else "")
+            out = _coord_http(args.coordinator, token, "GET", path)
+    except RuntimeError as e:
+        print(str(e), file=sys.stderr)
+        return 2
+    print(json.dumps(out, indent=2, default=str))
+    return 0
+
+
 def build_parser():
     ap = argparse.ArgumentParser(
         prog="aifuzz",
@@ -558,6 +670,44 @@ def build_parser():
     p.add_argument("--probe", action="store_true")
     p.set_defaults(func=cmd_sandbox)
 
+    p = sub.add_parser("coordinator", help="run the distributed fuzzing coordinator HTTP server (SQLite queue + corpus store)")
+    p.add_argument("--workdir", default=str(Path.home() / ".aifuzz" / "coordinator"))
+    p.add_argument("--token", default=None, help="shared auth token (auto-generated and printed if omitted)")
+    p.add_argument("--host", default="127.0.0.1")
+    p.add_argument("--port", type=int, default=8787)
+    p.add_argument("--lease-sec", type=float, default=300.0)
+    p.add_argument("--max-retries", type=int, default=3)
+    p.set_defaults(func=cmd_coordinator)
+
+    p = sub.add_parser("worker", help="run a distributed fuzzing worker that leases and executes coordinator jobs")
+    p.add_argument("--coordinator", required=True, help="coordinator URL, e.g. http://127.0.0.1:8787")
+    p.add_argument("--token", default=None, help="shared auth token (or AIFUZZ_COORDINATOR_TOKEN)")
+    p.add_argument("--worker-id", default=None)
+    p.add_argument("--workdir", default=None)
+    p.add_argument("--poll-interval", type=float, default=1.0)
+    p.add_argument("--max-jobs", type=int, default=None)
+    p.add_argument("--once", action="store_true", help="lease and run at most one job")
+    p.set_defaults(func=cmd_worker)
+
+    p = sub.add_parser("enqueue", help="enqueue a campaign job on a running coordinator")
+    p.add_argument("--coordinator", required=True)
+    p.add_argument("--token", default=None)
+    p.add_argument("--target", required=True)
+    p.add_argument("--duration-sec", type=float, required=True)
+    p.add_argument("--engines", default=None, help="comma-separated engine subset")
+    p.add_argument("--fresh", action="store_true")
+    p.add_argument("--cov-sample", type=float, default=None)
+    p.set_defaults(func=cmd_enqueue)
+
+    p = sub.add_parser("jobs", help="query coordinator job queue or status")
+    p.add_argument("--coordinator", required=True)
+    p.add_argument("--token", default=None)
+    p.add_argument("--state", default=None)
+    p.add_argument("--target", default=None)
+    p.add_argument("--limit", type=int, default=None)
+    p.add_argument("--status", action="store_true", help="show coordinator status/metrics instead of jobs")
+    p.set_defaults(func=cmd_jobs)
+
     p = sub.add_parser("mcp", help="run the AIFuzz MCP server on stdio")
     p.set_defaults(func=lambda a: mcp_mod.main())
 
@@ -565,14 +715,18 @@ def build_parser():
             ("check", hc, "validate harnesses (gates: build/smoke/speed/stability/crash-hunt/lint/coverage)"),
             ("fuzz", campaign_mod, "run a multi-engine ensemble campaign on a target"),
             ("orchestrate", orch_mod, "run a campaign plan across targets with a worker pool"),
-            ("agent", agent_mod, "run the LLM harness-generation loop (propose -> validate -> repair)")):
+            ("agent", agent_mod, "run the LLM harness-generation loop (propose -> validate -> repair)"),
+            ("benchmark", benchmark_mod, "run a ground-truth benchmark suite and score precision/recall/coverage"),
+            ("fix-agent", fix_agent_mod, "LLM proposes patches; independent verifier proves L5/L6 remediation")):
         # These commands pass every following option to their module; main()
         # intercepts them before argparse so module-specific flags pass through.
         sub.add_parser(name, help=help_text)
     return ap
 
 
-PASSTHROUGH = {"check": hc, "fuzz": campaign_mod, "orchestrate": orch_mod, "agent": agent_mod}
+PASSTHROUGH = {"check": hc, "fuzz": campaign_mod, "orchestrate": orch_mod,
+               "agent": agent_mod, "benchmark": benchmark_mod,
+               "fix-agent": fix_agent_mod}
 
 
 def main(argv=None):

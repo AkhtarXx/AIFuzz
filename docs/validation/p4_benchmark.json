@@ -1,0 +1,169 @@
+{
+  "aggregate": {
+    "corpus_size_total": 176,
+    "coverage_avg_pct": 43.35,
+    "coverage_avg_reached": 8.0,
+    "f1": 1.0,
+    "false_negatives": 0,
+    "false_positives": 0,
+    "macro_f1": 1.0,
+    "macro_precision": 1.0,
+    "macro_recall": 1.0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "required_failed": 0,
+    "required_failed_targets": [],
+    "score": 88.67,
+    "score_formula": "100 * (0.5*recall + 0.3*precision + 0.2*coverage_avg_pct/100)",
+    "score_weights": {
+      "coverage": 0.2,
+      "precision": 0.3,
+      "recall": 0.5
+    },
+    "targets_failed": 0,
+    "targets_passed": 2,
+    "targets_total": 2,
+    "targets_with_ground_truth": 2,
+    "time_to_first_crash_sec": 2.812,
+    "time_to_first_crash_sec_avg": 3.532,
+    "true_positives": 2,
+    "unique_bugs_total": 2,
+    "wall_duration_sec_total": 100.4
+  },
+  "exit_code": 0,
+  "schema_version": 1,
+  "suite": {
+    "description": "Built-in planted-bug targets with ground-truth ASan crash classes",
+    "duration_scale": 0.5,
+    "name": "benchmark_self_test",
+    "targets_total": 2
+  },
+  "targets": [
+    {
+      "bug_count_ok": null,
+      "corpus_size": 51,
+      "coverage_pct": 63.2,
+      "coverage_reached": 12.0,
+      "coverage_total": 19.0,
+      "duration_min": 0.5,
+      "engine_allocations": {},
+      "engine_stats": {
+        "libfuzzer": {
+          "crash_files": 219,
+          "execs_done": 407540,
+          "execs_per_sec": 0,
+          "non_reproducible_or_resource": 0
+        }
+      },
+      "engines": [
+        "libfuzzer"
+      ],
+      "error": null,
+      "expected": [
+        {
+          "class": "asan-stack-buffer-overflow",
+          "required": true
+        }
+      ],
+      "expected_bugs": null,
+      "expected_classes": [
+        "asan-stack-buffer-overflow"
+      ],
+      "f1": 1.0,
+      "false_negatives": 0,
+      "false_positives": 0,
+      "found_classes": [
+        "asan-stack-buffer-overflow"
+      ],
+      "matched_expected": [
+        "asan-stack-buffer-overflow"
+      ],
+      "missed_expected": [],
+      "missing_required": [],
+      "name": "chunked_format",
+      "precision": 1.0,
+      "recall": 1.0,
+      "required": true,
+      "required_classes": [
+        "asan-stack-buffer-overflow"
+      ],
+      "required_satisfied": true,
+      "returncode": 0,
+      "run_ok": true,
+      "scheduler_mode": null,
+      "scoring_mode": "class",
+      "status": "passed",
+      "time_to_first_crash_sec": 4.253,
+      "true_positives": 1,
+      "unexpected_classes": [],
+      "unique_bug_classes": [
+        "asan-stack-buffer-overflow"
+      ],
+      "unique_bugs": 1,
+      "wall_duration_sec": 50.2
+    },
+    {
+      "bug_count_ok": null,
+      "corpus_size": 125,
+      "coverage_pct": 23.5,
+      "coverage_reached": 4.0,
+      "coverage_total": 17.0,
+      "duration_min": 0.5,
+      "engine_allocations": {},
+      "engine_stats": {
+        "libfuzzer": {
+          "crash_files": 147,
+          "execs_done": 1906070,
+          "execs_per_sec": 0,
+          "non_reproducible_or_resource": 0
+        }
+      },
+      "engines": [
+        "libfuzzer"
+      ],
+      "error": null,
+      "expected": [
+        {
+          "class": "asan-heap-buffer-overflow",
+          "required": true
+        }
+      ],
+      "expected_bugs": null,
+      "expected_classes": [
+        "asan-heap-buffer-overflow"
+      ],
+      "f1": 1.0,
+      "false_negatives": 0,
+      "false_positives": 0,
+      "found_classes": [
+        "asan-heap-buffer-overflow"
+      ],
+      "matched_expected": [
+        "asan-heap-buffer-overflow"
+      ],
+      "missed_expected": [],
+      "missing_required": [],
+      "name": "kv_config",
+      "precision": 1.0,
+      "recall": 1.0,
+      "required": true,
+      "required_classes": [
+        "asan-heap-buffer-overflow"
+      ],
+      "required_satisfied": true,
+      "returncode": 0,
+      "run_ok": true,
+      "scheduler_mode": null,
+      "scoring_mode": "class",
+      "status": "passed",
+      "time_to_first_crash_sec": 2.812,
+      "true_positives": 1,
+      "unexpected_classes": [],
+      "unique_bug_classes": [
+        "asan-heap-buffer-overflow"
+      ],
+      "unique_bugs": 1,
+      "wall_duration_sec": 50.2
+    }
+  ]
+}

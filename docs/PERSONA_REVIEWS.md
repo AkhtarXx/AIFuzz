@@ -80,13 +80,37 @@ in `main` with regression tests and are traced finding-by-finding in
 `docs/reviews/final_expert_review_remediation.md`. Docs were corrected to match the
 implemented fail-closed/scope/cache/fingerprint/SARIF/sandbox behavior.
 
+## Pass 4 — beyond OSS-Fuzz/ClusterFuzz (5 parallel worktree agents + 2 Colab sessions)
+
+| Capability | What shipped (branch) | Verification |
+|---|---|---|
+| Distributed fabric + corpus service | `aifuzz/corpus_store.py` (SHA-256 CAS corpus/artifact/PoC store), `aifuzz/distributed.py` (HTTP/SQLite coordinator, token auth, leased/retried jobs, worker heartbeats, metrics/Prometheus), CLI `coordinator`/`worker`/`enqueue`/`jobs` (`p4-distributed`) | 14 unit tests; Colab coordinator + worker: 2/2 jobs done, 161 crash artifacts, 177 corpus blobs, unique bug per target, status/metrics JSON |
+| Adaptive engine portfolio + benchmark | `aifuzz/scheduler.py` (deterministic discounted-UCB1), `campaign.py --scheduler adaptive --slice-sec`, `aifuzz/benchmark.py` + `specs/benchmark_self_test.yaml` (`p4-scheduler`) | 57 unit tests; Colab adaptive 1-min kv_config: libFuzzer 66.8% vs AFL++ 33.2% with rewards; benchmark score 88.67, precision/recall 1.0, 2/2 targets |
+| L6 fix_remediated verification | `verify.py` + manifest `verify:` (`functional_tests`, `variant_pocs`, counts/timeouts), verification schema L6 (`p4-verify-l6`) | 45 unit tests; Colab e2e 20/20 incl. L6 (functional rc 0, 4 variant PoCs same class/hash clean 3/3 on patched build) |
+| Rust/cargo-fuzz adapter | `rust_adapter.py` (manifest/lint/temp Cargo build), `examples/rust/rust_demo`, `scripts/setup_rust.sh`, validator/verify wiring (`p4-rust`) | 66 unit tests; Colab T4 with Rust nightly + cargo-fuzz 0.13.2: `rust_demo` validator PASS, ASan heap-buffer-overflow found in 0.2 s, lint clean |
+| AI fix-remediation agent | `fix_agent.py` (verify crash -> LLM patch -> verifier L5/L6 -> rejection feedback -> transcript/result) (`p4-fix-agent`) | 20 unit tests; Colab end-to-end scripted LLM: accepted L6 iteration 1, patch sha256 recorded, transcript + result JSON |
+
+Pass 4 verification totals: Colab T4 worker **357 passed, 0 skipped**; CPU main validator
+**20/20 PASS, 0 SKIP**; e2e **20/20**; benchmark precision/recall 1.0; distributed 2/2
+jobs; Rust validator PASS; fix-agent L6 accepted. Evidence: `docs/validation/p4_*`,
+narrative in `docs/VALIDATION_REPORT.md` §11.3.
+
 ## Remaining open items (accepted, documented)
 
-- **Languages**: C/C++ and Python/Atheris are implemented and tested; Rust
-  (cargo-fuzz), Java (Jazzer), Go and other language adapters are not implemented.
+- **Languages**: C/C++, Python/Atheris and Rust/cargo-fuzz are implemented and tested;
+  Java (Jazzer), Go and other language adapters are not implemented. Rust skips
+  coverage and AFL++ cross-check (L2+ verification).
 - **Binary-only / Windows lane**: WinAFL/Jackalope Windows PE adapter and AFL++
   QEMU/Frida binary-only mode are not implemented/tested in this environment.
-- **Distributed workers**: single-host orchestrator only; no queue/remote worker pool.
+- **Distributed workers**: HTTP/SQLite coordinator + worker + CAS corpus store are
+  implemented and validated on one host (coordinator+worker in one Colab session);
+  cross-host deployment needs a reachable coordinator/TLS proxy, and RBAC/remote build
+  farm are not implemented. Shared token is not persisted across restarts unless passed.
+- **Adaptive scheduler / benchmark**: UCB1 hyperparameters and benchmark weights are
+  validated only on short planted-bug self-test suites, not large labelled corpora.
+- **L6 / fix-agent**: L6 functional tests are trusted target config and variant PoCs are
+  bounded deterministic mutations (not secondary fuzzing); fix-agent was validated with
+  a scripted LLM, real-model remediation quality is not benchmarked at scale.
 - **Clustering** is CASR-inspired (function-name frames, class gate, threshold 0.7 not
   calibrated on a labelled corpus); not bit-for-bit CASR.
 - **Semantic audit** is heuristic; domain oracles/assertions remain ground truth;

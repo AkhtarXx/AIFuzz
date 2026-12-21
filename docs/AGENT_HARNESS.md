@@ -578,7 +578,14 @@ aifuzz corpus --target T --corpus D --out OUT   libFuzzer -merge=1 minimization
 aifuzz corpus --target T --corpus D --out OUT   libFuzzer -merge=1 minimization
 aifuzz report --input REPORT.json [--md OUT] [--sarif OUT]   Markdown / SARIF 2.1.0 export
 aifuzz sandbox --probe                          bwrap/unshare availability + probe
+aifuzz coordinator --workdir DIR [--port P]     distributed SQLite queue + corpus service
+aifuzz worker --coordinator URL --token TOKEN   remote worker (campaign slices + uploads)
+aifuzz enqueue --coordinator URL --token TOKEN --target T --duration-sec N
+aifuzz jobs --coordinator URL --token TOKEN [--status]
+aifuzz fuzz --target T --duration MIN --scheduler adaptive [--slice-sec N]
+aifuzz benchmark --suite SUITE.yaml [--json OUT] [--md OUT]
 aifuzz agent --spec S --llm-command C           LLM harness loop + verification
+aifuzz fix-agent --target T --artifact A --llm-command C   LLM patch -> verifier L5/L6 loop
 aifuzz mcp                                      MCP stdio server
 ```
 
@@ -640,8 +647,11 @@ Legacy scripts (`tools/harness_check.py`, `tools/campaign.py`, `tools/harness_ag
   paths in-scope, rejects `/dev/null`, rename/copy, binary and absolute/`..` paths,
   compares the actual changed files after `patch -p1` with the checked targets, and
   requires the patched build to build, artifact clean 3/3 and at least one seed clean;
-  relative paths resolve against the claim base directory. It is not a semantic proof
-  of root-cause repair and lacks functional tests / variant PoCs (AIxCC/ARVO practice).
+  relative paths resolve against the claim base directory. **L6 fix_remediated** adds
+  manifest-configured `verify.functional_tests` and/or `verify.variant_pocs` (bounded
+  artifact mutants that crash the vulnerable build and are clean on the patched build).
+  Even L6 is evidence-based remediation, not a formal semantic proof of root-cause
+  repair; functional tests are trusted target configuration, not claimant commands.
 * **Semantic usage audit** is heuristic (return-used/input-derived taint; fail-closed
   when `target_functions`/`require_*` gates are declared and coverage/AST cannot run);
   unbraced control bodies, `(void)` casts, comma LHS, helper taint, copy calls,
@@ -649,9 +659,10 @@ Legacy scripts (`tools/harness_check.py`, `tools/campaign.py`, `tools/harness_ag
   macros, out-params, indirect calls and unusual control flow can still false-positive/
   false-negative. Domain oracles/assertions remain the ground truth (`semantic_oracle`
   / `python_semantic` examples show the pattern).
-* **Languages**: C/C++ and Python/Atheris adapters are implemented and tested; Rust
-  (cargo-fuzz), Java (Jazzer), Go and binary-only targets (WinAFL/Jackalope on Windows,
-  AFL++ QEMU/Frida) are not implemented in this environment.
+* **Languages**: C/C++, Python/Atheris and Rust/cargo-fuzz adapters are implemented
+  and tested (Rust via `examples/rust/rust_demo` + `scripts/setup_rust.sh`); Java
+  (Jazzer), Go and binary-only targets (WinAFL/Jackalope on Windows, AFL++ QEMU/Frida)
+  are not implemented in this environment.
 * **Scope coverage is seed/corpus-dependent**: pass `--corpus` with the latest
   campaign corpus for the most accurate look_here ranking.
 * **Severity is a heuristic**, not exploitability proof; LLM triage summaries must
@@ -662,4 +673,16 @@ Legacy scripts (`tools/harness_check.py`, `tools/campaign.py`, `tools/harness_ag
   and applied to read-only replay paths, not to builds/campaigns. bwrap's read-only
   root bind still exposes host files (including `$HOME`) and environment variables, so
   it is not a secret-isolation boundary.
-* **Distributed workers** remain roadmap (single-host orchestrator only).
+* **Distributed workers** are implemented as an HTTP/SQLite coordinator + worker pool
+  with a content-addressed corpus/artifact store and Prometheus metrics, validated on
+  Colab with local/multi-worker runs; the transport is plain HTTP with a shared token,
+  so untrusted networks need a TLS reverse proxy, and there is no multi-tenant RBAC or
+  remote build farm yet.
+* **Adaptive scheduler / benchmark** are implemented (`--scheduler adaptive`, `aifuzz
+  benchmark`), but scheduler hyperparameters and benchmark suites are still small-scale
+  self-test evidence, not calibrated against large real-world corpora.
+* **Rust adapter** requires nightly Rust + cargo-fuzz installed on the worker; coverage
+  measurement and AFL++ cross-check are skipped for Rust (L2+ verification).
+* **AI fix-agent** validates against the verifier and uses a single configurable LLM
+  command; real-model remediation quality is not benchmarked at scale and the agent
+  has no tool-permission sandbox beyond the verifier's patch scope rules.

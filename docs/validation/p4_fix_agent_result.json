@@ -1,0 +1,860 @@
+{
+  "schema": "aifuzz.fix_result.v1",
+  "aifuzz_version": "0.2.0",
+  "generated": "2026-12-21T11:47:07.117210+00:00",
+  "target": "l6_demo",
+  "artifact": "/content/p4_boom.bin",
+  "workdir": "/content/p4_fixagent_work",
+  "llm_command": "python3 /content/fake_fix_llm.py",
+  "status": "accepted",
+  "accepted": true,
+  "stop_reason": "accepted",
+  "iterations": 1,
+  "max_iterations": 2,
+  "verdict": {
+    "schema": "aifuzz.verification.v1",
+    "aifuzz_version": "0.2.0",
+    "verdict_id": "8eeeab5accf74f31a68393424eb7d504",
+    "generated": "2026-12-21T11:47:08.992392+00:00",
+    "claim": {
+      "path": null,
+      "sha256": null,
+      "data": {
+        "schema": "aifuzz.claim.v1",
+        "type": "fix",
+        "target": "l6_demo",
+        "claimed_by": "aifuzz.fix_agent",
+        "artifact": "/content/p4_boom.bin",
+        "notes": "crash claim auto-built by fix agent",
+        "artifact_sha256": "0e30c5cd9887fe2123022c51714abd11de3cd6c0b2d48f14fc7baa68c84c36b4",
+        "fix_patch": "/content/p4_fixagent_work/iter-1.patch"
+      }
+    },
+    "status": "verified",
+    "verified": true,
+    "verification_level": "L6",
+    "level_name": "fix_remediated",
+    "summary": "verified asan-heap-buffer-overflow crash 4b252c9e5b75dd05 in l6_demo (level L4, deterministic 5/5, minimized=True, cross_engine=True, scope=in_scope); fix remediated (L6): artifact clean 3/3 + seed corpus clean, functional tests passed, 4 variant PoC(s) clean on patched build",
+    "checks": [
+      {
+        "id": "claim_schema",
+        "ok": true,
+        "detail": "valid"
+      },
+      {
+        "id": "artifact_exists",
+        "ok": true,
+        "detail": "/content/p4_boom.bin (4 bytes)"
+      },
+      {
+        "id": "artifact_size",
+        "ok": true,
+        "detail": "4 bytes"
+      },
+      {
+        "id": "artifact_sha256",
+        "ok": true,
+        "detail": "claimed 0e30c5cd9887fe2123022c51714abd11de3cd6c0b2d48f14fc7baa68c84c36b4 vs observed 0e30c5cd9887fe2123022c51714abd11de3cd6c0b2d48f14fc7baa68c84c36b4"
+      },
+      {
+        "id": "replay_deterministic",
+        "ok": true,
+        "detail": "5/5 crash-like, classes=['asan-heap-buffer-overflow'], hashes=['4b252c9e5b75dd05']"
+      },
+      {
+        "id": "claim_match",
+        "ok": true,
+        "detail": "all provided claim descriptors match observed evidence"
+      },
+      {
+        "id": "minimize",
+        "ok": true,
+        "detail": "no byte removal preserved the crash; original 4 bytes reproduces same class/hash"
+      },
+      {
+        "id": "scope_in_scope",
+        "ok": true,
+        "detail": "root frame LLVMFuzzerTestOneInput is in scope: planted heap-buffer-overflow lives in the harness source (self-test target)"
+      },
+      {
+        "id": "not_duplicate",
+        "ok": true,
+        "detail": "no matching known bug"
+      },
+      {
+        "id": "cross_engine",
+        "ok": true,
+        "detail": "AFL++ build: 3/3 reproduced (class=asan-heap-buffer-overflow, same=True)"
+      },
+      {
+        "id": "source_stable",
+        "ok": true,
+        "detail": "target manifest/scope/sources unchanged during verification"
+      },
+      {
+        "id": "fix_patch_exists",
+        "ok": true,
+        "detail": "/content/p4_fixagent_work/iter-1.patch (sha256 b165981316542b55)"
+      },
+      {
+        "id": "fix_patch_scope",
+        "ok": true,
+        "detail": "all patched files (old+new) are in-scope target sources: fuzz_target.c"
+      },
+      {
+        "id": "fix_patch_changed_files",
+        "ok": true,
+        "detail": "actual changed files match in-scope patch targets: fuzz_target.c"
+      },
+      {
+        "id": "fix_patch_applied",
+        "ok": true,
+        "detail": "patch applied cleanly to a copy of the target"
+      },
+      {
+        "id": "fix_build",
+        "ok": true,
+        "detail": "patched target built"
+      },
+      {
+        "id": "fix_differential",
+        "ok": true,
+        "detail": "artifact clean on patched build 3/3 (rc=0)"
+      },
+      {
+        "id": "fix_regression_clean",
+        "ok": true,
+        "detail": "patched build replays 1 seed(s) cleanly"
+      },
+      {
+        "id": "functional_tests",
+        "ok": true,
+        "detail": "functional test functional_test.py passed (rc=0)"
+      },
+      {
+        "id": "variant_pocs",
+        "ok": true,
+        "detail": "4 variant PoC(s) crash original build with class asan-heap-buffer-overflow (4 same stack_hash), patched build clean 3/3 on all (candidates tried 21/64)"
+      }
+    ],
+    "observed": {
+      "class": "asan-heap-buffer-overflow",
+      "frames": [
+        "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/l6_demo/fuzz_target.c:10:32",
+        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/p4_fixagent_work/verify-fix/l6_demo-8eeeab5a/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: e522b985d0f1f8bb2db5aca8d514e15345f466b0)",
+        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/p4_fixagent_work/verify-fix/l6_demo-8eeeab5a/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: e522b985d0f1f8bb2db5aca8d514e15345f466b0)",
+        "fuzzer::FuzzerDriver(int*, char***, int (*)(unsigned char const*, unsigned long)) (/content/p4_fixagent_work/verify-fix/l6_demo-8eeeab5a/build-libfuzzer/fuzz_target+0x3b88a) (BuildId: e522b985d0f1f8bb2db5aca8d514e15345f466b0)",
+        "main (/content/p4_fixagent_work/verify-fix/l6_demo-8eeeab5a/build-libfuzzer/fuzz_target+0x66046) (BuildId: e522b985d0f1f8bb2db5aca8d514e15345f466b0)"
+      ],
+      "stack_hash": "4b252c9e5b75dd05",
+      "deterministic": true,
+      "replays_requested": 5,
+      "replays_crashed": 5,
+      "replay_runs": [
+        {
+          "rc": 1,
+          "class": "asan-heap-buffer-overflow",
+          "stack_hash": "4b252c9e5b75dd05",
+          "crashed": true
+        },
+        {
+          "rc": 1,
+          "class": "asan-heap-buffer-overflow",
+          "stack_hash": "4b252c9e5b75dd05",
+          "crashed": true
+        },
+        {
+          "rc": 1,
+          "class": "asan-heap-buffer-overflow",
+          "stack_hash": "4b252c9e5b75dd05",
+          "crashed": true
+        },
+        {
+          "rc": 1,
+          "class": "asan-heap-buffer-overflow",
+          "stack_hash": "4b252c9e5b75dd05",
+          "crashed": true
+        },
+        {
+          "rc": 1,
+          "class": "asan-heap-buffer-overflow",
+          "stack_hash": "4b252c9e5b75dd05",
+          "crashed": true
+        }
+      ],
+      "replays_tail": "rflow /content/aifuzz/harness/examples/l6_demo/fuzz_target.c:10:32 in LLVMFuzzerTestOneInput\nShadow bytes around the buggy address:\n  0x501ffffffd80: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n  0x501ffffffe00: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n  0x501ffffffe80: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n  0x501fffffff00: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n  0x501fffffff80: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n=>0x502000000000: fa fa 04 fa fa fa 04 fa fa fa 00 fa[fa]fa fa fa\n  0x502000000080: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa\n  0x502000000100: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa\n  0x502000000180: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa\n  0x502000000200: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa\n  0x502000000280: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa\nShadow byte legend (one shadow byte represents 8 application bytes):\n  Addressable:           00\n  Partially addressable: 01 02 03 04 05 06 07 \n  Heap left redzone:       fa\n  Freed heap region:       fd\n  Stack left redzone:      f1\n  Stack mid redzone:       f2\n  Stack right redzone:     f3\n  Stack after return:      f5\n  Stack use after scope:   f8\n  Global redzone:          f9\n  Global init order:       f6\n  Poisoned by user:        f7\n  Container overflow:      fc\n  Array cookie:            ac\n  Intra object redzone:    bb\n  ASan internal:           fe\n  Left alloca redzone:     ca\n  Right alloca redzone:    cb\n==34231==ABORTING\n",
+      "sanitizer": "address",
+      "oracle": "sanitizer",
+      "crash_state": {
+        "class": "asan-heap-buffer-overflow",
+        "normalized_frames": [
+          "LLVMFuzzerTestOneInput fuzz_target.c:10"
+        ],
+        "fault_location": "LLVMFuzzerTestOneInput fuzz_target.c:10",
+        "frame_count": 1
+      },
+      "dedup_key": "56f37421b5db8880",
+      "minimized": {
+        "attempted": true,
+        "ok": true,
+        "detail": "no byte removal preserved the crash; original 4 bytes reproduces same class/hash",
+        "attempts": 6,
+        "reduced": false,
+        "path": "/content/p4_boom.bin",
+        "sha256": "0e30c5cd9887fe2123022c51714abd11de3cd6c0b2d48f14fc7baa68c84c36b4",
+        "size": 4,
+        "original_size": 4
+      },
+      "scope": {
+        "ok": true,
+        "verdict": "in_scope",
+        "reason": "root frame LLVMFuzzerTestOneInput is in scope: planted heap-buffer-overflow lives in the harness source (self-test target)",
+        "top_frame": {
+          "raw": "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/l6_demo/fuzz_target.c:10:32",
+          "function": "LLVMFuzzerTestOneInput",
+          "file": "/content/aifuzz/harness/examples/l6_demo/fuzz_target.c",
+          "line": 10,
+          "in_scope": true,
+          "explicit": true,
+          "reason": "planted heap-buffer-overflow lives in the harness source (self-test target)",
+          "priority": "high",
+          "rule": {
+            "pattern": "fuzz_target.c",
+            "reason": "planted heap-buffer-overflow lives in the harness source (self-test target)",
+            "priority": "high"
+          },
+          "role": "root"
+        },
+        "frames": [
+          {
+            "raw": "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/l6_demo/fuzz_target.c:10:32",
+            "function": "LLVMFuzzerTestOneInput",
+            "file": "/content/aifuzz/harness/examples/l6_demo/fuzz_target.c",
+            "line": 10,
+            "in_scope": true,
+            "explicit": true,
+            "reason": "planted heap-buffer-overflow lives in the harness source (self-test target)",
+            "priority": "high",
+            "rule": {
+              "pattern": "fuzz_target.c",
+              "reason": "planted heap-buffer-overflow lives in the harness source (self-test target)",
+              "priority": "high"
+            },
+            "role": "root"
+          },
+          {
+            "raw": "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/p4_fixagent_work/verify-fix/l6_demo-8eeeab5a/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: e522b985d0f1f8bb2db5aca8d514e15345f466b0)",
+            "function": null,
+            "file": null,
+            "line": null,
+            "in_scope": false,
+            "explicit": false,
+            "reason": "not listed in scope (fail-closed)",
+            "priority": null,
+            "rule": null,
+            "role": "runtime"
+          },
+          {
+            "raw": "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/p4_fixagent_work/verify-fix/l6_demo-8eeeab5a/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: e522b985d0f1f8bb2db5aca8d514e15345f466b0)",
+            "function": null,
+            "file": null,
+            "line": null,
+            "in_scope": false,
+            "explicit": false,
+            "reason": "not listed in scope (fail-closed)",
+            "priority": null,
+            "rule": null,
+            "role": "runtime"
+          },
+          {
+            "raw": "fuzzer::FuzzerDriver(int*, char***, int (*)(unsigned char const*, unsigned long)) (/content/p4_fixagent_work/verify-fix/l6_demo-8eeeab5a/build-libfuzzer/fuzz_target+0x3b88a) (BuildId: e522b985d0f1f8bb2db5aca8d514e15345f466b0)",
+            "function": null,
+            "file": null,
+            "line": null,
+            "in_scope": false,
+            "explicit": false,
+            "reason": "not listed in scope (fail-closed)",
+            "priority": null,
+            "rule": null,
+            "role": "runtime"
+          },
+          {
+            "raw": "main (/content/p4_fixagent_work/verify-fix/l6_demo-8eeeab5a/build-libfuzzer/fuzz_target+0x66046) (BuildId: e522b985d0f1f8bb2db5aca8d514e15345f466b0)",
+            "function": null,
+            "file": null,
+            "line": null,
+            "in_scope": false,
+            "explicit": false,
+            "reason": "not listed in scope (fail-closed)",
+            "priority": null,
+            "rule": null,
+            "role": "runtime"
+          }
+        ]
+      },
+      "root_cause": {
+        "function": "LLVMFuzzerTestOneInput",
+        "file": "/content/aifuzz/harness/examples/l6_demo/fuzz_target.c",
+        "line": 10,
+        "reason": "root frame LLVMFuzzerTestOneInput is in scope: planted heap-buffer-overflow lives in the harness source (self-test target)",
+        "source_line": {
+          "file": "/content/aifuzz/harness/examples/l6_demo/fuzz_target.c",
+          "line": 10,
+          "text": "*(volatile char *)(p + 16) = 1;"
+        }
+      },
+      "severity_guess": {
+        "severity": "high",
+        "rationale": "memory safety violation (heap-buffer-overflow)"
+      },
+      "duplicate_of": null,
+      "regression_of": null,
+      "cross_check": {
+        "attempted": true,
+        "ok": true,
+        "engine": "aflplusplus",
+        "class": "asan-heap-buffer-overflow",
+        "class_match": true,
+        "runs": [
+          {
+            "rc": -6,
+            "class": "asan-heap-buffer-overflow",
+            "crashed": true
+          },
+          {
+            "rc": -6,
+            "class": "asan-heap-buffer-overflow",
+            "crashed": true
+          },
+          {
+            "rc": -6,
+            "class": "asan-heap-buffer-overflow",
+            "crashed": true
+          }
+        ],
+        "detail": "AFL++ build: 3/3 reproduced (class=asan-heap-buffer-overflow, same=True)"
+      },
+      "fix_differential": {
+        "ok": true,
+        "patch_sha256": "b165981316542b55c842aee523289b769e28202bf9d16dba57c29bdd5611b4fd",
+        "patched_binary_sha256": "39af7f5741107b59062c3779bc47312a970bf83822bb9fb569f53d31b38d1ebb",
+        "runs": [
+          {
+            "rc": 0,
+            "class": "unknown",
+            "crashed": false
+          },
+          {
+            "rc": 0,
+            "class": "unknown",
+            "crashed": false
+          },
+          {
+            "rc": 0,
+            "class": "unknown",
+            "crashed": false
+          }
+        ],
+        "regression_clean": true
+      },
+      "remediation": {
+        "functional_tests": {
+          "configured": true,
+          "ok": true,
+          "script": "functional_test.py",
+          "rc": 0,
+          "cmd": [
+            "/usr/bin/python3",
+            "/content/aifuzz/harness/examples/l6_demo/functional_test.py"
+          ],
+          "tail": "functional tests passed\n"
+        },
+        "variant_pocs": {
+          "configured": true,
+          "ok": true,
+          "variant_count": 4,
+          "variant_min": 1,
+          "candidate_cap": 64,
+          "candidates_generated": 64,
+          "candidates_tried": 21,
+          "candidates_crashed_same_class": 4,
+          "same_stack_hash_count": 4,
+          "valid_variants": 4,
+          "selected_count": 4,
+          "scan_truncated": false,
+          "fixed_truncated": false,
+          "fixed_clean": true,
+          "timeout_budget_sec": 60,
+          "original_class": "asan-heap-buffer-overflow",
+          "original_stack_hash": "4b252c9e5b75dd05",
+          "selected": [
+            {
+              "index": 6,
+              "path": "/content/p4_fixagent_work/verify-fix/l6_demo-8eeeab5a/variant-pocs/cand-006",
+              "sha256": "9f1fb6c1d6904ac1cfd4caefea6e5180f2e7a07d8a572d3c6415aed0a39b335e",
+              "size": 8,
+              "class": "asan-heap-buffer-overflow",
+              "stack_hash": "4b252c9e5b75dd05",
+              "stack_hash_match": true,
+              "original_replay": {
+                "rc": 1,
+                "class": "asan-heap-buffer-overflow",
+                "stack_hash": "4b252c9e5b75dd05",
+                "crashed": true
+              },
+              "fixed_runs": [
+                {
+                  "rc": 0,
+                  "class": "unknown",
+                  "stack_hash": null,
+                  "crashed": false
+                },
+                {
+                  "rc": 0,
+                  "class": "unknown",
+                  "stack_hash": null,
+                  "crashed": false
+                },
+                {
+                  "rc": 0,
+                  "class": "unknown",
+                  "stack_hash": null,
+                  "crashed": false
+                }
+              ],
+              "fixed_clean": true
+            },
+            {
+              "index": 11,
+              "path": "/content/p4_fixagent_work/verify-fix/l6_demo-8eeeab5a/variant-pocs/cand-011",
+              "sha256": "49d8d5bfd70073557486be5f60473db34d9ff298113c09d8f7f3c4cc17bcbdd2",
+              "size": 12,
+              "class": "asan-heap-buffer-overflow",
+              "stack_hash": "4b252c9e5b75dd05",
+              "stack_hash_match": true,
+              "original_replay": {
+                "rc": 1,
+                "class": "asan-heap-buffer-overflow",
+                "stack_hash": "4b252c9e5b75dd05",
+                "crashed": true
+              },
+              "fixed_runs": [
+                {
+                  "rc": 0,
+                  "class": "unknown",
+                  "stack_hash": null,
+                  "crashed": false
+                },
+                {
+                  "rc": 0,
+                  "class": "unknown",
+                  "stack_hash": null,
+                  "crashed": false
+                },
+                {
+                  "rc": 0,
+                  "class": "unknown",
+                  "stack_hash": null,
+                  "crashed": false
+                }
+              ],
+              "fixed_clean": true
+            },
+            {
+              "index": 18,
+              "path": "/content/p4_fixagent_work/verify-fix/l6_demo-8eeeab5a/variant-pocs/cand-018",
+              "sha256": "e661d364ac944f80a5b843bf7cf1feeddb630172705ef62a7324abda51dc4850",
+              "size": 7,
+              "class": "asan-heap-buffer-overflow",
+              "stack_hash": "4b252c9e5b75dd05",
+              "stack_hash_match": true,
+              "original_replay": {
+                "rc": 1,
+                "class": "asan-heap-buffer-overflow",
+                "stack_hash": "4b252c9e5b75dd05",
+                "crashed": true
+              },
+              "fixed_runs": [
+                {
+                  "rc": 0,
+                  "class": "unknown",
+                  "stack_hash": null,
+                  "crashed": false
+                },
+                {
+                  "rc": 0,
+                  "class": "unknown",
+                  "stack_hash": null,
+                  "crashed": false
+                },
+                {
+                  "rc": 0,
+                  "class": "unknown",
+                  "stack_hash": null,
+                  "crashed": false
+                }
+              ],
+              "fixed_clean": true
+            },
+            {
+              "index": 20,
+              "path": "/content/p4_fixagent_work/verify-fix/l6_demo-8eeeab5a/variant-pocs/cand-020",
+              "sha256": "7b0b4884928bd36c1450154662cbcfabd69c971ba79d1a189a373ff4e2c11d9c",
+              "size": 8,
+              "class": "asan-heap-buffer-overflow",
+              "stack_hash": "4b252c9e5b75dd05",
+              "stack_hash_match": true,
+              "original_replay": {
+                "rc": 1,
+                "class": "asan-heap-buffer-overflow",
+                "stack_hash": "4b252c9e5b75dd05",
+                "crashed": true
+              },
+              "fixed_runs": [
+                {
+                  "rc": 0,
+                  "class": "unknown",
+                  "stack_hash": null,
+                  "crashed": false
+                },
+                {
+                  "rc": 0,
+                  "class": "unknown",
+                  "stack_hash": null,
+                  "crashed": false
+                },
+                {
+                  "rc": 0,
+                  "class": "unknown",
+                  "stack_hash": null,
+                  "crashed": false
+                }
+              ],
+              "fixed_clean": true
+            }
+          ],
+          "selected_sha256": [
+            "9f1fb6c1d6904ac1cfd4caefea6e5180f2e7a07d8a572d3c6415aed0a39b335e",
+            "49d8d5bfd70073557486be5f60473db34d9ff298113c09d8f7f3c4cc17bcbdd2",
+            "e661d364ac944f80a5b843bf7cf1feeddb630172705ef62a7324abda51dc4850",
+            "7b0b4884928bd36c1450154662cbcfabd69c971ba79d1a189a373ff4e2c11d9c"
+          ],
+          "detail": "4 variant PoC(s) crash original build with class asan-heap-buffer-overflow (4 same stack_hash), patched build clean 3/3 on all (candidates tried 21/64)",
+          "reasons": [],
+          "original_binary_sha256": "60b6a0ad351b27de87ae127d74c01aa108b53bf16048c178733096d94aaabb32",
+          "fixed_binary_sha256": "39af7f5741107b59062c3779bc47312a970bf83822bb9fb569f53d31b38d1ebb",
+          "replay_timeout_sec": 5
+        }
+      }
+    },
+    "provenance": {
+      "verifier": "aifuzz.verify",
+      "aifuzz_version": "0.2.0",
+      "generated": "2026-12-21T11:47:10.807510+00:00",
+      "host": {
+        "platform": "Linux-6.6.159+-x86_64-with-glibc2.39",
+        "machine": "x86_64"
+      },
+      "tools": {
+        "python": "3.13.18",
+        "clang": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+        "aflplusplus": "Ubuntu clang version 17.0.6 (9ubuntu1)",
+        "honggfuzz": "Ubuntu clang version 18.1.3 (1ubuntu1)"
+      },
+      "git": {
+        "sha": "unknown",
+        "dirty": null
+      },
+      "workdir": "/content/p4_fixagent_work/verify-fix/l6_demo-8eeeab5a",
+      "binary_sha256": {
+        "libfuzzer": "60b6a0ad351b27de87ae127d74c01aa108b53bf16048c178733096d94aaabb32",
+        "aflplusplus": "8fd9f82f5cca14b17e121258ac79b17f80eee3993092c1f0a2c04561a021a567"
+      },
+      "target": {
+        "name": "l6_demo",
+        "sanitizer": "address",
+        "hashes": {
+          "manifest_sha256": "864a52e69250c4993f6523f63d736591cc4653231bbb3793790f0f7e61b5efb4",
+          "sources": {
+            "fuzz_target.c": "7beacb716bc5157909c1946ba1dc03664db13dc410bad56b1fd035aecd096e2b"
+          },
+          "scope_sha256": "1f5d0ba8a9576b2de2ca42e501d498f7f5e97c8a75422fdedfabec2909a70ea7"
+        },
+        "git_dirty": null
+      },
+      "claim_file": null,
+      "policy": {
+        "min_replays": 3,
+        "replays": 5,
+        "minimize_required": true,
+        "cross_check_when_available": true
+      },
+      "fixed_binary_sha256": "39af7f5741107b59062c3779bc47312a970bf83822bb9fb569f53d31b38d1ebb",
+      "fix_patch_sha256": "b165981316542b55c842aee523289b769e28202bf9d16dba57c29bdd5611b4fd"
+    },
+    "reasons": [],
+    "next_actions": [],
+    "artifacts": {
+      "original": {
+        "path": "/content/p4_boom.bin",
+        "sha256": "0e30c5cd9887fe2123022c51714abd11de3cd6c0b2d48f14fc7baa68c84c36b4",
+        "size": 4
+      },
+      "verified": {
+        "path": "/content/p4_boom.bin",
+        "sha256": "0e30c5cd9887fe2123022c51714abd11de3cd6c0b2d48f14fc7baa68c84c36b4",
+        "size": 4
+      },
+      "repro_cmd": "/content/p4_fixagent_work/verify-fix/l6_demo-8eeeab5a/build-libfuzzer/fuzz_target /content/p4_boom.bin",
+      "build_dir": "/content/p4_fixagent_work/verify-fix/l6_demo-8eeeab5a/build-libfuzzer",
+      "original_binary": "/content/p4_fixagent_work/verify-fix/l6_demo-8eeeab5a/build-libfuzzer/fuzz_target",
+      "fixed_build": "/content/p4_fixagent_work/verify-fix/l6_demo-8eeeab5a/build-fixed"
+    }
+  },
+  "verdict_summary": {
+    "status": "verified",
+    "verified": true,
+    "verification_level": "L6",
+    "level_name": "fix_remediated",
+    "summary": "verified asan-heap-buffer-overflow crash 4b252c9e5b75dd05 in l6_demo (level L4, deterministic 5/5, minimized=True, cross_engine=True, scope=in_scope); fix remediated (L6): artifact clean 3/3 + seed corpus clean, functional tests passed, 4 variant PoC(s) clean on patched build",
+    "reasons": [],
+    "failing_checks": [],
+    "checks_summary": {
+      "total": 20,
+      "passed": 20,
+      "failed": 0,
+      "skipped": 0
+    },
+    "checks": [
+      {
+        "id": "claim_schema",
+        "ok": true,
+        "detail": "valid"
+      },
+      {
+        "id": "artifact_exists",
+        "ok": true,
+        "detail": "/content/p4_boom.bin (4 bytes)"
+      },
+      {
+        "id": "artifact_size",
+        "ok": true,
+        "detail": "4 bytes"
+      },
+      {
+        "id": "artifact_sha256",
+        "ok": true,
+        "detail": "claimed 0e30c5cd9887fe2123022c51714abd11de3cd6c0b2d48f14fc7baa68c84c36b4 vs observed 0e30c5cd9887fe2123022c51714abd11de3cd6c0b2d48f14fc7baa68c84c36b4"
+      },
+      {
+        "id": "replay_deterministic",
+        "ok": true,
+        "detail": "5/5 crash-like, classes=['asan-heap-buffer-overflow'], hashes=['4b252c9e5b75dd05']"
+      },
+      {
+        "id": "claim_match",
+        "ok": true,
+        "detail": "all provided claim descriptors match observed evidence"
+      },
+      {
+        "id": "minimize",
+        "ok": true,
+        "detail": "no byte removal preserved the crash; original 4 bytes reproduces same class/hash"
+      },
+      {
+        "id": "scope_in_scope",
+        "ok": true,
+        "detail": "root frame LLVMFuzzerTestOneInput is in scope: planted heap-buffer-overflow lives in the harness source (self-test target)"
+      },
+      {
+        "id": "not_duplicate",
+        "ok": true,
+        "detail": "no matching known bug"
+      },
+      {
+        "id": "cross_engine",
+        "ok": true,
+        "detail": "AFL++ build: 3/3 reproduced (class=asan-heap-buffer-overflow, same=True)"
+      },
+      {
+        "id": "source_stable",
+        "ok": true,
+        "detail": "target manifest/scope/sources unchanged during verification"
+      },
+      {
+        "id": "fix_patch_exists",
+        "ok": true,
+        "detail": "/content/p4_fixagent_work/iter-1.patch (sha256 b165981316542b55)"
+      },
+      {
+        "id": "fix_patch_scope",
+        "ok": true,
+        "detail": "all patched files (old+new) are in-scope target sources: fuzz_target.c"
+      },
+      {
+        "id": "fix_patch_changed_files",
+        "ok": true,
+        "detail": "actual changed files match in-scope patch targets: fuzz_target.c"
+      },
+      {
+        "id": "fix_patch_applied",
+        "ok": true,
+        "detail": "patch applied cleanly to a copy of the target"
+      },
+      {
+        "id": "fix_build",
+        "ok": true,
+        "detail": "patched target built"
+      },
+      {
+        "id": "fix_differential",
+        "ok": true,
+        "detail": "artifact clean on patched build 3/3 (rc=0)"
+      },
+      {
+        "id": "fix_regression_clean",
+        "ok": true,
+        "detail": "patched build replays 1 seed(s) cleanly"
+      },
+      {
+        "id": "functional_tests",
+        "ok": true,
+        "detail": "functional test functional_test.py passed (rc=0)"
+      },
+      {
+        "id": "variant_pocs",
+        "ok": true,
+        "detail": "4 variant PoC(s) crash original build with class asan-heap-buffer-overflow (4 same stack_hash), patched build clean 3/3 on all (candidates tried 21/64)"
+      }
+    ]
+  },
+  "patch_path": "/content/p4_fixagent_work/iter-1.patch",
+  "patch_sha256": "b165981316542b55c842aee523289b769e28202bf9d16dba57c29bdd5611b4fd",
+  "transcript": "/content/p4_fixagent_work/transcript.jsonl",
+  "crash_verification": {
+    "status": "verified",
+    "verified": true,
+    "verification_level": "L4",
+    "level_name": "triaged",
+    "summary": "verified asan-heap-buffer-overflow crash db7c839a33f334cc in l6_demo (level L4, deterministic 5/5, minimized=True, cross_engine=True, scope=in_scope)",
+    "reasons": [],
+    "observed": {
+      "class": "asan-heap-buffer-overflow",
+      "stack_hash": "db7c839a33f334cc",
+      "frames": [
+        "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/l6_demo/fuzz_target.c:10:32",
+        "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/p4_fixagent_work/verify-crash/l6_demo-1f7962ad/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: e522b985d0f1f8bb2db5aca8d514e15345f466b0)",
+        "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/p4_fixagent_work/verify-crash/l6_demo-1f7962ad/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: e522b985d0f1f8bb2db5aca8d514e15345f466b0)",
+        "fuzzer::FuzzerDriver(int*, char***, int (*)(unsigned char const*, unsigned long)) (/content/p4_fixagent_work/verify-crash/l6_demo-1f7962ad/build-libfuzzer/fuzz_target+0x3b88a) (BuildId: e522b985d0f1f8bb2db5aca8d514e15345f466b0)",
+        "main (/content/p4_fixagent_work/verify-crash/l6_demo-1f7962ad/build-libfuzzer/fuzz_target+0x66046) (BuildId: e522b985d0f1f8bb2db5aca8d514e15345f466b0)"
+      ],
+      "root_cause": {
+        "function": "LLVMFuzzerTestOneInput",
+        "file": "/content/aifuzz/harness/examples/l6_demo/fuzz_target.c",
+        "line": 10,
+        "reason": "root frame LLVMFuzzerTestOneInput is in scope: planted heap-buffer-overflow lives in the harness source (self-test target)",
+        "source_line": {
+          "file": "/content/aifuzz/harness/examples/l6_demo/fuzz_target.c",
+          "line": 10,
+          "text": "*(volatile char *)(p + 16) = 1;"
+        }
+      },
+      "scope": {
+        "ok": true,
+        "verdict": "in_scope",
+        "reason": "root frame LLVMFuzzerTestOneInput is in scope: planted heap-buffer-overflow lives in the harness source (self-test target)",
+        "top_frame": {
+          "raw": "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/l6_demo/fuzz_target.c:10:32",
+          "function": "LLVMFuzzerTestOneInput",
+          "file": "/content/aifuzz/harness/examples/l6_demo/fuzz_target.c",
+          "line": 10,
+          "in_scope": true,
+          "explicit": true,
+          "reason": "planted heap-buffer-overflow lives in the harness source (self-test target)",
+          "priority": "high",
+          "rule": {
+            "pattern": "fuzz_target.c",
+            "reason": "planted heap-buffer-overflow lives in the harness source (self-test target)",
+            "priority": "high"
+          },
+          "role": "root"
+        },
+        "frames": [
+          {
+            "raw": "LLVMFuzzerTestOneInput /content/aifuzz/harness/examples/l6_demo/fuzz_target.c:10:32",
+            "function": "LLVMFuzzerTestOneInput",
+            "file": "/content/aifuzz/harness/examples/l6_demo/fuzz_target.c",
+            "line": 10,
+            "in_scope": true,
+            "explicit": true,
+            "reason": "planted heap-buffer-overflow lives in the harness source (self-test target)",
+            "priority": "high",
+            "rule": {
+              "pattern": "fuzz_target.c",
+              "reason": "planted heap-buffer-overflow lives in the harness source (self-test target)",
+              "priority": "high"
+            },
+            "role": "root"
+          },
+          {
+            "raw": "fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) (/content/p4_fixagent_work/verify-crash/l6_demo-1f7962ad/build-libfuzzer/fuzz_target+0x4cca4) (BuildId: e522b985d0f1f8bb2db5aca8d514e15345f466b0)",
+            "function": null,
+            "file": null,
+            "line": null,
+            "in_scope": false,
+            "explicit": false,
+            "reason": "not listed in scope (fail-closed)",
+            "priority": null,
+            "rule": null,
+            "role": "runtime"
+          },
+          {
+            "raw": "fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) (/content/p4_fixagent_work/verify-crash/l6_demo-1f7962ad/build-libfuzzer/fuzz_target+0x35dd6) (BuildId: e522b985d0f1f8bb2db5aca8d514e15345f466b0)",
+            "function": null,
+            "file": null,
+            "line": null,
+            "in_scope": false,
+            "explicit": false,
+            "reason": "not listed in scope (fail-closed)",
+            "priority": null,
+            "rule": null,
+            "role": "runtime"
+          },
+          {
+            "raw": "fuzzer::FuzzerDriver(int*, char***, int (*)(unsigned char const*, unsigned long)) (/content/p4_fixagent_work/verify-crash/l6_demo-1f7962ad/build-libfuzzer/fuzz_target+0x3b88a) (BuildId: e522b985d0f1f8bb2db5aca8d514e15345f466b0)",
+            "function": null,
+            "file": null,
+            "line": null,
+            "in_scope": false,
+            "explicit": false,
+            "reason": "not listed in scope (fail-closed)",
+            "priority": null,
+            "rule": null,
+            "role": "runtime"
+          },
+          {
+            "raw": "main (/content/p4_fixagent_work/verify-crash/l6_demo-1f7962ad/build-libfuzzer/fuzz_target+0x66046) (BuildId: e522b985d0f1f8bb2db5aca8d514e15345f466b0)",
+            "function": null,
+            "file": null,
+            "line": null,
+            "in_scope": false,
+            "explicit": false,
+            "reason": "not listed in scope (fail-closed)",
+            "priority": null,
+            "rule": null,
+            "role": "runtime"
+          }
+        ]
+      },
+      "severity_guess": {
+        "severity": "high",
+        "rationale": "memory safety violation (heap-buffer-overflow)"
+      }
+    }
+  },
+  "target_unchanged": true,
+  "elapsed_seconds": 5.481,
+  "crash_claim_path": "/content/p4_fixagent_work/crash-claim.json",
+  "last_error": null,
+  "result_path": "/content/p4_fixagent_work/fix-result.json"
+}

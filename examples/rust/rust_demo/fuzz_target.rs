@@ -19,7 +19,10 @@ fn process_input(data: &[u8]) {
         (data[0] as usize) % buf.len()
     };
     unsafe {
-        *buf.get_unchecked_mut(idx) = data[0];
+        // Raw pointer write bypasses Rust's slice precondition checks so the
+        // out-of-bounds access reaches AddressSanitizer deterministically.
+        let p = buf.as_mut_ptr().add(idx);
+        std::ptr::write_volatile(p, data[0]);
     }
     std::hint::black_box(&buf);
 }

@@ -701,8 +701,11 @@ def _verify_crash(claim, base_dir, opts, verdict, claim_path, claim_sha):
 
     # 7) independent cross-engine check ------------------------------------
     cross = {"attempted": False, "ok": None, "detail": "AFL++ toolchain unavailable"}
-    if manifest.get("language") == "python":
-        cross["detail"] = "AFL++ cross-check not supported for python targets (Atheris)"
+    if manifest.get("language") in ("python", "rust"):
+        cross["detail"] = ("AFL++ cross-check not supported for %s targets (%s)"
+                           % (manifest.get("language"),
+                              "Atheris" if manifest.get("language") == "python"
+                              else "cargo-fuzz/libFuzzer"))
     elif dup is not None or not scope_res["ok"]:
         cross["detail"] = "skipped: already decided (%s)" % (
             "duplicate" if dup is not None else "out_of_scope")

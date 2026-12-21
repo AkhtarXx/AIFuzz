@@ -1,0 +1,165 @@
+{
+  "schema_version": 2,
+  "aifuzz_version": "0.2.0",
+  "run_id": "20261221T113155Z-fd480858",
+  "generated": "2026-12-21T11:31:55.093677+00:00",
+  "host": {
+    "platform": "Linux-6.6.159+-x86_64-with-glibc2.39",
+    "machine": "x86_64"
+  },
+  "tools": {
+    "python": "3.13.18",
+    "clang": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+    "aflplusplus": "Ubuntu clang version 17.0.6 (9ubuntu1)",
+    "honggfuzz": "Ubuntu clang version 18.1.3 (1ubuntu1)"
+  },
+  "git": {
+    "sha": "unknown",
+    "dirty": null
+  },
+  "cli": {
+    "smoke_runs": 2000,
+    "smoke_box": 20,
+    "crash_timeout": 15,
+    "skip_crash_hunt": false,
+    "skip_stability": false,
+    "allow_skip": false
+  },
+  "engines_available": {
+    "libfuzzer": true,
+    "aflplusplus": true,
+    "honggfuzz": true
+  },
+  "targets": [
+    {
+      "name": "rust_demo",
+      "manifest": {
+        "name": "rust_demo",
+        "description": "Rust/cargo-fuzz demo target with a planted heap out-of-bounds write (input starting with BOOM triggers an ASan heap-buffer-overflow)",
+        "language": "rust",
+        "sources": [
+          "fuzz_target.rs"
+        ],
+        "fuzz": {
+          "max_len": 64,
+          "timeout_sec": 10,
+          "dict": "dictionary.txt",
+          "seeds": "seeds",
+          "expected_crash": true,
+          "seed_gen": null,
+          "rss_limit_mb": 2560,
+          "malloc_limit_mb": 2560,
+          "custom_mutator": false,
+          "allocator_may_return_null": false,
+          "target_functions": [],
+          "require_checked_returns": [],
+          "require_input_derived": false
+        },
+        "engines": [
+          "libfuzzer"
+        ],
+        "sanitizers": [
+          "address"
+        ],
+        "tags": [
+          "example",
+          "rust",
+          "cargo-fuzz",
+          "planted-bug",
+          "asan"
+        ],
+        "build": {
+          "cflags": [],
+          "ldflags": [],
+          "cargo_deps": []
+        },
+        "verify": {
+          "functional_tests": null,
+          "variant_pocs": false,
+          "variant_count": 8,
+          "variant_min": 1,
+          "timeout_sec": 120
+        }
+      },
+      "lint": [],
+      "notes": [],
+      "coverage": {
+        "skipped": "coverage measurement is not supported for rust targets (cargo-fuzz/llvm-cov)"
+      },
+      "results": [
+        {
+          "engine": "libfuzzer",
+          "sanitizer": "address",
+          "gates": {
+            "build": {
+              "ok": true,
+              "seconds": 17.3
+            },
+            "smoke": {
+              "ok": true,
+              "issue": "asan-crash",
+              "cov": 21,
+              "ft": 21,
+              "early_crash": true
+            },
+            "speed": {
+              "exec_per_sec": 626,
+              "ok": true,
+              "issue": "asan-crash",
+              "early_crash": true
+            },
+            "stability": {
+              "ok": true,
+              "cov_delta": 0,
+              "cov": 23,
+              "ft": 23,
+              "early_crash": true
+            },
+            "crash_hunt": {
+              "found": true,
+              "seconds": 0.2,
+              "unique_bugs": 1,
+              "crash_count": 1,
+              "non_crashes": [],
+              "replay_truncated": false,
+              "crashes": [
+                {
+                  "artifact": "/root/.aifuzz/work/targets/rust_demo/artifacts-libfuzzer-address/crash-2deb1bb4344e17f4b9f2c1063fc8a02b2fe6dc86",
+                  "class": "asan-heap-buffer-overflow",
+                  "top_frames": [
+                    "write_volatile<u8> /rustc/47a8f579a69d8698076118bb70e11452ce91d6b3/library/core/src/ptr/mod.rs:2304:9",
+                    "process_input /root/.aifuzz/work/targets/rust_demo/build-libfuzzer-address/fuzz/fuzz_targets/rust_demo.rs:25:9",
+                    "rust_demo::_::__libfuzzer_sys_run /root/.aifuzz/work/targets/rust_demo/build-libfuzzer-address/fuzz/fuzz_targets/rust_demo.rs:31:5",
+                    "rust_fuzzer_test_input /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/libfuzzer-sys-0.4.13/src/lib.rs:276:60",
+                    "{closure#0} /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/libfuzzer-sys-0.4.13/src/lib.rs:62:9"
+                  ],
+                  "stack_hash": "cf0174db4801399e",
+                  "deterministic": true,
+                  "sha256": "0e30c5cd9887fe2123022c51714abd11de3cd6c0b2d48f14fc7baa68c84c36b4",
+                  "size": 4
+                }
+              ],
+              "repro_cmd": "/root/.aifuzz/work/targets/rust_demo/build-libfuzzer-address/fuzz/target/x86_64-unknown-linux-gnu/release/rust_demo /root/.aifuzz/work/targets/rust_demo/artifacts-libfuzzer-address/crash-2deb1bb4344e17f4b9f2c1063fc8a02b2fe6dc86",
+              "crash_class": "asan-heap-buffer-overflow"
+            }
+          },
+          "limits": {
+            "max_len": 64,
+            "timeout_sec": 10,
+            "rss_limit_mb": 2560,
+            "malloc_limit_mb": 2560
+          },
+          "binary": "/root/.aifuzz/work/targets/rust_demo/build-libfuzzer-address/fuzz/target/x86_64-unknown-linux-gnu/release/rust_demo",
+          "status": "pass"
+        }
+      ],
+      "status": "pass"
+    }
+  ],
+  "summary": {
+    "pass": 1,
+    "fail": 0,
+    "skip": 0,
+    "exit_code": 0
+  }
+}

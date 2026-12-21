@@ -27,12 +27,12 @@ MANIFEST_TOP_KEYS = {"name", "description", "language", "sources", "fuzz", "buil
 FUZZ_KEYS = {"max_len", "timeout_sec", "dict", "seeds", "seed_gen", "expected_crash",
              "rss_limit_mb", "malloc_limit_mb", "custom_mutator", "allocator_may_return_null",
              "target_functions", "require_checked_returns", "require_input_derived"}
-BUILD_KEYS = {"cflags", "ldflags"}
+BUILD_KEYS = {"cflags", "ldflags", "cargo_deps"}
 VERIFY_KEYS = {"functional_tests", "variant_pocs", "variant_count", "variant_min",
                "timeout_sec"}
 VERIFY_DEFAULTS = {"functional_tests": None, "variant_pocs": False,
                    "variant_count": 8, "variant_min": 1, "timeout_sec": 120}
-LANGUAGES = {"c", "cpp", "python"}
+LANGUAGES = {"c", "cpp", "python", "rust"}
 KNOWN_ENGINES = {"libfuzzer", "aflplusplus", "honggfuzz"}
 KNOWN_SANITIZERS = {"address", "undefined", "python"}
 
@@ -245,7 +245,7 @@ def validate_manifest(m):
         unknown = sorted(set(build) - BUILD_KEYS)
         if unknown:
             errors.append("unknown build key(s): %s" % ", ".join(map(str, unknown)))
-        for key in ("cflags", "ldflags"):
+        for key in ("cflags", "ldflags", "cargo_deps"):
             v = build.get(key, [])
             if not isinstance(v, list) or not all(isinstance(x, str) for x in v):
                 errors.append("build.%s must be a list of strings" % key)
@@ -299,6 +299,9 @@ def validate_manifest(m):
         san = m.get("sanitizers")
         if isinstance(san, list) and "python" in san:
             errors.append("sanitizer 'python' is only valid for language: python")
+    elif lang == "rust":
+        from . import rust_adapter as rust_mod
+        errors.extend(rust_mod.validate_rust_manifest(m))
     if fuzz.get("expected_crash") is True:
         sanitizers = m.get("sanitizers")
         if lang == "python":
@@ -387,6 +390,7 @@ def load_manifest(target_dir):
     build = dict(m.get("build") or {})
     build.setdefault("cflags", [])
     build.setdefault("ldflags", [])
+    build.setdefault("cargo_deps", [])
     m["build"] = build
     verify = dict(m.get("verify") or {})
     for key, default in VERIFY_DEFAULTS.items():
@@ -527,6 +531,12 @@ def build_target(target_dir, manifest, engine, sanitizer, build_dir, engines):
                           encoding="utf-8")
         binary.chmod(0o755)
         return binary, None
+    if lang == "rust":
+        if engine != "libfuzzer":
+            return None, "rust targets support only the libfuzzer engine (cargo-fuzz)"
+        from . import rust_adapter as rust_mod
+        return rust_mod.build_rust_target(target_dir, manifest, engine, sanitizer,
+                                          build_dir, engines)
     common = ["-g", "-O1", "-fno-omit-frame-pointer", "-I" + str(INCLUDE_DIR)]
     common += expand_flags(list(manifest.get("build", {}).get("cflags", [])))
     ldflags = expand_flags(list(manifest.get("build", {}).get("ldflags", [])))
@@ -1068,6 +1078,9 @@ def lint_python_target(target_dir, manifest):
 def lint_target(target_dir, manifest):
     if manifest.get("language") == "python":
         return lint_python_target(target_dir, manifest)
+    if manifest.get("language") == "rust":
+        from . import rust_adapter as rust_mod
+        return rust_mod.lint_rust_target(target_dir, manifest)
     findings = []
     abi_seen = False
     for src in manifest["sources"]:
@@ -1112,6 +1125,8 @@ def custom_mutator_check(binary, corpus_dir, fuzz, work, sanitizer):
 def build_coverage_binary(target_dir, manifest, build_dir, engines):
     if manifest.get("language") == "python":
         return None, "coverage measurement is not supported for python targets (clang/llvm-cov)"
+    if manifest.get("language") == "rust":
+        return None, "coverage measurement is not supported for rust targets (cargo-fuzz/llvm-cov)"
     if not engines.get("libfuzzer"):
         return None, "libFuzzer toolchain unavailable"
     fresh_dir(build_dir)
