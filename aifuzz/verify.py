@@ -13,17 +13,24 @@ Verification levels (ladder):
   L2 minimized       L1 + minimized artifact reproduces the same class/stack hash
   L3 cross_verified  L2 + independent AFL++ build reproduces the SAME class
   L4 triaged         L3 + in-scope + duplicate check + severity/root-cause hint
+  L5 fix_verified    fix claim: patch applies/builds, artifact + seeds clean on patched build
+  L6 fix_remediated  L5 + manifest `verify` section: functional tests and/or variant PoC
+                     differential proof (variant inputs crash original, clean on patched)
 Policy: callers may request MORE replays but never weaken the gate. `verified`
 requires at least L2 (minimized) + in-scope + not a duplicate; L3/L4 require a
 same-class cross-engine reproduction.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import os
 import platform
 import re
+import shutil
+import sys
+import time
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -58,6 +65,12 @@ def is_crash_like(cls):
 FIXED_STATUSES = {"fixed", "resolved", "closed", "done"}
 MIN_REPLAYS = 3
 _SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
+LEVEL_NAMES = {"L0": "unverified", "L1": "reproduced", "L2": "minimized",
+               "L3": "cross_verified", "L4": "triaged", "L5": "fix_verified",
+               "L6": "fix_remediated"}
+LEVEL_ORDER = ("L0", "L1", "L2", "L3", "L4", "L5", "L6")
+VARIANT_CANDIDATE_CAP = 64
+VARIANT_REPLAY_RUNS = 3
 
 
 class RegistryError(RuntimeError):
@@ -439,9 +452,7 @@ def _finish(verdict, status, level, summary, reasons=None):
     verdict["status"] = status
     verdict["verified"] = status == "verified"
     verdict["verification_level"] = level
-    names = {"L0": "unverified", "L1": "reproduced", "L2": "minimized",
-             "L3": "cross_verified", "L4": "triaged", "L5": "fix_verified"}
-    verdict["level_name"] = names.get(level, "unverified")
+    verdict["level_name"] = LEVEL_NAMES.get(level, "unverified")
     verdict["summary"] = summary
     if reasons:
         verdict["reasons"].extend(reasons)
@@ -743,6 +754,7 @@ def _verify_crash(claim, base_dir, opts, verdict, claim_path, claim_sha):
         "verified": {"path": str(verified_artifact), "sha256": verified_sha, "size": verified_size},
         "repro_cmd": "%s %s" % (binary, verified_artifact),
         "build_dir": str(work / "build-libfuzzer"),
+        "original_binary": str(binary),
     }
     binary_hashes = {"libfuzzer": sha256_file(binary)}
     if (work / "build-afl" / "fuzz_target").is_file():
@@ -1001,9 +1013,312 @@ def _tree_hashes(root):
     return out
 
 
+class _VariantRng:
+    """Tiny deterministic splitmix64 PRNG (stable across Python versions)."""
+
+    _MASK = (1 << 64) - 1
+
+    def __init__(self, seed_bytes):
+        state = int.from_bytes(seed_bytes[:8], "big") & self._MASK
+        self.state = state or 0x9E3779B97F4A7C15
+
+    def next(self):
+        self.state = (self.state + 0x9E3779B97F4A7C15) & self._MASK
+        z = self.state
+        z = ((z ^ (z >> 30)) * 0xBF58476D1CE4E5B9) & self._MASK
+        z = ((z ^ (z >> 27)) * 0x94D049BB133111EB) & self._MASK
+        return (z ^ (z >> 31)) & self._MASK
+
+
+def _mutate_variant(data, kind, rng, max_size):
+    """Return one bounded deterministic mutation of data for the given kind."""
+    n = len(data)
+    if kind == "flip" and n:
+        pos = rng.next() % n
+        bit = 1 << (rng.next() % 8)
+        out = bytearray(data)
+        out[pos] ^= bit
+        return bytes(out)
+    if kind == "insert" and n < max_size:
+        pos = rng.next() % (n + 1)
+        count = min(1 + (rng.next() % 4), max_size - n)
+        val = rng.next() & 0xFF
+        return data[:pos] + bytes([val]) * count + data[pos:]
+    if kind == "delete" and n > 1:
+        pos = rng.next() % n
+        max_del = min(max(1, n // 4), 8)
+        count = 1 + (rng.next() % max_del)
+        count = min(count, n - pos)
+        if pos == 0:
+            count = min(count, n - 1)
+        if count <= 0:
+            return None
+        return data[:pos] + data[pos + count:]
+    if kind == "duplicate" and n >= 1 and n < max_size:
+        start = rng.next() % n
+        max_len = min(n - start, 16, max_size - n)
+        if max_len <= 0:
+            return None
+        length = 1 + (rng.next() % max_len)
+        piece = data[start:start + length]
+        pos = rng.next() % (n + 1)
+        return data[:pos] + piece + data[pos:]
+    if kind == "truncate" and n > 1:
+        cut = 1 + (rng.next() % (n - 1))
+        return data[:cut]
+    if kind in ("prefix", "suffix") and n < max_size:
+        extra_len = min(1 + (rng.next() % 8), max_size - n)
+        if extra_len <= 0:
+            return None
+        val = (0x00, 0xFF, 0x41, 0x0A)[rng.next() % 4]
+        extra = bytes([val]) * extra_len
+        return (extra + data) if kind == "prefix" else (data + extra)
+    if kind == "repeat" and n > 1:
+        pos = rng.next() % n
+        length = 1 + (rng.next() % min(8, n - pos))
+        val = data[rng.next() % n]
+        return data[:pos] + bytes([val]) * length + data[pos + length:]
+    return None
+
+
+def generate_variant_candidates(data, max_candidates=VARIANT_CANDIDATE_CAP):
+    """Generate bounded, deterministic variant inputs from an artifact's bytes.
+
+    The PRNG is seeded from sha256(data), candidates are deduplicated and never
+    equal to the original or empty, and at most max_candidates are returned.
+    """
+    if max_candidates <= 0:
+        return []
+    data = bytes(data)
+    rng = _VariantRng(hashlib.sha256(data).digest())
+    kinds = ("flip", "insert", "delete", "duplicate", "truncate", "prefix", "suffix", "repeat")
+    max_size = len(data) + max(64, min(len(data) * 3, 4096))
+    seen = {data}
+    out = []
+    attempts = 0
+    max_attempts = max(max_candidates * 16, 64)
+    kind_i = 0
+    while len(out) < max_candidates and attempts < max_attempts:
+        kind = kinds[kind_i % len(kinds)]
+        kind_i += 1
+        attempts += 1
+        cand = _mutate_variant(data, kind, rng, max_size)
+        if not cand or len(cand) > max_size or cand in seen:
+            continue
+        seen.add(cand)
+        out.append(cand)
+    return out
+
+
+def _variant_crash_match(result, orig_class, orig_stack_hash=None, require_stack_hash=False):
+    """Selection predicate: candidate must crash with the same class as the original.
+
+    Same stack_hash is preferred by selection but not required by default.
+    """
+    if not isinstance(result, dict) or not result.get("crashed"):
+        return False
+    if _norm_class(result.get("class")) != _norm_class(orig_class):
+        return False
+    if require_stack_hash and orig_stack_hash:
+        return str(result.get("stack_hash")) == str(orig_stack_hash)
+    return True
+
+
+def _original_binary(verdict):
+    arts = verdict.get("artifacts") or {}
+    for cand in (arts.get("original_binary"),):
+        if cand and Path(cand).is_file():
+            return Path(cand)
+    bd = arts.get("build_dir")
+    if bd:
+        p = Path(bd) / "fuzz_target"
+        if p.is_file():
+            return p
+    cmd = arts.get("repro_cmd")
+    if cmd:
+        parts = str(cmd).split()
+        if parts and Path(parts[0]).is_file():
+            return Path(parts[0])
+    return None
+
+
+def _run_functional_tests(target_dir, fixed_root, fixed_bin, artifact, work,
+                          script_rel, timeout_sec):
+    """Run a trusted target functional-test script against the patched build."""
+    script = Path(target_dir) / script_rel
+    if not script.is_file():
+        detail = "functional test script not found: %s" % script
+        return {"ok": False, "rc": None, "detail": detail, "tail": detail,
+                "cmd": [], "script": script_rel}
+    suffix = script.suffix.lower()
+    if suffix == ".py":
+        cmd = [sys.executable, str(script)]
+    elif suffix == ".sh":
+        cmd = ["bash", str(script)]
+    else:
+        cmd = [str(script)]
+    env = {
+        "AIFUZZ_BINARY": str(fixed_bin),
+        "AIFUZZ_TARGET_DIR": str(target_dir),
+        "AIFUZZ_FIXED_TARGET_DIR": str(fixed_root),
+        "AIFUZZ_ARTIFACT": str(artifact),
+        "AIFUZZ_WORKDIR": str(work),
+    }
+    pp_parts = [str(ROOT), str(fixed_root), str(target_dir)]
+    existing_pp = os.environ.get("PYTHONPATH")
+    if existing_pp:
+        pp_parts.append(existing_pp)
+    env["PYTHONPATH"] = os.pathsep.join(pp_parts)
+    try:
+        r = hc.run_gate(cmd, timeout=timeout_sec, env=env, cwd=str(fixed_root))
+        rc = r.returncode
+        out = (r.stdout or "") + (r.stderr or "")
+    except Exception as e:  # noqa: BLE001
+        detail = "functional test %s failed to start: %s" % (script_rel, e)
+        return {"ok": False, "rc": None, "detail": detail, "tail": str(e),
+                "cmd": cmd, "script": script_rel}
+    ok = rc == 0
+    tail = out[-1500:]
+    if ok:
+        detail = "functional test %s passed (rc=0)" % script_rel
+    else:
+        flat = tail[-400:].replace("\n", " ").strip()
+        detail = "functional test %s failed (rc=%s): %s" % (script_rel, rc, flat)
+    return {"ok": ok, "rc": rc, "detail": detail, "tail": tail,
+            "cmd": cmd, "script": script_rel}
+
+
+def _run_variant_pocs(artifact_bytes, original_binary, fixed_binary, orig_class,
+                      orig_stack_hash, timeout_sec, env, fuzz, work, variant_count,
+                      variant_min, budget_sec=None, replay_fn=None,
+                      max_candidates=VARIANT_CANDIDATE_CAP):
+    """Generate variant PoCs, prove they crash the original, and stay clean on fixed."""
+    replay_fn = replay_fn or _replay
+    started = time.monotonic()
+    deadline = (started + float(budget_sec)) if budget_sec else None
+    candidates = generate_variant_candidates(artifact_bytes, max_candidates=max_candidates)
+    var_dir = Path(work) / "variant-pocs"
+    if var_dir.exists():
+        shutil.rmtree(var_dir)
+    var_dir.mkdir(parents=True, exist_ok=True)
+    same_class = []
+    same_hash_count = 0
+    tried = 0
+    scan_truncated = False
+    for idx, data in enumerate(candidates):
+        if deadline is not None and time.monotonic() >= deadline:
+            scan_truncated = True
+            break
+        path = var_dir / ("cand-%03d" % idx)
+        path.write_bytes(data)
+        tried += 1
+        try:
+            rr = replay_fn(original_binary, path, timeout_sec, env, fuzz)
+        except Exception as e:  # noqa: BLE001
+            rr = {"rc": None, "class": "replay-error", "stack_hash": None,
+                  "crashed": False, "tail": str(e)}
+        if not _variant_crash_match(rr, orig_class, orig_stack_hash):
+            continue
+        same_hash = bool(orig_stack_hash
+                         and str(rr.get("stack_hash")) == str(orig_stack_hash))
+        if same_hash:
+            same_hash_count += 1
+        same_class.append({
+            "index": idx,
+            "path": str(path),
+            "sha256": hashlib.sha256(data).hexdigest(),
+            "size": len(data),
+            "class": rr.get("class"),
+            "stack_hash": rr.get("stack_hash"),
+            "stack_hash_match": same_hash,
+            "original_replay": {
+                "rc": rr.get("rc"), "class": rr.get("class"),
+                "stack_hash": rr.get("stack_hash"),
+                "crashed": bool(rr.get("crashed")),
+            },
+        })
+        if same_hash_count >= variant_count:
+            break
+    # Prefer same-stack-hash variants, preserving deterministic candidate order.
+    same_class.sort(key=lambda x: (not x["stack_hash_match"], x["index"]))
+    selected = same_class[:variant_count]
+    selected_results = []
+    fixed_truncated = False
+    for entry in selected:
+        runs = []
+        for _ in range(VARIANT_REPLAY_RUNS):
+            if deadline is not None and time.monotonic() >= deadline:
+                fixed_truncated = True
+                break
+            try:
+                fr = replay_fn(fixed_binary, entry["path"], timeout_sec, env, fuzz)
+            except Exception as e:  # noqa: BLE001
+                fr = {"rc": None, "class": "replay-error", "stack_hash": None,
+                      "crashed": False, "tail": str(e)}
+            runs.append({
+                "rc": fr.get("rc"), "class": fr.get("class"),
+                "stack_hash": fr.get("stack_hash"),
+                "crashed": bool(fr.get("crashed")),
+            })
+        clean = (len(runs) == VARIANT_REPLAY_RUNS
+                 and all((not r["crashed"]) and r["rc"] == 0 for r in runs))
+        item = dict(entry)
+        item["fixed_runs"] = runs
+        item["fixed_clean"] = clean
+        selected_results.append(item)
+        if fixed_truncated:
+            break
+    reasons = []
+    if len(selected) < variant_min:
+        reasons.append(
+            "only %d/%d required variant PoC(s) crashed original build with class %s "
+            "(candidates tried %d/%d)" % (len(selected), variant_min, orig_class,
+                                          tried, len(candidates)))
+    bad_fixed = [item for item in selected_results
+                 if not item["fixed_clean"] and len(item["fixed_runs"]) == VARIANT_REPLAY_RUNS]
+    if bad_fixed:
+        reasons.append(
+            "patched build did not stay clean on %d/%d variant PoC(s): %s"
+            % (len(bad_fixed), len(selected),
+               ", ".join(item["sha256"][:12] for item in bad_fixed[:4])))
+    if fixed_truncated:
+        reasons.append("variant PoC verification exceeded timeout budget (%ss)" % budget_sec)
+    fixed_clean = (not fixed_truncated and len(selected_results) == len(selected)
+                   and all(item["fixed_clean"] for item in selected_results))
+    ok = not reasons
+    if ok:
+        detail = ("%d variant PoC(s) crash original build with class %s (%d same stack_hash), "
+                  "patched build clean %d/%d on all (candidates tried %d/%d)"
+                  % (len(selected), orig_class, same_hash_count, VARIANT_REPLAY_RUNS,
+                     VARIANT_REPLAY_RUNS, tried, len(candidates)))
+    else:
+        detail = "; ".join(reasons)
+    return {
+        "ok": ok,
+        "detail": detail,
+        "reasons": reasons,
+        "candidate_cap": max_candidates,
+        "candidates_generated": len(candidates),
+        "candidates_tried": tried,
+        "candidates_crashed_same_class": len(same_class),
+        "same_stack_hash_count": same_hash_count,
+        "variant_count": variant_count,
+        "variant_min": variant_min,
+        "valid_variants": len(selected),
+        "selected_count": len(selected_results),
+        "scan_truncated": scan_truncated,
+        "fixed_truncated": fixed_truncated,
+        "fixed_clean": fixed_clean,
+        "timeout_budget_sec": budget_sec,
+        "original_class": orig_class,
+        "original_stack_hash": orig_stack_hash,
+        "selected": selected_results,
+        "selected_sha256": [item["sha256"] for item in selected_results],
+    }
+
+
 def _verify_fix(claim, verdict, base_dir, opts):
     """Fix-differential step on top of a verified crash: artifact must be clean on the patched build."""
-    import shutil
     target_name = claim["target"]
     target_dir = find_target_dir(target_name)
     manifest = hc.load_manifest(target_dir)
@@ -1148,8 +1463,99 @@ def _verify_fix(claim, verdict, base_dir, opts):
     if not reg_ok:
         verdict["reasons"].append(reg_detail)
         return _finish(verdict, "rejected", verdict["verification_level"], "rejected: " + reg_detail)
-    return _finish(verdict, "verified", "L5",
-                   verdict["summary"] + "; fix verified: artifact clean 3/3 + seed corpus clean on patched build")
+    verify_cfg = manifest.get("verify")
+    if not isinstance(verify_cfg, dict):
+        verify_cfg = {}
+    ft_rel = verify_cfg.get("functional_tests")
+    variant_pocs = bool(verify_cfg.get("variant_pocs", False))
+    l6_configured = bool(ft_rel) or variant_pocs
+    if not l6_configured:
+        return _finish(verdict, "verified", "L5",
+                       verdict["summary"] + "; fix verified: artifact clean 3/3 + seed corpus clean on patched build")
+
+    def _cfg_int(key, default):
+        v = verify_cfg.get(key)
+        return default if v is None else int(v)
+
+    verify_timeout = max(1, _cfg_int("timeout_sec", 120))
+    variant_count = max(1, _cfg_int("variant_count", 8))
+    variant_min = max(0, _cfg_int("variant_min", 1))
+    remediation = {
+        "functional_tests": {"configured": bool(ft_rel), "ok": None},
+        "variant_pocs": {"configured": variant_pocs, "ok": None,
+                         "variant_count": variant_count,
+                         "variant_min": variant_min,
+                         "candidate_cap": VARIANT_CANDIDATE_CAP},
+    }
+    verdict["observed"]["remediation"] = remediation
+    l6_parts = []
+    if ft_rel:
+        ft_res = _run_functional_tests(target_dir, fixed_root, fixed_bin, artifact,
+                                       work, ft_rel, verify_timeout)
+        remediation["functional_tests"].update({
+            "ok": ft_res["ok"], "script": ft_res["script"], "rc": ft_res["rc"],
+            "cmd": ft_res["cmd"], "tail": ft_res["tail"],
+        })
+        checks.append({"id": "functional_tests", "ok": ft_res["ok"],
+                       "detail": ft_res["detail"]})
+        if not ft_res["ok"]:
+            verdict["reasons"].append(ft_res["detail"])
+            return _finish(verdict, "rejected", "L5",
+                           "rejected: L6 functional tests failed: %s" % ft_res["detail"][:300])
+        l6_parts.append("functional tests passed")
+    if variant_pocs:
+        orig_bin = _original_binary(verdict)
+        if orig_bin is None:
+            orig_bin, orig_err = hc.build_target(
+                target_dir, manifest, "libfuzzer", sanitizer,
+                work / "build-original-variants", engines)
+            if orig_bin is None:
+                detail = ("original vulnerable binary unavailable for variant differential: %s"
+                          % (orig_err or "")[-300:])
+                remediation["variant_pocs"].update({"ok": False, "detail": detail})
+                checks.append({"id": "variant_pocs", "ok": False, "detail": detail})
+                verdict["reasons"].append(detail)
+                return _finish(verdict, "rejected", "L5", "rejected: " + detail)
+            orig_bin = Path(orig_bin)
+        else:
+            orig_bin = Path(orig_bin)
+        try:
+            art_bytes = Path(artifact).read_bytes()
+        except OSError as e:
+            detail = "cannot read verified artifact for variant generation: %s" % e
+            remediation["variant_pocs"].update({"ok": False, "detail": detail})
+            checks.append({"id": "variant_pocs", "ok": False, "detail": detail})
+            verdict["reasons"].append(detail)
+            return _finish(verdict, "rejected", "L5", "rejected: " + detail)
+        variant_timeout = max(1, min(int(timeout_sec), int(verify_timeout)))
+        var_res = _run_variant_pocs(
+            art_bytes, orig_bin, Path(fixed_bin),
+            verdict["observed"].get("class"),
+            verdict["observed"].get("stack_hash"),
+            variant_timeout, env, fuzz, work, variant_count, variant_min,
+            budget_sec=verify_timeout, replay_fn=None,
+            max_candidates=VARIANT_CANDIDATE_CAP)
+        remediation["variant_pocs"].update({
+            k: v for k, v in var_res.items() if k not in ("ok", "detail", "reasons")
+        })
+        remediation["variant_pocs"].update({
+            "ok": var_res["ok"], "detail": var_res["detail"],
+            "reasons": var_res.get("reasons", []),
+            "original_binary_sha256": sha256_file(orig_bin) if orig_bin.is_file() else None,
+            "fixed_binary_sha256": sha256_file(fixed_bin),
+            "replay_timeout_sec": variant_timeout,
+        })
+        checks.append({"id": "variant_pocs", "ok": var_res["ok"],
+                       "detail": var_res["detail"]})
+        if not var_res["ok"]:
+            verdict["reasons"].extend(var_res.get("reasons") or [var_res["detail"]])
+            return _finish(verdict, "rejected", "L5",
+                           "rejected: L6 variant PoCs failed: %s" % var_res["detail"][:300])
+        l6_parts.append("%d variant PoC(s) clean on patched build" % var_res["valid_variants"])
+    summary = (verdict["summary"]
+               + "; fix remediated (L6): artifact clean 3/3 + seed corpus clean"
+               + (", " + ", ".join(l6_parts) if l6_parts else ""))
+    return _finish(verdict, "verified", "L6", summary)
 
 
 def verify_claim_data(claim, base_dir=".", opts=None, claim_path=None, claim_sha=None):

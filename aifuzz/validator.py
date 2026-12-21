@@ -23,11 +23,15 @@ INCLUDE_DIR = ROOT / "harness" / "include"
 SCHEMA_VERSION = 2
 
 MANIFEST_TOP_KEYS = {"name", "description", "language", "sources", "fuzz", "build",
-                     "engines", "sanitizers", "tags"}
+                     "engines", "sanitizers", "tags", "verify"}
 FUZZ_KEYS = {"max_len", "timeout_sec", "dict", "seeds", "seed_gen", "expected_crash",
              "rss_limit_mb", "malloc_limit_mb", "custom_mutator", "allocator_may_return_null",
              "target_functions", "require_checked_returns", "require_input_derived"}
 BUILD_KEYS = {"cflags", "ldflags"}
+VERIFY_KEYS = {"functional_tests", "variant_pocs", "variant_count", "variant_min",
+               "timeout_sec"}
+VERIFY_DEFAULTS = {"functional_tests": None, "variant_pocs": False,
+                   "variant_count": 8, "variant_min": 1, "timeout_sec": 120}
 LANGUAGES = {"c", "cpp", "python"}
 KNOWN_ENGINES = {"libfuzzer", "aflplusplus", "honggfuzz"}
 KNOWN_SANITIZERS = {"address", "undefined", "python"}
@@ -309,6 +313,38 @@ def validate_manifest(m):
         elif isinstance(v, str) and (v.startswith("/") or re.match(r"^[A-Za-z]:[\\/]", v)
                                      or ".." in re.split(r"[\\/]", v)):
             errors.append("fuzz.%s must be a relative path inside the target dir" % key)
+    if "verify" in m:
+        verify = m.get("verify")
+        if not isinstance(verify, dict):
+            errors.append("verify must be a mapping")
+        else:
+            unknown = sorted(set(verify) - VERIFY_KEYS)
+            if unknown:
+                errors.append("unknown verify key(s): %s" % ", ".join(map(str, unknown)))
+            ft = verify.get("functional_tests")
+            if ft is not None:
+                if not isinstance(ft, str) or not ft.strip():
+                    errors.append("verify.functional_tests must be a non-empty string path")
+                elif (ft.startswith(("/", "\\")) or re.match(r"^[A-Za-z]:[\\/]", ft)
+                      or os.path.isabs(ft) or ".." in re.split(r"[\\/]", ft)):
+                    errors.append("verify.functional_tests must be a relative path inside the target dir")
+            if "variant_pocs" in verify and not isinstance(verify["variant_pocs"], bool):
+                errors.append("verify.variant_pocs must be a boolean")
+            vc = verify.get("variant_count", 8)
+            vc_valid = (not isinstance(vc, bool) and isinstance(vc, int)
+                        and 1 <= vc <= 32)
+            if "variant_count" in verify and not vc_valid:
+                errors.append("verify.variant_count must be an integer in [1, 32]")
+            eff_vc = vc if vc_valid else 8
+            if "variant_min" in verify:
+                vm = verify["variant_min"]
+                if (isinstance(vm, bool) or not isinstance(vm, int)
+                        or not 0 <= vm <= eff_vc):
+                    errors.append("verify.variant_min must be an integer in [0, variant_count]")
+            if "timeout_sec" in verify:
+                ts = verify["timeout_sec"]
+                if isinstance(ts, bool) or not isinstance(ts, int) or not 1 <= ts <= 600:
+                    errors.append("verify.timeout_sec must be an integer in [1, 600]")
     return errors
 
 
@@ -352,6 +388,10 @@ def load_manifest(target_dir):
     build.setdefault("cflags", [])
     build.setdefault("ldflags", [])
     m["build"] = build
+    verify = dict(m.get("verify") or {})
+    for key, default in VERIFY_DEFAULTS.items():
+        verify.setdefault(key, default)
+    m["verify"] = verify
     m.setdefault("tags", [])
     for src in m["sources"]:
         if not (target_dir / src).is_file():
@@ -362,6 +402,8 @@ def load_manifest(target_dir):
         raise ManifestError("seeds dir missing: %s" % fuzz["seeds"])
     if fuzz["seed_gen"] is not None and not (target_dir / fuzz["seed_gen"]).is_file():
         raise ManifestError("seed_gen script missing: %s" % fuzz["seed_gen"])
+    if verify["functional_tests"] is not None and not (target_dir / verify["functional_tests"]).is_file():
+        raise ManifestError("functional test script missing: %s" % verify["functional_tests"])
     return m
 
 
